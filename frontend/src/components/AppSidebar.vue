@@ -109,6 +109,12 @@
                 </span>
                 Mitra Vendor
               </router-link>
+              <router-link to="/master-data/slo" class="sidebar-sub-link" :class="{ active: isActive('/master-data/slo') }">
+                <span class="sub-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </span>
+                Target SLO Tiket
+              </router-link>
             </div>
           </transition>
 
@@ -119,6 +125,9 @@
             </router-link>
             <router-link to="/master-data/vendors" class="sidebar-link" :class="{ active: isActive('/master-data/vendors') }" title="Mitra Vendor">
               <span class="sidebar-link-icon">🏭</span>
+            </router-link>
+            <router-link to="/master-data/slo" class="sidebar-link" :class="{ active: isActive('/master-data/slo') }" title="Target SLO Tiket">
+              <span class="sidebar-link-icon">⏱️</span>
             </router-link>
           </template>
         </div>
@@ -212,7 +221,26 @@ const toggleCollapse = () => {
   isCollapsed.value = !isCollapsed.value;
   emit('toggle-collapse', isCollapsed.value);
 };
-const isActive = (path) => route.path.startsWith(path);
+const isActive = (path) => {
+  if (route.path === path) return true;
+
+  // Khusus /dashboard: aktif jika di root ('/') atau '/dashboard'
+  if (path === '/dashboard') {
+    return route.path === '/' || route.path === '/dashboard';
+  }
+
+  // Khusus /tickets: HANYA aktif jika persis '/tickets' atau detail tiket '/tickets/:id'
+  // Jangan aktif jika rute spesifik lainnya seperti '/tickets/create' atau '/tickets/asp-review'
+  if (path === '/tickets') {
+    if (route.path === '/tickets/create' || route.path === '/tickets/asp-review') {
+      return false;
+    }
+    return route.path.startsWith('/tickets');
+  }
+
+  // Untuk menu bersarang lainnya (contoh /master-data/..., /purchase-orders/...)
+  return route.path.startsWith(path + '/');
+};
 
 const userInitials = computed(() => {
   const role = authStore.user?.role || '';
@@ -242,10 +270,12 @@ const formatRole = (role) => {
 const icons = {
   dashboard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
   ticket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><path d="M15 12h.01"/></svg>`,
+  ticketList: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
   ticketPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`,
   review: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>`,
   approval: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
   po: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
+  preventive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M11 14l2 2 4-4"/></svg>`,
   report: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
   master: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>`,
   users: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>`,
@@ -260,6 +290,9 @@ const menuItems = computed(() => {
   if (['superadmin', 'kepsek', 'dept_ygpkb', 'asp_wilayah', 'kd_sarpras'].includes(role)) {
     items.push({ to: '/tickets/create', label: 'Buat Tiket', icon: icons.ticketPlus });
   }
+
+  // Daftar Semua Tiket — semua role
+  items.push({ to: '/tickets', label: 'Daftar Tiket', icon: icons.ticketList });
 
   if (role === 'asp_wilayah') {
     items.push({
@@ -283,8 +316,22 @@ const menuItems = computed(() => {
     items.push({ to: '/purchase-orders', label: 'Manajemen PO & BAST', icon: icons.po });
   }
 
-  if (['kd_sarpras', 'koordinator_ski', 'koordinator_utama'].includes(role)) {
-    items.push({ to: '/reports/executive', label: 'Laporan Eksekutif', icon: icons.report });
+  // Modul Pemeliharaan Preventif (Semua Role Terkait)
+  if (['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'dept_ygpkb', 'koordinator_ski', 'koordinator_utama'].includes(role)) {
+    items.push({ to: '/preventive', label: 'Jadwal Preventif', icon: icons.preventive });
+  }
+
+  // Modul Laporan Baku (Semua Role Berwenang)
+  if (role === 'kepsek') {
+    items.push({ to: '/reports', label: 'Laporan Unit', icon: icons.report });
+  } else if (role === 'asp_wilayah') {
+    items.push({ to: '/reports', label: 'Laporan Wilayah', icon: icons.report });
+  } else if (role === 'kd_sarpras') {
+    items.push({ to: '/reports', label: 'Laporan Sarpras', icon: icons.report });
+  } else if (['koordinator_ski', 'koordinator_utama'].includes(role)) {
+    items.push({ to: '/reports', label: 'Laporan Eksekutif', icon: icons.report });
+  } else if (['superadmin', 'admin_sarpras'].includes(role)) {
+    items.push({ to: '/reports', label: 'Laporan Sarpras', icon: icons.report });
   }
 
   return items;
@@ -499,7 +546,7 @@ const handleLogout = async () => {
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
   padding: 0.625rem 0.75rem;
   border-radius: 10px;
   text-decoration: none;
@@ -529,17 +576,26 @@ const handleLogout = async () => {
 
 .sidebar-link-icon { width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .sidebar-link-icon :deep(svg) { width: 100%; height: 100%; }
-.sidebar-link-label { flex: 1; font-size: 0.875rem; }
+.sidebar-link-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.84rem;
+}
 
 .sidebar-badge {
   background: var(--color-error, #dc2626);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
-  padding: 0.1rem 0.45rem;
+  padding: 0.12rem 0.45rem;
   border-radius: 999px;
-  min-width: 20px;
+  min-width: 22px;
+  line-height: 1.25;
   text-align: center;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 .sidebar-badge-dot {
   width: 8px;

@@ -37,6 +37,7 @@
         </template>
       </div>
       <p v-if="isUnitLocked" class="scloc-hint">Unit terkunci sesuai akun yang login.</p>
+      <p v-else-if="isAspWilayah" class="scloc-hint">📍 Terbatas pada unit di wilayah kerja ASP Anda.</p>
     </div>
 
     <!-- Lokasi / Ruangan (FREE TEXT) -->
@@ -91,6 +92,10 @@ const isUnitLocked = computed(() => {
   return (role === 'kepsek' || role === 'dept_ygpkb') && !!authStore.user?.unit_id;
 });
 
+const isAspWilayah = computed(() =>
+  authStore.user?.role === 'asp_wilayah' && !!authStore.user?.asp_territory
+);
+
 const lockedUnitName = computed(() => {
   if (!isUnitLocked.value) return '';
   const found = units.value.find(u => u.id === authStore.user?.unit_id);
@@ -100,7 +105,10 @@ const lockedUnitName = computed(() => {
 const fetchUnits = async () => {
   isLoadingUnits.value = true;
   try {
-    const res = await api.get('/master/units');
+    const params = isAspWilayah.value
+      ? { asp_territory: authStore.user.asp_territory }
+      : {};
+    const res = await api.get('/master/units', { params });
     units.value = res.data || [];
   } catch (error) {
     console.error('Failed to fetch units', error);

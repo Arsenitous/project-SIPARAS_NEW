@@ -16,8 +16,8 @@ class PurchaseOrder extends Model
         'po_number', 'vendor_name_snapshot', 'vendor_pic_snapshot',
         'vendor_phone_snapshot', 'vendor_address_snapshot',
         'is_incidental_vendor', 'is_new_vendor_proposal', 'proposed_vendor_specialty',
-        'subtotal', 'discount_amount', 'grand_total', 'terbilang_text',
-        'po_status', 'scan_document_path', 'created_by', 'approved_by',
+        'subtotal', 'discount_amount', 'ppn_percent', 'ppn_amount', 'grand_total', 'terbilang_text',
+        'notes', 'po_status', 'scan_document_path', 'created_by', 'approved_by',
         'approved_at',
     ];
 
@@ -26,7 +26,10 @@ class PurchaseOrder extends Model
         'is_new_vendor_proposal' => 'boolean',
         'subtotal' => 'decimal:2',
         'discount_amount' => 'decimal:2',
+        'ppn_percent' => 'decimal:2',
+        'ppn_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'notes' => 'array',
         'approved_at' => 'datetime',
     ];
 

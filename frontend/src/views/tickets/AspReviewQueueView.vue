@@ -120,12 +120,18 @@
                   {{ sortBy === 'created_at' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
                 </span>
               </th>
+              <th class="sortable" style="text-align:center;" @click="toggleSort('slo_deadline')" title="Urutkan Deadline SLO">
+                ⏱️ SLO
+                <span class="sort-icon" :class="{ active: sortBy === 'slo_deadline' }">
+                  {{ sortBy === 'slo_deadline' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                </span>
+              </th>
               <th style="text-align:center;">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="ticket in filteredTickets"
+              v-for="ticket in paginatedTickets"
               :key="ticket.id"
               class="asp-row"
               @click="$router.push(`/tickets/${ticket.id}`)"
@@ -150,6 +156,11 @@
               </td>
               <td class="asp-date">{{ formatDate(ticket.created_at) }}</td>
               <td style="text-align:center;">
+                <span :class="['slo-chip', getSloMeta(ticket).chipClass]">
+                  {{ getSloMeta(ticket).label }}
+                </span>
+              </td>
+              <td style="text-align:center;">
                 <button
                   class="btn btn-warning btn-sm"
                   @click.stop="reviewTicket(ticket)"
@@ -160,6 +171,29 @@
             </tr>
           </tbody>
         </table>
+
+        <!-- Pagination -->
+        <div v-if="filteredTickets.length > 0" class="table-pagination">
+          <div class="pagination-info">
+            Menampilkan <strong>{{ pageStart }}</strong> - <strong>{{ pageEnd }}</strong> dari <strong>{{ filteredTickets.length }}</strong> tiket
+          </div>
+          <div class="pagination-controls">
+            <div class="per-page-wrap">
+              <span class="per-page-label">Tampilkan:</span>
+              <select v-model="perPageOption" class="form-input per-page-select" @change="currentPage = 1">
+                <option :value="10">10</option>
+                <option :value="25">25</option>
+                <option :value="50">50</option>
+                <option :value="100">100</option>
+              </select>
+            </div>
+            <div v-if="totalPages > 1" class="page-nav">
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">‹ Sebelumnya</button>
+              <span class="page-indicator">{{ currentPage }} / {{ totalPages }}</span>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === totalPages" @click="currentPage++">Berikutnya ›</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -170,9 +204,11 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTicketStore } from '@/stores/ticket';
+import { computeSloMeta } from '@/utils/sloFormat';
 
 const ticketStore = useTicketStore();
 const router = useRouter();
+const getSloMeta = (ticket) => computeSloMeta(ticket);
 const isLoading = ref(false);
 const tickets = ref([]);
 const search = ref('');
@@ -180,6 +216,10 @@ const filterProcedure = ref('');
 const filterUrgency = ref('');
 const sortBy = ref('created_at');
 const sortDir = ref('desc');
+
+// Pagination (Standar: 10, 25 default, 50, 100)
+const currentPage = ref(1);
+const perPageOption = ref(25);
 
 const urgencyRank = (level) => {
   const map = { tinggi_darurat: 3, sedang: 2, rendah: 1 };
@@ -228,12 +268,21 @@ const filteredTickets = computed(() => {
     else if (sortBy.value === 'unit') cmp = (a.unit?.name || '').localeCompare(b.unit?.name || '', 'id-ID');
     else if (sortBy.value === 'procedure_type') cmp = (a.procedure_type || '').localeCompare(b.procedure_type || '', 'id-ID');
     else if (sortBy.value === 'urgency_level') cmp = urgencyRank(a.urgency_level) - urgencyRank(b.urgency_level);
+    else if (sortBy.value === 'slo_deadline') cmp = computeSloMeta(a).sortDiff - computeSloMeta(b).sortDiff;
     else if (sortBy.value === 'created_at') cmp = new Date(a.created_at || 0) - new Date(b.created_at || 0);
 
     return sortDir.value === 'asc' ? cmp : -cmp;
   });
 
   return list;
+});
+
+const totalPages = computed(() => Math.ceil(filteredTickets.value.length / perPageOption.value) || 1);
+const pageStart  = computed(() => filteredTickets.value.length === 0 ? 0 : (currentPage.value - 1) * perPageOption.value + 1);
+const pageEnd    = computed(() => Math.min(currentPage.value * perPageOption.value, filteredTickets.value.length));
+const paginatedTickets = computed(() => {
+  const start = (currentPage.value - 1) * perPageOption.value;
+  return filteredTickets.value.slice(start, start + perPageOption.value);
 });
 
 const urgentCount = computed(() => tickets.value.filter(t => t.urgency_level === 'tinggi_darurat').length);
@@ -259,17 +308,17 @@ const procedureLabel = (type) => ({
 }[type] || type);
 
 const procedureBadge = (type) => ({
-  perbaikan: 'badge-danger', pengadaan: 'badge-info',
-  mutasi: 'badge-warning', pemutihan: 'badge-secondary', pemeliharaan: 'badge-success',
-}[type] || 'badge-secondary');
+  perbaikan: 'badge-neutral', pengadaan: 'badge-info',
+  mutasi: 'badge-warning', pemutihan: 'badge-neutral', pemeliharaan: 'badge-success',
+}[type] || 'badge-neutral');
 
 const urgencyLabel = (level) => ({
-  rendah: 'Rendah', sedang: 'Sedang', tinggi_darurat: '🔴 Darurat',
+  rendah: 'Rendah', sedang: 'Sedang', tinggi_darurat: 'Darurat',
 }[level] || level);
 
 const urgencyBadge = (level) => ({
-  rendah: 'badge-success', sedang: 'badge-warning', tinggi_darurat: 'badge-danger',
-}[level] || 'badge-secondary');
+  rendah: 'badge-success', sedang: 'badge-warning', tinggi_darurat: 'badge-error',
+}[level] || 'badge-neutral');
 
 const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
@@ -412,6 +461,12 @@ onMounted(() => loadTickets());
 
 /* ── Table ── */
 .asp-table-wrap { overflow-x: auto; }
+.asp-table-wrap .data-table thead th,
+.asp-table-wrap .data-table td { padding: 0.7rem 0.55rem; font-size: 0.82rem; }
+.asp-table-wrap .data-table thead th:first-child,
+.asp-table-wrap .data-table td:first-child { padding-left: 1rem; }
+.asp-table-wrap .data-table thead th:last-child,
+.asp-table-wrap .data-table td:last-child { padding-right: 1rem; }
 
 .asp-row {
   cursor: pointer;
@@ -479,5 +534,37 @@ onMounted(() => loadTickets());
   border: 1px solid var(--border-color);
 }
 
+/* ── Pagination ── */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+.pagination-info { font-size: 0.8rem; color: var(--text-secondary); }
+.pagination-controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.per-page-wrap { display: flex; align-items: center; gap: 0.4rem; }
+.per-page-label { font-size: 0.78rem; color: var(--text-muted); }
+.per-page-select { height: 30px; font-size: 0.78rem; padding: 0 1.5rem 0 0.5rem; width: auto; border-radius: var(--radius-sm); }
+.page-nav { display: flex; align-items: center; gap: 0.375rem; }
+.page-nav-btn { height: 30px; padding: 0 0.625rem; font-size: 0.78rem; }
+.page-indicator { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); padding: 0 0.375rem; }
+
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── SLO Chip ── */
+.slo-chip {
+  display: inline-block; padding: 2px 9px; border-radius: 20px;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+}
+.slo-ok       { background: #dcfce7; color: #15803d; }
+.slo-warning  { background: #fef3c7; color: #92400e; }
+.slo-breached { background: #fee2e2; color: #991b1b; }
+.slo-paused   { background: #f3e8ff; color: #7e22ce; }
+.slo-met      { background: #dbeafe; color: #1e40af; }
+.slo-none     { background: #f1f5f9; color: #94a3b8; }
 </style>

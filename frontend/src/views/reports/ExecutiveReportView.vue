@@ -17,9 +17,13 @@
         <button class="btn btn-outline filter-refresh-btn" @click="load" title="Refresh">
           <span style="font-size:1rem;">↺</span> Refresh
         </button>
-        <button class="btn btn-primary btn-sm" disabled title="Segera hadir">
+        <button class="btn btn-primary btn-sm" @click="exportReport('excel')" :disabled="isExportingExcel" title="Unduh Laporan Excel (.xlsx)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Ekspor Excel
+          {{ isExportingExcel ? 'Menyiapkan...' : 'Ekspor Excel' }}
+        </button>
+        <button class="btn btn-outline btn-sm" @click="exportReport('pdf')" :disabled="isExportingPdf" title="Unduh Laporan PDF Landscape">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          {{ isExportingPdf ? 'Menyiapkan...' : 'Ekspor PDF' }}
         </button>
       </div>
     </div>
@@ -169,10 +173,15 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import api from '@/services/api';
+import { useToast } from '@/composables/useToast';
+import { downloadApiFile } from '@/utils/downloadFile';
 
+const toast = useToast();
 const filterYear  = ref(new Date().getFullYear());
 const filterMonth = ref('');
 const isLoading   = ref(true);
+const isExportingExcel = ref(false);
+const isExportingPdf   = ref(false);
 
 const summary   = ref({ total: 0, approved: 0, rejected: 0, pending: 0, totalCost: 0 });
 const byType    = ref([]);
@@ -223,6 +232,27 @@ async function load() {
     // silently fail
   } finally {
     isLoading.value = false;
+  }
+}
+
+async function exportReport(format) {
+  const isExcel = format === 'excel';
+  const loadingFlag = isExcel ? isExportingExcel : isExportingPdf;
+  const endpoint = isExcel ? '/reports/export-excel' : '/reports/export-pdf';
+  const ext = isExcel ? 'xlsx' : 'pdf';
+  const label = isExcel ? 'Excel' : 'PDF';
+
+  loadingFlag.value = true;
+  try {
+    const params = { year: filterYear.value };
+    if (filterMonth.value) params.month = filterMonth.value;
+    const monthPart = filterMonth.value ? `-Bln${String(filterMonth.value).padStart(2, '0')}` : '';
+    await downloadApiFile(endpoint, params, `Laporan-Rekap-SIPARAS-${filterYear.value}${monthPart}.${ext}`);
+    toast.success(`Laporan ${label} berhasil diunduh.`);
+  } catch (err) {
+    toast.error(err.message || `Gagal mengekspor ${label}.`);
+  } finally {
+    loadingFlag.value = false;
   }
 }
 

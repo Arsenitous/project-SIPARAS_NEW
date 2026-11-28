@@ -1,34 +1,384 @@
 <template>
-  <div>
-    <!-- Page Header -->
-    <div class="page-header">
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
-        <div>
-          <h1 class="page-title">Dashboard</h1>
-          <p class="page-subtitle">Selamat datang, <strong>{{ formatRole(authStore.user?.role) }}</strong> — {{ formatDate(now) }}</p>
+  <div class="dashboard-page">
+    <!-- Hero Executive Summary Banner + Pipeline Bar (OPSI A — Fokus Alur Pengajuan) -->
+    <section class="hero-pipeline-card">
+      <!-- Top Row: Identity, Summary Numbers & Primary Action -->
+      <div class="hero-top">
+        <div class="hero-identity">
+          <div class="hero-scope-pill">
+            <span class="hero-scope-dot"></span>
+            <span>{{ roleScopeLabel }}</span>
+          </div>
+          <h1 class="hero-title">Alur Pengajuan Sarpras</h1>
+          <p class="hero-subtitle">
+            Selamat datang, <strong>{{ displayName }}</strong> — {{ formatDate(now) }}
+          </p>
         </div>
-        <span class="badge" :class="roleBadgeClass">{{ formatRole(authStore.user?.role) }}</span>
+
+        <div class="hero-right">
+          <!-- Total & Completion Rate (Pure Flow Metrics — Tanpa Realisasi Rupiah) -->
+          <div class="hero-kpi-strip" v-if="!isLoading">
+            <div
+              class="hero-kpi-item"
+              role="button"
+              tabindex="0"
+              title="Lihat semua tiket"
+              @click="$router.push('/tickets')"
+            >
+              <span class="hero-kpi-num">{{ allTickets.length }}</span>
+              <span class="hero-kpi-lbl">Total Tiket</span>
+            </div>
+            <div class="hero-kpi-divider"></div>
+            <div
+              class="hero-kpi-item"
+              role="button"
+              tabindex="0"
+              title="Lihat tiket selesai / BAST"
+              @click="navigateToChip('completed')"
+            >
+              <span class="hero-kpi-num hero-kpi-num--emerald">{{ completionRate }}%</span>
+              <span class="hero-kpi-lbl">Tuntas (BAST)</span>
+            </div>
+            <div class="hero-kpi-divider"></div>
+            <div
+              class="hero-kpi-item"
+              role="button"
+              tabindex="0"
+              :title="`${sloSummary.decidedMet} dari ${sloSummary.decidedTotal} keputusan tepat waktu · Klik untuk pantau tiket kritis SLO`"
+              @click="navigateToChip('slo_alert')"
+            >
+              <span class="hero-kpi-num" :class="sloSummary.complianceRate >= 80 ? 'hero-kpi-num--emerald' : 'hero-kpi-num--amber'">
+                {{ sloSummary.complianceRate }}%
+              </span>
+              <span class="hero-kpi-lbl">Kepatuhan SLO</span>
+            </div>
+          </div>
+          <div class="hero-kpi-strip" v-else>
+            <div class="hero-skeleton" style="width:150px;height:42px;"></div>
+          </div>
+
+          <div class="hero-actions">
+            <button
+              class="hero-btn-icon"
+              @click="loadAllTickets"
+              :disabled="isLoading"
+              title="Segarkan data dashboard"
+              aria-label="Segarkan"
+            >
+              <span :class="{ 'spin-anim': isLoading }">↺</span>
+            </button>
+            <router-link v-if="canCreateTicket" to="/tickets/create" class="hero-btn-primary">
+              + Buat Tiket
+            </router-link>
+            <router-link v-else to="/tickets" class="hero-btn-primary">
+              Daftar Tiket →
+            </router-link>
+          </div>
+        </div>
+      </div>
+
+      <!-- Segmented Visual Pipeline Progress Bar -->
+      <div class="pipeline-bar-section">
+        <div class="pipeline-bar-header">
+          <span class="pipeline-bar-title">PROPORSI ALUR TIKET</span>
+          <span class="pipeline-bar-hint">Klik tahap di bawah untuk memfilter Daftar Tiket secara akurat</span>
+        </div>
+
+        <div v-if="isLoading" class="hero-skeleton" style="width:100%;height:12px;border-radius:999px;"></div>
+        <div v-else class="pipeline-track" role="img" :aria-label="`Distribusi alur dari ${allTickets.length} tiket`">
+          <template v-if="allTickets.length > 0">
+            <div
+              v-for="stage in pipelineStages"
+              :key="stage.chip"
+              v-show="stage.count > 0"
+              class="pipeline-segment"
+              :class="`seg--${stage.color}`"
+              :style="{ width: stage.pct + '%' }"
+              :title="`${stage.label}: ${stage.count} tiket (${stage.pct}%) — Klik untuk lihat`"
+              @click="navigateToChip(stage.chip)"
+            ></div>
+          </template>
+          <div v-else class="pipeline-empty-track"></div>
+        </div>
+      </div>
+
+      <!-- 4 Mutually Exclusive Pipeline Stage Cards (100% Synced with AllTicketsView Chips) -->
+      <div class="pipeline-stages-grid">
+        <button
+          v-for="stage in pipelineStages"
+          :key="stage.chip"
+          type="button"
+          class="pipeline-stage-btn"
+          :class="`stage--${stage.color}`"
+          @click="navigateToChip(stage.chip)"
+          :title="`Klik untuk melihat ${stage.count} tiket pada tahap ${stage.label}`"
+        >
+          <div class="stage-top">
+            <span class="stage-dot" :class="`dot--${stage.color}`"></span>
+            <span class="stage-label">{{ stage.label }}</span>
+            <span class="stage-arrow">→</span>
+          </div>
+          <div class="stage-bottom">
+            <span v-if="isLoading" class="hero-skeleton" style="width:36px;height:28px;"></span>
+            <template v-else>
+              <span class="stage-count">{{ stage.count }}</span>
+              <span class="stage-pct">{{ stage.pct }}%</span>
+            </template>
+          </div>
+          <p class="stage-hint">{{ stage.hint }}</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- Compact SLO Health Monitoring Bar -->
+    <section class="slo-monitor-grid" v-if="!isLoading">
+      <button
+        type="button"
+        class="slo-stat-pill slo-pill--danger"
+        @click="navigateToChip('slo_alert')"
+        title="Tiket aktif yang melewati target SLO"
+      >
+        <span class="slo-stat-icon">🔴</span>
+        <div class="slo-stat-info">
+          <span class="slo-stat-num">{{ sloSummary.breachedActive }}</span>
+          <span class="slo-stat-lbl">Melewati Batas SLO</span>
+        </div>
+      </button>
+      <button
+        type="button"
+        class="slo-stat-pill slo-pill--warning"
+        @click="navigateToChip('slo_alert')"
+        title="Tiket aktif mendekati batas deadline SLO"
+      >
+        <span class="slo-stat-icon">🟡</span>
+        <div class="slo-stat-info">
+          <span class="slo-stat-num">{{ sloSummary.warningActive }}</span>
+          <span class="slo-stat-lbl">Mendekati Deadline</span>
+        </div>
+      </button>
+      <button
+        type="button"
+        class="slo-stat-pill slo-pill--purple"
+        @click="navigateToChip('rejected_rev')"
+        title="Tiket dijeda menunggu perbaikan/revisi pemohon"
+      >
+        <span class="slo-stat-icon">⏸️</span>
+        <div class="slo-stat-info">
+          <span class="slo-stat-num">{{ sloSummary.pausedCount }}</span>
+          <span class="slo-stat-lbl">Dijeda (Revisi)</span>
+        </div>
+      </button>
+      <button
+        type="button"
+        class="slo-stat-pill slo-pill--ok"
+        @click="$router.push('/tickets')"
+        title="Tiket yang sudah diputuskan sesuai target SLO"
+      >
+        <span class="slo-stat-icon">✅</span>
+        <div class="slo-stat-info">
+          <span class="slo-stat-num">{{ sloSummary.decidedMet }} / {{ sloSummary.decidedTotal }}</span>
+          <span class="slo-stat-lbl">Keputusan Tepat Waktu</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- Charts Row -->
+    <div class="charts-row">
+      <!-- Monthly Trend Bar Chart -->
+      <div class="card chart-card">
+        <div class="chart-card-head">
+          <div>
+            <h2 class="chart-title">📈 Tren Tiket Bulanan</h2>
+            <p class="chart-subtitle">Volume pengajuan masuk per bulan — Tahun {{ currentYear }}</p>
+          </div>
+          <span class="year-pill">{{ currentYear }}</span>
+        </div>
+        <div class="chart-area">
+          <div v-if="isLoading" class="skeleton" style="height:170px;border-radius:8px;"></div>
+          <div v-else-if="maxMonthly === 0" class="chart-empty">
+            <span style="font-size:1.5rem;">📭</span><br>Belum ada pengajuan tiket tahun ini.
+          </div>
+          <div v-else class="bar-chart">
+            <div
+              v-for="(month, idx) in monthlyData"
+              :key="idx"
+              class="bar-col"
+              :title="`${month.label} ${currentYear}: ${month.total} tiket`"
+            >
+              <div class="bar-wrap">
+                <div
+                  class="bar-fill"
+                  :class="{ 'bar-fill--zero': month.total === 0 }"
+                  :style="{ height: month.total > 0 ? Math.max((month.total / maxMonthly * 100), 8) + '%' : '3px' }"
+                ></div>
+              </div>
+              <span v-if="month.total > 0" class="bar-val">{{ month.total }}</span>
+              <span class="bar-label">{{ month.label }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Procedure Breakdown Donut (Clickable Legend) -->
+      <div class="card chart-card">
+        <div class="chart-card-head">
+          <div>
+            <h2 class="chart-title">🗂 Sebaran Prosedur</h2>
+            <p class="chart-subtitle">Klik jenis prosedur untuk filter tiket</p>
+          </div>
+        </div>
+        <div class="chart-area">
+          <div v-if="isLoading" class="skeleton" style="height:170px;border-radius:8px;"></div>
+          <div v-else-if="allTickets.length === 0" class="chart-empty">
+            <span style="font-size:1.5rem;">📭</span><br>Belum ada tiket.
+          </div>
+          <div v-else class="donut-wrap">
+            <svg viewBox="0 0 100 100" class="donut-svg">
+              <circle cx="50" cy="50" r="35" fill="none" stroke="var(--border-color)" stroke-width="18"/>
+              <template v-for="(seg, i) in donutSegments" :key="i">
+                <circle
+                  cx="50" cy="50" r="35"
+                  fill="none"
+                  :stroke="seg.color"
+                  stroke-width="18"
+                  :stroke-dasharray="`${seg.dash} ${seg.gap}`"
+                  :stroke-dashoffset="seg.offset"
+                  transform="rotate(-90 50 50)"
+                  style="cursor:pointer;"
+                  @click="navigateToCategory(seg.key)"
+                />
+              </template>
+              <text x="50" y="47" text-anchor="middle" class="donut-num">{{ allTickets.length }}</text>
+              <text x="50" y="58" text-anchor="middle" class="donut-sub">tiket</text>
+            </svg>
+            <div class="donut-legend">
+              <button
+                v-for="seg in donutSegments"
+                :key="seg.key"
+                type="button"
+                class="legend-item"
+                :title="`Lihat ${seg.count} tiket ${seg.label}`"
+                @click="navigateToCategory(seg.key)"
+              >
+                <span class="legend-dot" :style="{ background: seg.color }"></span>
+                <span class="legend-label">{{ seg.label }}</span>
+                <span class="legend-val">{{ seg.count }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Stats Cards -->
-    <div class="stats-grid">
-      <div v-for="stat in stats" :key="stat.label" class="stat-card" :class="`stat-card--${stat.color}`">
-        <div class="stat-icon" v-html="stat.icon"></div>
-        <div class="stat-body">
-          <p class="stat-label">{{ stat.label }}</p>
-          <p class="stat-value">
-            <span v-if="isLoading" class="skeleton" style="width:40px;height:2rem;display:inline-block;border-radius:6px;"></span>
-            <span v-else>{{ stat.value }}</span>
-          </p>
-          <p class="stat-hint">{{ stat.hint }}</p>
+    <!-- Operational Monitoring Row: Perlu Perhatian + 5 Tiket Terbaru -->
+    <div class="ops-row">
+      <!-- Left: Perlu Perhatian Segera (Darurat Antre Tindakan + Perlu Revisi) -->
+      <div class="card ops-card">
+        <div class="ops-card-head">
+          <div class="ops-head-left">
+            <span class="ops-icon ops-icon--alert">🚨</span>
+            <div>
+              <h2 class="chart-title">Perlu Perhatian Segera</h2>
+              <p class="chart-subtitle">Tiket lewat/mendekati SLO, darurat antre, &amp; perlu revisi</p>
+            </div>
+          </div>
+          <span v-if="attentionTickets.length > 0" class="ops-count-pill ops-count-pill--red">
+            {{ attentionTickets.length }}
+          </span>
+        </div>
+
+        <div v-if="isLoading" style="padding:1rem 1.25rem;">
+          <div class="skeleton" style="height:120px;border-radius:8px;"></div>
+        </div>
+        <div v-else-if="attentionTickets.length === 0" class="ops-empty">
+          <span class="ops-empty-icon">✅</span>
+          <p class="ops-empty-title">Semua Alur Terkendali</p>
+          <p class="ops-empty-sub">Tidak ada tiket darurat yang menunggu tindakan atau revisi saat ini.</p>
+        </div>
+        <div v-else class="ops-list">
+          <div
+            v-for="item in attentionTickets.slice(0, 5)"
+            :key="item.ticket.id"
+            class="ops-item"
+            @click="$router.push(`/tickets/${item.ticket.id}`)"
+          >
+            <code class="ticket-id-badge">#{{ String(item.ticket.id).padStart(4, '0') }}</code>
+            <div class="ops-item-body">
+              <span class="ops-item-title">{{ item.ticket.title }}</span>
+              <span class="ops-item-meta">🏢 {{ item.ticket.unit?.name || '—' }} • {{ formatShortDate(item.ticket.created_at) }}</span>
+            </div>
+            <div class="ops-item-badges">
+              <span
+                v-if="item.slo.state !== 'none'"
+                class="slo-chip-mini"
+                :class="item.slo.chipClass"
+              >{{ item.slo.label }}</span>
+              <span
+                v-if="item.ticket.urgency_level === 'tinggi_darurat'"
+                class="badge badge-error"
+                style="font-size:0.68rem;"
+              >Darurat</span>
+              <span class="badge" :class="statusBadge(item.ticket.status)" style="font-size:0.68rem;">
+                {{ formatStatus(item.ticket.status) }}
+              </span>
+            </div>
+          </div>
+          <div
+            v-if="attentionTickets.length > 5"
+            class="ops-footer-link"
+            @click="navigateToChip((sloSummary.breachedActive + sloSummary.warningActive) > 0 ? 'slo_alert' : 'darurat')"
+          >
+            Lihat semua tiket prioritas ({{ attentionTickets.length }}) →
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 5 Tiket Terbaru -->
+      <div class="card ops-card">
+        <div class="ops-card-head">
+          <div class="ops-head-left">
+            <span class="ops-icon ops-icon--recent">🕒</span>
+            <div>
+              <h2 class="chart-title">Aktivitas Tiket Terbaru</h2>
+              <p class="chart-subtitle">5 pengajuan terakhir pada cakupan akses Anda</p>
+            </div>
+          </div>
+          <router-link to="/tickets" class="ops-head-link">Semua →</router-link>
+        </div>
+
+        <div v-if="isLoading" style="padding:1rem 1.25rem;">
+          <div class="skeleton" style="height:120px;border-radius:8px;"></div>
+        </div>
+        <div v-else-if="recentTickets.length === 0" class="ops-empty">
+          <span class="ops-empty-icon">📭</span>
+          <p class="ops-empty-title">Belum Ada Pengajuan</p>
+          <p class="ops-empty-sub">Tiket yang diajukan akan muncul otomatis di sini.</p>
+        </div>
+        <div v-else class="ops-list">
+          <div
+            v-for="ticket in recentTickets"
+            :key="ticket.id"
+            class="ops-item"
+            @click="$router.push(`/tickets/${ticket.id}`)"
+          >
+            <code class="ticket-id-badge">#{{ String(ticket.id).padStart(4, '0') }}</code>
+            <div class="ops-item-body">
+              <span class="ops-item-title">{{ ticket.title }}</span>
+              <span class="ops-item-meta">
+                🏢 {{ ticket.unit?.name || '—' }} • {{ formatType(ticket.procedure_type) }} • {{ formatShortDate(ticket.created_at) }}
+              </span>
+            </div>
+            <span class="badge" :class="statusBadge(ticket.status)" style="font-size:0.68rem;flex-shrink:0;">
+              {{ formatStatus(ticket.status) }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- Quick Actions -->
-    <div v-if="quickActions.length" style="margin-top: 1.75rem;">
-      <h2 style="font-size:1rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.875rem;text-transform:uppercase;letter-spacing:0.05em;">Aksi Cepat</h2>
+    <div v-if="quickActions.length" class="quick-actions-section">
+      <h2 class="section-heading">Aksi Cepat</h2>
       <div class="quick-actions-grid">
         <router-link
           v-for="action in quickActions"
@@ -45,391 +395,59 @@
         </router-link>
       </div>
     </div>
-
-    <!-- All Tickets Table Card -->
-    <div class="card" style="margin-top: 1.75rem;">
-      <!-- Card Header -->
-      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
-        <div>
-          <h2 style="font-size:1.05rem;font-weight:700;">📋 Daftar Semua Tiket</h2>
-          <p style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">
-            Menampilkan data tiket sesuai hak akses akun Anda (Total: <strong>{{ allTickets.length }}</strong> tiket)
-          </p>
-        </div>
-        <div style="display:flex;align-items:center;gap:0.5rem;">
-          <button class="btn btn-outline btn-sm" @click="loadAllTickets" :disabled="isLoading" title="Segarkan data tiket">
-            <span v-if="!isLoading" style="font-size:0.9rem;">↺</span>
-            <span v-else class="spinner-sm"></span>
-            Segarkan
-          </button>
-          <router-link v-if="canCreateTicket" to="/tickets/create" class="btn btn-primary btn-sm">
-            + Buat Tiket
-          </router-link>
-        </div>
-      </div>
-
-      <!-- Filter & Search Toolbar -->
-      <div class="table-toolbar">
-        <!-- Search Box -->
-        <div class="toolbar-search">
-          <svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input
-            v-model="search"
-            type="text"
-            class="form-input toolbar-input"
-            placeholder="Cari ID (#0001), judul, ruangan, atau unit..."
-            @input="currentPage = 1"
-          />
-          <button v-if="search" class="clear-search-btn" @click="search = ''; currentPage = 1" title="Hapus pencarian">✕</button>
-        </div>
-
-        <!-- Filter Prosedur -->
-        <div class="toolbar-filter-item">
-          <select v-model="filterProcedure" class="form-input toolbar-select" @change="currentPage = 1">
-            <option value="">Semua Tipe Prosedur</option>
-            <option value="perbaikan">Perbaikan</option>
-            <option value="pengadaan">Pengadaan</option>
-            <option value="mutasi">Mutasi</option>
-            <option value="pemeliharaan">Pemeliharaan</option>
-            <option value="pemutihan">Pemutihan</option>
-          </select>
-        </div>
-
-        <!-- Filter Urgensi -->
-        <div class="toolbar-filter-item">
-          <select v-model="filterUrgency" class="form-input toolbar-select" @change="currentPage = 1">
-            <option value="">Semua Urgensi</option>
-            <option value="rendah">🟢 Rendah</option>
-            <option value="sedang">🟡 Sedang</option>
-            <option value="tinggi_darurat">🔴 Darurat</option>
-          </select>
-        </div>
-
-        <!-- Filter Status -->
-        <div class="toolbar-filter-item">
-          <select v-model="filterStatus" class="form-input toolbar-select" @change="currentPage = 1">
-            <option value="">Semua Status</option>
-            <option value="submitted_to_asp">Menunggu Review ASP</option>
-            <option value="submitted_to_kd">Menunggu Approval KD</option>
-            <option value="revision_required">Perlu Revisi</option>
-            <option value="approved">Disetujui</option>
-            <option value="in_progress">Diproses</option>
-            <option value="completed">Selesai</option>
-            <option value="signed_archived">Arsip BAST</option>
-            <option value="rejected">Ditolak</option>
-          </select>
-        </div>
-
-        <!-- Shortcut Sort Selection -->
-        <div class="toolbar-filter-item">
-          <select v-model="sortPreset" class="form-input toolbar-select" @change="onSortPresetChange">
-            <option value="created_at_desc">📅 Tanggal Terbaru</option>
-            <option value="created_at_asc">📅 Tanggal Terlama</option>
-            <option value="title_asc">🔤 Judul A — Z</option>
-            <option value="title_desc">🔤 Judul Z — A</option>
-            <option value="id_asc">🔢 ID Terkecil</option>
-            <option value="id_desc">🔢 ID Terbesar</option>
-            <option value="urgency_desc">⚡ Urgensi Tertinggi</option>
-          </select>
-        </div>
-
-        <!-- Reset Button -->
-        <button
-          v-if="hasActiveFilter"
-          class="btn btn-outline btn-sm reset-filter-btn"
-          @click="resetFilter"
-          title="Reset semua filter"
-        >
-          Reset Filter
-        </button>
-      </div>
-
-      <!-- Active Filter Chips Info -->
-      <div v-if="hasActiveFilter" class="filter-status-info">
-        <span>Menampilkan <strong>{{ filteredTickets.length }}</strong> dari total {{ allTickets.length }} tiket yang cocok dengan kriteria filter.</span>
-      </div>
-
-      <!-- Loading State -->
-      <div v-if="isLoading" style="padding:2.5rem;text-align:center;color:var(--text-muted);">
-        <div class="skeleton" style="height:250px;border-radius:8px;"></div>
-      </div>
-
-      <!-- Empty State -->
-      <div v-else-if="filteredTickets.length === 0" class="empty-state">
-        <div class="empty-icon">🔍</div>
-        <p class="empty-title">Tidak ada tiket yang cocok</p>
-        <p class="empty-sub">Coba ubah kata kunci pencarian atau sesuaikan opsi filter di atas.</p>
-        <button v-if="hasActiveFilter" class="btn btn-outline btn-sm" style="margin-top:0.75rem;" @click="resetFilter">
-          Reset Filter
-        </button>
-      </div>
-
-      <!-- Data Table with Sortable Headers -->
-      <div v-else class="table-wrapper">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th class="sortable" @click="toggleSort('id')" title="Urutkan ID">
-                ID
-                <span class="sort-icon" :class="{ active: sortBy === 'id' }">
-                  {{ sortBy === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" @click="toggleSort('title')" title="Urutkan Judul A-Z / Z-A">
-                Judul &amp; Ruangan
-                <span class="sort-icon" :class="{ active: sortBy === 'title' }">
-                  {{ sortBy === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" @click="toggleSort('unit')" title="Urutkan Unit A-Z">
-                Unit
-                <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
-                  {{ sortBy === 'unit' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" @click="toggleSort('procedure_type')" title="Urutkan Tipe Prosedur">
-                Tipe
-                <span class="sort-icon" :class="{ active: sortBy === 'procedure_type' }">
-                  {{ sortBy === 'procedure_type' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" @click="toggleSort('urgency_level')" title="Urutkan Urgensi">
-                Urgensi
-                <span class="sort-icon" :class="{ active: sortBy === 'urgency_level' }">
-                  {{ sortBy === 'urgency_level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" @click="toggleSort('status')" title="Urutkan Status">
-                Status
-                <span class="sort-icon" :class="{ active: sortBy === 'status' }">
-                  {{ sortBy === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" @click="toggleSort('created_at')" title="Urutkan Tanggal Ajukan">
-                Tgl Ajukan
-                <span class="sort-icon" :class="{ active: sortBy === 'created_at' }">
-                  {{ sortBy === 'created_at' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th style="text-align:center;width:110px;">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="ticket in paginatedTickets"
-              :key="ticket.id"
-              style="cursor:pointer;"
-              @click="$router.push(`/tickets/${ticket.id}`)"
-            >
-              <td>
-                <code class="ticket-id-badge">#{{ String(ticket.id).padStart(4,'0') }}</code>
-              </td>
-              <td>
-                <div style="font-weight:600;color:var(--text-primary);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                  {{ ticket.title }}
-                </div>
-                <div v-if="ticket.location_name || ticket.specific_location" style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
-                  📍 {{ ticket.location_name || ticket.specific_location }}
-                </div>
-              </td>
-              <td>
-                <span class="unit-tag">
-                  🏢 {{ ticket.unit?.name || '—' }}
-                </span>
-              </td>
-              <td>
-                <span class="badge" :class="procedureBadge(ticket.procedure_type)" style="font-size:0.72rem;">
-                  {{ formatType(ticket.procedure_type) }}
-                </span>
-              </td>
-              <td>
-                <span class="badge" :class="urgencyBadge(ticket.urgency_level)">
-                  {{ formatUrgency(ticket.urgency_level) }}
-                </span>
-              </td>
-              <td>
-                <span class="badge" :class="statusBadge(ticket.status)">
-                  {{ formatStatus(ticket.status) }}
-                </span>
-              </td>
-              <td style="color:var(--text-muted);font-size:0.8rem;white-space:nowrap;">
-                {{ formatDate(ticket.created_at) }}
-              </td>
-              <td style="text-align:center;" @click.stop>
-                <div style="display:inline-flex;align-items:center;gap:0.375rem;justify-content:center;">
-                  <button
-                    class="btn btn-outline btn-xs"
-                    @click="$router.push(`/tickets/${ticket.id}`)"
-                    title="Lihat Detail Berkas"
-                  >
-                    Buka
-                  </button>
-                  <button
-                    v-if="canDeleteTicket(ticket, authStore.user)"
-                    class="btn btn-outline btn-xs btn-table-delete"
-                    @click="handleDeleteTicket(ticket)"
-                    title="Hapus Tiket"
-                    style="color:var(--color-error);border-color:var(--color-error-border);"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
-                      <polyline points="3 6 5 6 21 6"/>
-                      <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                    </svg>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Pagination / Footer Bar -->
-      <div v-if="filteredTickets.length > 0" class="table-pagination">
-        <div class="pagination-info">
-          Menampilkan <strong>{{ pageStart }}</strong> - <strong>{{ pageEnd }}</strong> dari <strong>{{ filteredTickets.length }}</strong> tiket
-        </div>
-
-        <div class="pagination-controls">
-          <!-- Per Page Selector -->
-          <div class="per-page-wrap">
-            <span style="font-size:0.78rem;color:var(--text-muted);">Tampilkan:</span>
-            <select v-model="perPageOption" class="form-input per-page-select" @change="currentPage = 1">
-              <option :value="10">10</option>
-              <option :value="25">25</option>
-              <option :value="50">50</option>
-              <option :value="9999">Semua</option>
-            </select>
-          </div>
-
-          <!-- Page Navigation -->
-          <div v-if="totalPages > 1" class="page-nav">
-            <button
-              class="btn btn-outline btn-xs page-nav-btn"
-              :disabled="currentPage === 1"
-              @click="currentPage--"
-            >
-              ‹ Sebelumnya
-            </button>
-            <span class="page-indicator">
-              {{ currentPage }} / {{ totalPages }}
-            </span>
-            <button
-              class="btn btn-outline btn-xs page-nav-btn"
-              :disabled="currentPage === totalPages"
-              @click="currentPage++"
-            >
-              Berikutnya ›
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useTicketStore } from '@/stores/ticket';
-import { useToast } from '@/composables/useToast';
-import { useConfirm } from '@/composables/useConfirm';
-import { canDeleteTicket } from '@/utils/ticketWorkflow';
+import { computeSloMeta } from '@/utils/sloFormat';
 
 const authStore = useAuthStore();
 const ticketStore = useTicketStore();
-const toast = useToast();
-const { confirm } = useConfirm();
+const router = useRouter();
 
 const isLoading = ref(true);
 const allTickets = ref([]);
 const now = ref(new Date().toISOString());
-
-const handleDeleteTicket = async (ticket) => {
-  const confirmed = await confirm({
-    title: 'Hapus Tiket #' + String(ticket.id).padStart(4, '0'),
-    message: `Apakah Anda yakin ingin menghapus tiket "${ticket.title}"? Seluruh berkas lampiran dan riwayat tiket ini akan dihapus secara permanen.`,
-    confirmLabel: 'Ya, Hapus Tiket',
-    cancelLabel: 'Batal',
-    type: 'danger',
-  });
-
-  if (!confirmed) return;
-
-  try {
-    const res = await ticketStore.deleteTicket(ticket.id);
-    toast.success(res?.message || 'Tiket berhasil dihapus.');
-    allTickets.value = allTickets.value.filter(t => t.id !== ticket.id);
-  } catch (err) {
-    const msg = err?.message || err?.response?.data?.message || 'Gagal menghapus tiket.';
-    toast.error(msg);
-  }
-};
-
-// Filter & Search states
-const search = ref('');
-const filterProcedure = ref('');
-const filterUrgency = ref('');
-const filterStatus = ref('');
-const sortPreset = ref('created_at_desc');
-
-// Column sorting state
-const sortBy = ref('created_at');
-const sortDir = ref('desc');
-
-// Pagination state
-const currentPage = ref(1);
-const perPageOption = ref(15);
+const currentYear = new Date().getFullYear();
 
 const canCreateTicket = computed(() =>
   ['superadmin', 'kepsek', 'dept_ygpkb', 'asp_wilayah', 'kd_sarpras'].includes(authStore.user?.role)
 );
 
-const hasActiveFilter = computed(() =>
-  !!(search.value.trim() || filterProcedure.value || filterUrgency.value || filterStatus.value)
+const displayName = computed(() =>
+  authStore.user?.name || formatRole(authStore.user?.role)
 );
 
-const resetFilter = () => {
-  search.value = '';
-  filterProcedure.value = '';
-  filterUrgency.value = '';
-  filterStatus.value = '';
-  sortPreset.value = 'created_at_desc';
-  sortBy.value = 'created_at';
-  sortDir.value = 'desc';
-  currentPage.value = 1;
+const roleScopeLabel = computed(() => {
+  const role = authStore.user?.role;
+  const roleLabel = formatRole(role);
+  if (role === 'kepsek' && authStore.user?.unit?.name) {
+    return `${roleLabel} • ${authStore.user.unit.name}`;
+  }
+  if (role === 'asp_wilayah' && authStore.user?.asp_territory) {
+    const terr = authStore.user.asp_territory.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    return `${roleLabel} • Wilayah ${terr}`;
+  }
+  if (role === 'koordinator_ski') {
+    return `${roleLabel} • 12 Unit Persekolahan SKI`;
+  }
+  if (['kd_sarpras', 'koordinator_utama', 'admin_sarpras', 'superadmin'].includes(role)) {
+    return `${roleLabel} • Seluruh Unit YGPKB`;
+  }
+  return roleLabel;
+});
+
+// Navigasi ke Daftar Tiket dengan sinkronisasi 100% ke Quick Status Chips
+const navigateToChip = (chipKey) => {
+  router.push({ path: '/tickets', query: { chip: chipKey } });
 };
 
-const onSortPresetChange = () => {
-  const [field, dir] = sortPreset.value.split('_');
-  if (field === 'created' && dir === 'at') {
-    const parts = sortPreset.value.split('_');
-    sortBy.value = 'created_at';
-    sortDir.value = parts[2];
-  } else if (field === 'urgency') {
-    sortBy.value = 'urgency_level';
-    sortDir.value = 'desc';
-  } else {
-    sortBy.value = field;
-    sortDir.value = dir;
-  }
-};
-
-const toggleSort = (column) => {
-  if (sortBy.value === column) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortBy.value = column;
-    sortDir.value = column === 'created_at' ? 'desc' : 'asc';
-  }
-  if (sortBy.value === 'title') {
-    sortPreset.value = sortDir.value === 'asc' ? 'title_asc' : 'title_desc';
-  } else if (sortBy.value === 'id') {
-    sortPreset.value = sortDir.value === 'asc' ? 'id_asc' : 'id_desc';
-  } else if (sortBy.value === 'created_at') {
-    sortPreset.value = sortDir.value === 'asc' ? 'created_at_asc' : 'created_at_desc';
-  }
+const navigateToCategory = (categoryKey) => {
+  router.push({ path: '/tickets', query: { category: categoryKey } });
 };
 
 const loadAllTickets = async () => {
@@ -444,427 +462,829 @@ const loadAllTickets = async () => {
   }
 };
 
-onMounted(() => {
-  loadAllTickets();
-});
+onMounted(() => loadAllTickets());
 
-const urgencyRank = (level) => {
-  const map = { tinggi_darurat: 3, sedang: 2, rendah: 1 };
-  return map[level] || 0;
-};
-
-// Filtered and Sorted Tickets
-const filteredTickets = computed(() => {
-  let list = allTickets.value.slice();
-
-  // Search filter
-  if (search.value.trim()) {
-    const q = search.value.trim().toLowerCase();
-    list = list.filter(t => {
-      const idStr = String(t.id || '');
-      const paddedId = '#' + idStr.padStart(4, '0');
-      const title = (t.title || '').toLowerCase();
-      const unit = (t.unit?.name || '').toLowerCase();
-      const loc = (t.location_name || '').toLowerCase();
-      const specLoc = (t.specific_location || '').toLowerCase();
-      return (
-        idStr.includes(q) ||
-        paddedId.toLowerCase().includes(q) ||
-        title.includes(q) ||
-        unit.includes(q) ||
-        loc.includes(q) ||
-        specLoc.includes(q)
-      );
-    });
-  }
-
-  // Procedure Type filter
-  if (filterProcedure.value) {
-    list = list.filter(t => t.procedure_type === filterProcedure.value);
-  }
-
-  // Urgency filter
-  if (filterUrgency.value) {
-    list = list.filter(t => t.urgency_level === filterUrgency.value);
-  }
-
-  // Status filter
-  if (filterStatus.value) {
-    list = list.filter(t => t.status === filterStatus.value);
-  }
-
-  // Sorting
-  list.sort((a, b) => {
-    let comparison = 0;
-    if (sortBy.value === 'id') {
-      comparison = Number(a.id || 0) - Number(b.id || 0);
-    } else if (sortBy.value === 'title') {
-      comparison = (a.title || '').localeCompare(b.title || '', 'id-ID', { sensitivity: 'base' });
-    } else if (sortBy.value === 'unit') {
-      comparison = (a.unit?.name || '').localeCompare(b.unit?.name || '', 'id-ID', { sensitivity: 'base' });
-    } else if (sortBy.value === 'procedure_type') {
-      comparison = (a.procedure_type || '').localeCompare(b.procedure_type || '', 'id-ID');
-    } else if (sortBy.value === 'urgency_level') {
-      comparison = urgencyRank(a.urgency_level) - urgencyRank(b.urgency_level);
-    } else if (sortBy.value === 'status') {
-      comparison = (a.status || '').localeCompare(b.status || '', 'id-ID');
-    } else if (sortBy.value === 'created_at') {
-      const da = new Date(a.created_at || 0).getTime();
-      const db = new Date(b.created_at || 0).getTime();
-      comparison = da - db;
-    }
-
-    return sortDir.value === 'asc' ? comparison : -comparison;
-  });
-
-  return list;
-});
-
-// Pagination calculations
-const totalPages = computed(() => {
-  const per = perPageOption.value;
-  if (!per || per >= 9999) return 1;
-  return Math.ceil(filteredTickets.value.length / per) || 1;
-});
-
-const paginatedTickets = computed(() => {
-  const per = perPageOption.value;
-  if (!per || per >= 9999) return filteredTickets.value;
-  const start = (currentPage.value - 1) * per;
-  return filteredTickets.value.slice(start, start + per);
-});
-
-const pageStart = computed(() => {
-  if (filteredTickets.value.length === 0) return 0;
-  return (currentPage.value - 1) * perPageOption.value + 1;
-});
-
-const pageEnd = computed(() => {
-  const end = currentPage.value * perPageOption.value;
-  return Math.min(end, filteredTickets.value.length);
-});
-
-// Accurate stats calculated from all tickets
-const stats = computed(() => {
-  let active = 0, approved = 0, pending = 0, rejected = 0;
+// 4 Kelompok Pipeline yang Saling Lepas (Mutually Exclusive — mencakup 100% dari 8 status DB)
+// 1. pending      : submitted_to_asp, submitted_to_kd
+// 2. in_progress  : approved, in_progress
+// 3. completed    : completed, signed_archived
+// 4. rejected_rev : revision_required, rejected
+const pipelineStages = computed(() => {
+  let pending = 0, inProgress = 0, completed = 0, rejectedRev = 0;
   allTickets.value.forEach(t => {
-    if (['submitted_to_asp', 'submitted_to_kd', 'in_progress'].includes(t.status)) active++;
-    if (['approved', 'completed', 'signed_archived'].includes(t.status)) approved++;
     if (['submitted_to_asp', 'submitted_to_kd'].includes(t.status)) pending++;
-    if (t.status === 'rejected') rejected++;
+    else if (['approved', 'in_progress'].includes(t.status)) inProgress++;
+    else if (['completed', 'signed_archived'].includes(t.status)) completed++;
+    else if (['revision_required', 'rejected'].includes(t.status)) rejectedRev++;
   });
+
+  const total = allTickets.value.length;
+  const pctOf = (n) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
   return [
     {
-      label: 'Tiket Aktif',
-      value: active,
-      hint: 'Sedang berjalan',
-      color: 'blue',
-      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><path d="M15 12h.01"/></svg>`,
+      chip: 'pending',
+      label: 'Menunggu Verifikasi',
+      hint: 'Antre review ASP / approval KD',
+      count: pending,
+      pct: pctOf(pending),
+      color: 'amber',
     },
     {
-      label: 'Selesai / Approved',
-      value: approved,
-      hint: 'Total disetujui/selesai',
-      color: 'green',
-      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+      chip: 'in_progress',
+      label: 'Sedang Diproses',
+      hint: 'Disetujui, PO & pengerjaan',
+      count: inProgress,
+      pct: pctOf(inProgress),
+      color: 'sky',
     },
     {
-      label: 'Menunggu Review',
-      value: pending,
-      hint: 'Perlu verifikasi',
-      color: 'yellow',
-      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      chip: 'completed',
+      label: 'Selesai / BAST',
+      hint: 'Pekerjaan tuntas & arsip BAST',
+      count: completed,
+      pct: pctOf(completed),
+      color: 'emerald',
     },
     {
-      label: 'Ditolak',
-      value: rejected,
-      hint: 'Tiket tidak disetujui',
-      color: 'red',
-      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+      chip: 'rejected_rev',
+      label: 'Revisi / Ditolak',
+      hint: 'Perlu perbaikan atau ditolak',
+      count: rejectedRev,
+      pct: pctOf(rejectedRev),
+      color: 'rose',
     },
   ];
 });
 
+const completionRate = computed(() => {
+  const total = allTickets.value.length;
+  if (total === 0) return 0;
+  const completedStage = pipelineStages.value.find(s => s.chip === 'completed');
+  return Math.round(((completedStage?.count || 0) / total) * 100);
+});
+
+const sloSummary = computed(() => {
+  let breachedActive = 0;
+  let warningActive = 0;
+  let pausedCount = 0;
+  let decidedMet = 0;
+  let decidedTotal = 0;
+
+  allTickets.value.forEach(t => {
+    const slo = computeSloMeta(t);
+    if (['submitted_to_asp', 'submitted_to_kd'].includes(t.status)) {
+      if (slo.state === 'breached') breachedActive++;
+      else if (slo.state === 'warning') warningActive++;
+    } else if (t.status === 'revision_required') {
+      pausedCount++;
+    } else if (slo.state === 'met_sla' || slo.state === 'breached_sla') {
+      decidedTotal++;
+      if (slo.state === 'met_sla') decidedMet++;
+    }
+  });
+
+  const complianceRate = decidedTotal > 0 ? Math.round((decidedMet / decidedTotal) * 100) : 100;
+  return { breachedActive, warningActive, pausedCount, decidedMet, decidedTotal, complianceRate };
+});
+
+// Perlu Perhatian Segera: Prioritaskan Tiket Breached SLO -> Warning SLO -> Darurat Antre -> Perlu Revisi
+const attentionTickets = computed(() => {
+  const rows = [];
+  allTickets.value.forEach(t => {
+    const slo = computeSloMeta(t);
+    const isActivePending = ['submitted_to_asp', 'submitted_to_kd'].includes(t.status);
+    const isSloCritical = isActivePending && (slo.state === 'breached' || slo.state === 'warning');
+    const isUrgentPending = t.urgency_level === 'tinggi_darurat' && isActivePending;
+    const isRevisionNeeded = t.status === 'revision_required';
+
+    if (isSloCritical || isUrgentPending || isRevisionNeeded) {
+      let rank = 4;
+      if (isActivePending && slo.state === 'breached') rank = 1;
+      else if (isActivePending && slo.state === 'warning') rank = 2;
+      else if (isUrgentPending) rank = 3;
+      rows.push({ ticket: t, slo, rank });
+    }
+  });
+
+  return rows.sort((a, b) => {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    return a.slo.sortDiff - b.slo.sortDiff;
+  });
+});
+
+// 5 Tiket Terbaru
+const recentTickets = computed(() => {
+  return allTickets.value
+    .slice()
+    .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+    .slice(0, 5);
+});
+
+// Tren Bulanan
+const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agt','Sep','Okt','Nov','Des'];
+const monthlyData = computed(() => {
+  const counts = Array(12).fill(0);
+  allTickets.value.forEach(t => {
+    const d = new Date(t.created_at);
+    if (d.getFullYear() === currentYear) counts[d.getMonth()]++;
+  });
+  return counts.map((total, i) => ({ label: monthLabels[i], total }));
+});
+const maxMonthly = computed(() => Math.max(...monthlyData.value.map(m => m.total), 0));
+
+// Donut chart
+const donutMeta = {
+  perbaikan:    { label: 'Perbaikan',    color: '#6366f1' },
+  pengadaan:    { label: 'Pengadaan',    color: '#3b82f6' },
+  mutasi:       { label: 'Mutasi',       color: '#f59e0b' },
+  pemeliharaan: { label: 'Pemeliharaan', color: '#22c55e' },
+  pemutihan:    { label: 'Pemutihan',    color: '#94a3b8' },
+};
+const donutSegments = computed(() => {
+  const circumference = 2 * Math.PI * 35;
+  const total = allTickets.value.length || 1;
+  const counts = {};
+  allTickets.value.forEach(t => { counts[t.procedure_type] = (counts[t.procedure_type] || 0) + 1; });
+
+  let offsetAcc = 0;
+  return Object.entries(donutMeta)
+    .map(([key, meta]) => {
+      const count = counts[key] || 0;
+      const dash = (count / total) * circumference;
+      const gap  = circumference - dash;
+      const seg  = { key, ...meta, count, dash, gap, offset: circumference - offsetAcc };
+      offsetAcc += dash;
+      return seg;
+    })
+    .filter(s => s.count > 0);
+});
+
+// Quick Actions
 const quickActions = computed(() => {
   const role = authStore.user?.role;
   const actions = [];
-  if (['superadmin', 'kepsek','dept_ygpkb','asp_wilayah','kd_sarpras'].includes(role)) {
-    actions.push({ to: '/tickets/create', title: 'Buat Tiket Baru', desc: 'Ajukan tiket perbaikan, pengadaan, atau mutasi', color: 'blue', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>` });
+  if (['superadmin','kepsek','dept_ygpkb','asp_wilayah','kd_sarpras'].includes(role)) {
+    actions.push({ to:'/tickets/create', title:'Buat Tiket Baru', desc:'Ajukan perbaikan, pengadaan, atau mutasi', color:'blue',
+      icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>` });
   }
+  actions.push({ to:'/tickets', title:'Daftar Semua Tiket', desc:'Filter per unit, status, & ekspor Excel', color:'indigo',
+    icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><path d="M15 12h.01"/></svg>` });
   if (role === 'asp_wilayah') {
-    actions.push({ to: '/tickets/asp-review', title: 'Review Tiket (ASP)', desc: 'Tinjau tiket yang menunggu review Anda', color: 'purple', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>` });
+    actions.push({ to:'/tickets/asp-review', title:'Antrean Review ASP', desc:'Verifikasi teknis tiket dari unit wilayah Anda', color:'purple',
+      icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>` });
   }
   if (role === 'kd_sarpras') {
-    actions.push({ to: '/approval-desk', title: 'Meja Approval KD', desc: 'Setujui atau tolak tiket yang masuk', color: 'purple', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>` });
+    actions.push({ to:'/approval-desk', title:'Meja Approval KD', desc:'Setujui, minta revisi, atau tolak pengajuan', color:'purple',
+      icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>` });
   }
-  if (['admin_sarpras','kd_sarpras'].includes(role)) {
-    actions.push({ to: '/purchase-orders', title: 'Kelola PO & BAST', desc: 'Terbitkan nomor PO dan kelola dokumen BAST', color: 'green', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>` });
+  if (['admin_sarpras','kd_sarpras','asp_wilayah','koordinator_ski','koordinator_utama'].includes(role)) {
+    actions.push({ to:'/purchase-orders', title:'Manajemen PO & BAST', desc:'Kelola penerbitan PO & arsip scan BAST', color:'green',
+      icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>` });
+  }
+  if (['kepsek','asp_wilayah','kd_sarpras','koordinator_ski','koordinator_utama','admin_sarpras','superadmin'].includes(role)) {
+    const repTitle = role === 'kepsek' ? 'Laporan Unit' : role === 'asp_wilayah' ? 'Laporan Wilayah' : 'Laporan Sarpras';
+    actions.push({ to:'/reports', title: repTitle, desc:'Pratinjau rekapitulasi & cetak PDF / Excel', color:'teal',
+      icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>` });
   }
   return actions;
 });
 
-const roleBadgeClass = computed(() => {
-  const map = {
-    superadmin: 'badge-error',
-    kepsek: 'badge-info',
-    dept_ygpkb: 'badge-info',
-    asp_wilayah: 'badge-warning',
-    kd_sarpras: 'badge-success',
-    admin_sarpras: 'badge-neutral',
-    koordinator_ski: 'badge-neutral',
-    koordinator_utama: 'badge-neutral',
-  };
-  return map[authStore.user?.role] || 'badge-neutral';
-});
-
-const formatRole = (role) => {
-  const map = {
-    superadmin: 'Super Administrator',
-    kepsek: 'Kepala Sekolah',
-    dept_ygpkb: 'Departemen YGPKB',
-    asp_wilayah: 'ASP Wilayah',
-    kd_sarpras: 'KD Sarpras',
-    admin_sarpras: 'Admin Sarpras',
-    koordinator_ski: 'Koordinator SKI',
-    koordinator_utama: 'Koordinator Utama',
-  };
-  return map[role] || role;
-};
-
+const formatRole = (role) => ({
+  superadmin:'Super Administrator', kepsek:'Kepala Sekolah', dept_ygpkb:'Departemen YGPKB',
+  asp_wilayah:'ASP Wilayah', kd_sarpras:'KD Sarpras', admin_sarpras:'Admin Sarpras',
+  koordinator_ski:'Koordinator SKI', koordinator_utama:'Koordinator Utama',
+}[role] || role);
 const formatType = (t) => ({ perbaikan:'Perbaikan', pengadaan:'Pengadaan', mutasi:'Mutasi', pemutihan:'Pemutihan', pemeliharaan:'Pemeliharaan' }[t] || t);
-const procedureBadge = (t) => ({
-  perbaikan: 'badge-danger',
-  pengadaan: 'badge-info',
-  mutasi: 'badge-warning',
-  pemutihan: 'badge-secondary',
-  pemeliharaan: 'badge-success'
-}[t] || 'badge-neutral');
-
-const formatUrgency = (u) => ({ rendah:'Rendah', sedang:'Sedang', tinggi_darurat:'Darurat' }[u] || u);
-const urgencyBadge = (u) => ({ rendah:'badge-info', sedang:'badge-warning', tinggi_darurat:'badge-error' }[u] || 'badge-neutral');
-const formatStatus = (s) => ({ submitted_to_asp:'Menunggu ASP', submitted_to_kd:'Menunggu KD', revision_required:'Perlu Revisi', approved:'Disetujui', in_progress:'Diproses', signed_archived:'Selesai (BAST)', completed:'Selesai', rejected:'Ditolak' }[s] || s);
-const statusBadge = (s) => ({ approved:'badge-success', completed:'badge-success', signed_archived:'badge-success', rejected:'badge-error', revision_required:'badge-warning', submitted_to_asp:'badge-info', submitted_to_kd:'badge-info', in_progress:'badge-info' }[s] || 'badge-neutral');
-const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' }) : '-';
+const statusBadge = (s) => ({
+  approved:'badge-success', completed:'badge-success', signed_archived:'badge-success',
+  rejected:'badge-error', revision_required:'badge-warning',
+  submitted_to_asp:'badge-info', submitted_to_kd:'badge-info', in_progress:'badge-info',
+}[s] || 'badge-neutral');
+const formatStatus = (s) => ({
+  submitted_to_asp:'Menunggu ASP', submitted_to_kd:'Menunggu KD', revision_required:'Perlu Revisi',
+  approved:'Disetujui', in_progress:'Diproses', signed_archived:'Selesai (BAST)',
+  completed:'Selesai', rejected:'Ditolak',
+}[s] || s);
+const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' }) : '-';
+const formatShortDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' }) : '-';
 </script>
 
 <style scoped>
-.stats-grid {
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ═══════════════════════════════════════════════════
+   HERO EXECUTIVE SUMMARY BANNER + PIPELINE BAR
+   ═══════════════════════════════════════════════════ */
+.hero-pipeline-card {
+  background: linear-gradient(135deg, #0d2142 0%, #1a3a6b 58%, #214985 100%);
+  border-radius: 16px;
+  padding: 1.5rem 1.75rem;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(13, 33, 66, 0.16);
+  position: relative;
+  overflow: hidden;
+}
+.hero-pipeline-card::before {
+  content: '';
+  position: absolute;
+  top: -70px;
+  right: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(200, 168, 75, 0.18) 0%, rgba(200, 168, 75, 0) 70%);
+  pointer-events: none;
+}
+
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  position: relative;
+  z-index: 1;
+}
+.hero-scope-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  margin-bottom: 0.55rem;
+}
+.hero-scope-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+}
+.hero-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  line-height: 1.2;
+}
+.hero-subtitle {
+  font-size: 0.84rem;
+  color: rgba(226, 232, 240, 0.85);
+  margin-top: 0.3rem;
+}
+.hero-subtitle strong { color: #ffffff; }
+
+.hero-right {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+.hero-kpi-strip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 0.5rem 1.1rem;
+}
+.hero-kpi-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.hero-kpi-item:hover { opacity: 0.85; }
+.hero-kpi-num {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.hero-kpi-num--emerald { color: #6ee7b7; }
+.hero-kpi-num--amber   { color: #fcd34d; }
+.hero-kpi-lbl {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.8);
+  margin-top: 2px;
+}
+.hero-kpi-divider {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.hero-btn-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s;
+}
+.hero-btn-icon:hover { background: rgba(255, 255, 255, 0.2); }
+.hero-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.52rem 1rem;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f2547;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.hero-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+/* Pipeline Progress Bar */
+.pipeline-bar-section {
+  margin-top: 1.35rem;
+  position: relative;
+  z-index: 1;
+}
+.pipeline-bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.pipeline-bar-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(226, 232, 240, 0.78);
+}
+.pipeline-bar-hint {
+  font-size: 0.72rem;
+  color: rgba(226, 232, 240, 0.65);
+}
+.pipeline-track {
+  display: flex;
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.13);
+  gap: 2px;
+}
+.pipeline-segment {
+  height: 100%;
+  cursor: pointer;
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1), filter 0.15s;
+  min-width: 6px;
+}
+.pipeline-segment:hover { filter: brightness(1.15); }
+.seg--amber   { background: #fbbf24; }
+.seg--sky     { background: #38bdf8; }
+.seg--emerald { background: #34d399; }
+.seg--rose    { background: #f87171; }
+.pipeline-empty-track { width: 100%; height: 100%; background: rgba(255, 255, 255, 0.1); }
+
+/* 4 Stage Interactive Buttons */
+.pipeline-stages-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  margin-top: 1rem;
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 960px) { .pipeline-stages-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .pipeline-stages-grid { grid-template-columns: 1fr; } }
+
+.pipeline-stage-btn {
+  text-align: left;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.pipeline-stage-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
+}
+.stage-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.stage-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot--amber   { background: #fbbf24; }
+.dot--sky     { background: #38bdf8; }
+.dot--emerald { background: #34d399; }
+.dot--rose    { background: #f87171; }
+
+.stage-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.92);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage-arrow {
+  font-size: 0.78rem;
+  opacity: 0.45;
+  transition: transform 0.15s, opacity 0.15s;
+}
+.pipeline-stage-btn:hover .stage-arrow { opacity: 1; transform: translateX(3px); }
+
+.stage-bottom {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 0.1rem;
+}
+.stage-count {
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.stage-pct {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.75);
+  background: rgba(255, 255, 255, 0.1);
+  padding: 0.1rem 0.42rem;
+  border-radius: 6px;
+}
+.stage-hint {
+  font-size: 0.71rem;
+  color: rgba(203, 213, 225, 0.75);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.hero-skeleton {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  display: inline-block;
+  animation: pulse-hero 1.4s ease-in-out infinite;
+}
+@keyframes pulse-hero { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.9; } }
+.spin-anim { display: inline-block; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══════════════════════════════════════════════════
+   CHARTS ROW
+   ═══════════════════════════════════════════════════ */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  gap: 1.125rem;
+}
+@media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+
+.chart-card { padding: 1.25rem 1.35rem; }
+.chart-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.chart-title { font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
+.chart-subtitle { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+.year-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: rgba(26, 58, 107, 0.08);
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+.chart-area { margin-top: 1.15rem; }
+.chart-empty { color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 2.25rem 0; line-height: 1.8; }
+
+/* Bar Chart */
+.bar-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 165px;
+  padding-top: 18px;
+  padding-bottom: 24px;
+  position: relative;
+}
+.bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  position: relative;
+}
+.bar-wrap { flex: 1; display: flex; align-items: flex-end; width: 100%; }
+.bar-fill {
+  width: 100%;
+  background: var(--color-primary, #1a3a6b);
+  border-radius: 5px 5px 0 0;
+  transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s;
+  opacity: 0.86;
+}
+.bar-fill--zero { background: var(--border-color); opacity: 0.6; border-radius: 2px; }
+.bar-col:hover .bar-fill:not(.bar-fill--zero) { opacity: 1; background: var(--color-accent, #c8a84b); }
+.bar-val {
+  position: absolute;
+  top: -16px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1;
+}
+.bar-label {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  position: absolute;
+  bottom: -20px;
+  white-space: nowrap;
+}
+
+/* Donut Chart */
+.donut-wrap { display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap; }
+.donut-svg { width: 122px; height: 122px; flex-shrink: 0; }
+.donut-num { font-size: 14px; font-weight: 800; fill: var(--text-primary); }
+.donut-sub { font-size: 7px; fill: var(--text-muted); }
+.donut-legend { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 130px; }
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+  width: 100%;
+}
+.legend-item:hover { background: var(--bg-hover, rgba(0, 0, 0, 0.04)); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.legend-label { flex: 1; color: var(--text-secondary); }
+.legend-val { font-weight: 700; color: var(--text-primary); }
+
+/* ═══════════════════════════════════════════════════
+   OPERATIONAL ROW (Perlu Perhatian + 5 Tiket Terbaru)
+   ═══════════════════════════════════════════════════ */
+.ops-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.125rem;
+}
+@media (max-width: 920px) { .ops-row { grid-template-columns: 1fr; } }
+
+.ops-card { overflow: hidden; display: flex; flex-direction: column; }
+.ops-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.ops-head-left { display: flex; align-items: center; gap: 0.7rem; }
+.ops-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.ops-icon--alert  { background: #fef2f2; }
+.ops-icon--recent { background: #eff6ff; }
+.ops-count-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+.ops-count-pill--red { background: #fee2e2; color: #b91c1c; }
+.ops-head-link {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ops-head-link:hover { text-decoration: underline; }
+
+.ops-empty {
+  padding: 2rem 1.25rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+.ops-empty-icon { font-size: 1.65rem; display: block; margin-bottom: 0.4rem; }
+.ops-empty-title { font-size: 0.88rem; font-weight: 700; color: var(--text-secondary); }
+.ops-empty-sub { font-size: 0.78rem; margin-top: 0.2rem; }
+
+.ops-list { display: flex; flex-direction: column; }
+.ops-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.72rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ops-item:last-child { border-bottom: none; }
+.ops-item:hover { background: var(--bg-hover, rgba(0, 0, 0, 0.03)); }
+.ops-item-body { flex: 1; min-width: 0; }
+.ops-item-title {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-item-meta {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-item-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+.ops-footer-link {
+  text-align: center;
+  padding: 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-hover, rgba(0, 0, 0, 0.015));
+}
+.ops-footer-link:hover { text-decoration: underline; }
+
+.ticket-id-badge {
+  font-family: monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: rgba(26, 58, 107, 0.08);
+  padding: 0.18rem 0.42rem;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════
+   QUICK ACTIONS
+   ═══════════════════════════════════════════════════ */
+.quick-actions-section { margin-top: 0.25rem; }
+.section-heading {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.quick-actions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 1rem;
+  gap: 0.85rem;
 }
-.stat-card {
+.quick-action-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 1.25rem 1.5rem;
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-  transition: all 0.2s;
+  padding: 0.95rem 1.15rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
   box-shadow: var(--shadow-sm);
 }
-.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-.stat-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+.quick-action-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.quick-action-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
-.stat-icon :deep(svg) { width: 22px; height: 22px; }
-.stat-card--blue   .stat-icon { background: #eff6ff; color: #2563eb; }
-.stat-card--green  .stat-icon { background: #f0fdf4; color: #16a34a; }
-.stat-card--yellow .stat-icon { background: #fffbeb; color: #d97706; }
-.stat-card--red    .stat-icon { background: #fef2f2; color: #dc2626; }
-.stat-card--blue   { border-top: 3px solid #3b82f6; }
-.stat-card--green  { border-top: 3px solid #22c55e; }
-.stat-card--yellow { border-top: 3px solid #f59e0b; }
-.stat-card--red    { border-top: 3px solid #ef4444; }
-.stat-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.stat-value { font-size: 2rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin-top: 0.25rem; }
-.stat-hint  { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem; }
-
-.quick-actions-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.875rem;
-}
-.quick-action-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  text-decoration: none;
-  transition: all 0.2s;
-  box-shadow: var(--shadow-sm);
-}
-.quick-action-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-.quick-action-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.quick-action-icon :deep(svg) { width: 20px; height: 20px; }
+.quick-action-icon :deep(svg) { width: 18px; height: 18px; }
 .quick-action--blue   .quick-action-icon { background: #eff6ff; color: #2563eb; }
+.quick-action--indigo .quick-action-icon { background: #eef2ff; color: #4f46e5; }
+.quick-action--purple .quick-action-icon { background: #f5f3ff; color: #7c3aed; }
 .quick-action--green  .quick-action-icon { background: #f0fdf4; color: #16a34a; }
-.quick-action--yellow .quick-action-icon { background: #fffbeb; color: #d97706; }
-.quick-action--purple .quick-action-icon { background: #faf5ff; color: #7c3aed; }
-.quick-action-title { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); }
-.quick-action-desc  { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+.quick-action--teal   .quick-action-icon { background: #f0fdfa; color: #0d9488; }
+.quick-action-title { font-size: 0.86rem; font-weight: 700; color: var(--text-primary); }
+.quick-action-desc  { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
 
-/* ── TOOLBAR STYLES ── */
-.table-toolbar {
-  padding: 1rem 1.25rem;
-  background: var(--bg-page);
-  border-top: 1px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
+/* ── SLO Monitor Strip ── */
+.slo-monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.85rem;
+}
+@media (max-width: 900px) { .slo-monitor-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .slo-monitor-grid { grid-template-columns: 1fr; } }
+
+.slo-stat-pill {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-}
-
-.toolbar-search {
-  position: relative;
-  flex: 1 1 240px;
-  min-width: 220px;
-}
-
-.toolbar-search-icon {
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.toolbar-input {
-  padding-left: 2.25rem;
-  padding-right: 2rem;
-  font-size: 0.85rem;
-  height: 38px;
+  padding: 0.85rem 1.05rem;
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
-}
-
-.clear-search-btn {
-  position: absolute;
-  right: 0.6rem;
-  top: 50%;
-  transform: translateY(-50%);
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
-  font-size: 0.8rem;
-  padding: 0.2rem;
+  text-align: left;
+  transition: transform 0.15s, box-shadow 0.15s;
 }
-.clear-search-btn:hover { color: var(--text-primary); }
+.slo-stat-pill:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.slo-pill--danger  { border-left-color: #dc2626; }
+.slo-pill--warning { border-left-color: #f59e0b; }
+.slo-pill--purple  { border-left-color: #9333ea; }
+.slo-pill--ok      { border-left-color: #16a34a; }
 
-.toolbar-filter-item {
-  flex: 0 1 auto;
-}
+.slo-stat-icon { font-size: 1.25rem; flex-shrink: 0; }
+.slo-stat-info { display: flex; flex-direction: column; min-width: 0; }
+.slo-stat-num  { font-size: 1.15rem; font-weight: 800; color: var(--text-primary); line-height: 1.15; }
+.slo-stat-lbl  { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; margin-top: 2px; }
 
-.toolbar-select {
-  height: 38px;
-  font-size: 0.85rem;
-  background: var(--bg-card);
-  padding: 0 2rem 0 0.75rem;
-  min-width: 140px;
-}
-
-.reset-filter-btn {
-  height: 38px;
-  white-space: nowrap;
-}
-
-.filter-status-info {
-  padding: 0.5rem 1.25rem;
-  background: rgba(26, 58, 107, 0.04);
-  border-bottom: 1px solid var(--border-color);
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-/* ── TABLE ROW BADGES ── */
-.ticket-id-badge {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--color-primary);
-  background: rgba(26, 58, 107, 0.08);
-  padding: 0.2rem 0.45rem;
-  border-radius: 4px;
-}
-
-.unit-tag {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  font-weight: 500;
+.slo-chip-mini {
   display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 700;
   white-space: nowrap;
 }
-
-/* ── PAGINATION STYLES ── */
-.table-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 0.875rem 1.25rem;
-  background: var(--bg-card);
-  border-top: 1px solid var(--border-color);
-}
-
-.pagination-info {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.pagination-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.per-page-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.per-page-select {
-  height: 30px;
-  font-size: 0.78rem;
-  padding: 0 1.5rem 0 0.5rem;
-  width: auto;
-}
-
-.page-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.page-nav-btn {
-  font-size: 0.75rem;
-  padding: 0.25rem 0.6rem;
-}
-
-.page-indicator {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  padding: 0 0.35rem;
-}
-
-.empty-state { text-align: center; padding: 3rem 1rem; }
-.empty-icon  { font-size: 3rem; margin-bottom: 0.75rem; }
-.empty-title { font-size: 1rem; font-weight: 600; color: var(--text-secondary); }
-.empty-sub   { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.375rem; }
+.slo-ok       { background: #dcfce7; color: #15803d; }
+.slo-warning  { background: #fef3c7; color: #92400e; }
+.slo-breached { background: #fee2e2; color: #991b1b; }
+.slo-paused   { background: #f3e8ff; color: #7e22ce; }
+.slo-met      { background: #dbeafe; color: #1e40af; }
 </style>

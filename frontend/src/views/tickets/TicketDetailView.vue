@@ -78,6 +78,326 @@
         </div>
       </div>
 
+      <!-- ── BANNER ALASAN REVISI / PENOLAKAN + FORM PERBAIKAN PEMOHON ── -->
+      <div v-if="ticket.status === 'revision_required'" class="card notice-banner notice-revision" style="margin-bottom:1.25rem;">
+        <div class="notice-banner-head">
+          <div>
+            <h2 class="notice-title">✏️ Tiket Memerlukan Revisi</h2>
+            <p class="notice-meta">
+              Diminta oleh <strong>{{ revisionRequesterLabel }}</strong>
+              <span v-if="latestRevisionNotes"> — Alasan: <em>"{{ latestRevisionNotes }}"</em></span>
+            </p>
+          </div>
+          <span class="badge badge-warning">Menunggu Perbaikan Pemohon</span>
+        </div>
+
+        <form v-if="canSubmitRevision" @submit.prevent="handleSubmitRevision" class="revision-form">
+          <!-- Parameter Utama Tiket -->
+          <div class="revision-grid">
+            <div style="grid-column: span 2;">
+              <label class="form-label">Judul Pengajuan <span style="color:var(--color-error);">*</span></label>
+              <input v-model="revisionForm.title" type="text" class="form-input" required maxlength="200" placeholder="Judul tiket pengajuan..." />
+            </div>
+
+            <div>
+              <label class="form-label">Tingkat Urgensi <span style="color:var(--color-error);">*</span></label>
+              <select v-model="revisionForm.urgency_level" class="form-select" required>
+                <option value="rendah">🟢 Rendah (Tidak mendesak)</option>
+                <option value="sedang">🟡 Sedang (Standar operasional)</option>
+                <option value="tinggi_darurat">🔴 Tinggi / Darurat (Mendesak)</option>
+              </select>
+            </div>
+
+            <div v-if="ticket.procedure_type === 'perbaikan' || ticket.procedure_type === 'pemeliharaan'">
+              <label class="form-label">Estimasi Biaya (Rp)</label>
+              <input v-model.number="revisionForm.estimated_cost" type="number" min="0" step="1000" class="form-input" placeholder="0" />
+            </div>
+
+            <div v-else-if="ticket.procedure_type === 'pengadaan'">
+              <label class="form-label">Total Estimasi Biaya (Otomatis dari Item)</label>
+              <div class="form-input" style="background:var(--bg-page);font-weight:700;color:var(--color-primary);display:flex;align-items:center;">
+                {{ formatRp(revisionForm.estimated_cost) }}
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label">Ruangan / Lokasi</label>
+              <input v-model="revisionForm.location_name" type="text" class="form-input" maxlength="150" placeholder="Contoh: Lab Komputer, Kelas 7A..." />
+            </div>
+
+            <div>
+              <label class="form-label">Detail Titik Lokasi</label>
+              <input v-model="revisionForm.specific_location" type="text" class="form-input" maxlength="255" placeholder="Contoh: Lantai 2 Sayap Barat, Meja 12..." />
+            </div>
+
+            <!-- Khusus Perbaikan: Objek & Nama Barang -->
+            <template v-if="ticket.procedure_type === 'perbaikan'">
+              <div>
+                <label class="form-label">Kategori Objek</label>
+                <select v-model="revisionForm.target_object_category" class="form-select">
+                  <option value="fasilitas_ruangan">🏢 Fasilitas / Bangunan Ruangan</option>
+                  <option value="barang_inventaris">📦 Barang Inventaris / Alat</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Nama Barang / Kerusakan</label>
+                <input v-model="revisionForm.item_name" type="text" class="form-input" maxlength="150" placeholder="Nama barang rusak" />
+              </div>
+            </template>
+
+            <!-- Khusus Pemeliharaan: Mesin & Kode Inventaris -->
+            <template v-if="ticket.procedure_type === 'pemeliharaan'">
+              <div>
+                <label class="form-label">Fasilitas / Mesin yang Dirawat <span style="color:var(--color-error);">*</span></label>
+                <input v-model="revisionForm.item_name" type="text" class="form-input" required maxlength="150" placeholder="Contoh: AC Split Daikin 2 PK" />
+              </div>
+              <div>
+                <label class="form-label">Kode Inventaris / Plat</label>
+                <input v-model="revisionForm.inventory_code" type="text" class="form-input" maxlength="80" placeholder="Contoh: AC-LAB-01" />
+              </div>
+            </template>
+
+            <!-- Khusus Pemutihan: Tindakan Disposal & Estimasi Nilai Sisa -->
+            <template v-if="ticket.procedure_type === 'pemutihan'">
+              <div :style="revisionForm.disposal_action !== 'dijual' ? 'grid-column: span 2;' : ''">
+                <label class="form-label">Tindakan Disposal</label>
+                <select v-model="revisionForm.disposal_action" class="form-select">
+                  <option value="dimusnahkan">🗑️ Dimusnahkan / Dibuang</option>
+                  <option value="dijual">💰 Dijual / Lelang</option>
+                  <option value="dialihkan_disumbangkan">🤝 Dialihkan / Disumbangkan</option>
+                </select>
+              </div>
+              <div v-if="revisionForm.disposal_action === 'dijual'">
+                <label class="form-label">Estimasi Nilai Sisa (Rp)</label>
+                <input v-model.number="revisionForm.estimated_salvage_value" type="number" min="0" step="1000" class="form-input" placeholder="0" />
+              </div>
+              <div style="grid-column: span 2;">
+                <label class="form-label">{{ revisionDisposalNotesLabel }}</label>
+                <input v-model="revisionForm.disposal_destination_or_notes" type="text" class="form-input" maxlength="1000" :placeholder="revisionDisposalNotesPlaceholder" />
+              </div>
+            </template>
+          </div>
+
+          <!-- REVISI DAFTAR ITEM BELANJA (PENGADAAN) -->
+          <div v-if="ticket.procedure_type === 'pengadaan'" class="revision-items-section">
+            <div class="revision-section-header">
+              <div>
+                <h3 class="revision-section-title">🛒 Daftar Item Belanja (Revisi Qty, Harga, Spesifikasi, atau Tambah/Hapus)</h3>
+                <p style="font-size:0.75rem;color:var(--text-muted);margin:0.2rem 0 0 0;">Sesuaikan jumlah atau barang sesuai catatan verifikator</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" @click="addRevisionItem">
+                + Tambah Baris Barang
+              </button>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table revision-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:220px;">Nama Barang / Jasa & Spek <span style="color:var(--color-error);">*</span></th>
+                    <th style="width:100px;">Jumlah <span style="color:var(--color-error);">*</span></th>
+                    <th style="width:110px;">Satuan</th>
+                    <th style="min-width:140px;text-align:right;">Harga Satuan (Rp)</th>
+                    <th style="min-width:150px;text-align:right;">Subtotal (Rp)</th>
+                    <th style="min-width:140px;">Catatan</th>
+                    <th style="width:48px;text-align:center;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(item, idx) in revisionForm.items" :key="idx">
+                    <td>
+                      <input v-model="item.item_description" type="text" class="table-input" placeholder="Nama barang & spek" required />
+                    </td>
+                    <td>
+                      <input v-model.number="item.quantity" type="number" min="1" class="table-input" @input="calcRevisionSubtotal(idx)" required />
+                    </td>
+                    <td>
+                      <select v-model="item.unit_metric" class="table-input">
+                        <option>Unit</option><option>Pcs</option><option>Set</option><option>Buah</option><option>Meter</option><option>Kg</option><option>Rim</option><option>Pak</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input v-model.number="item.estimated_unit_price" type="number" min="0" step="1000" class="table-input text-right" @input="calcRevisionSubtotal(idx)" placeholder="0" />
+                    </td>
+                    <td class="subtotal-cell text-right" style="font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-primary);">
+                      {{ formatRp(item.estimated_subtotal) }}
+                    </td>
+                    <td>
+                      <input v-model="item.item_notes" type="text" class="table-input" placeholder="Catatan / varian" />
+                    </td>
+                    <td style="text-align:center;">
+                      <button type="button" class="btn btn-icon btn-sm" style="color:var(--color-error);background:var(--color-error-bg);" @click="removeRevisionItem(idx)" :disabled="revisionForm.items.length === 1" title="Hapus baris">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="4" style="text-align:right;font-weight:700;color:var(--text-secondary);padding:0.75rem 1rem;">
+                      Total Estimasi Biaya Pengadaan:
+                    </td>
+                    <td style="text-align:right;font-weight:800;font-size:1.05rem;color:var(--color-primary);white-space:nowrap;padding:0.75rem 1rem;font-variant-numeric:tabular-nums;">
+                      {{ formatRp(revisionForm.estimated_cost) }}
+                    </td>
+                    <td colspan="2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- REVISI DAFTAR ITEM INVENTARIS (MUTASI) -->
+          <div v-if="ticket.procedure_type === 'mutasi'" class="revision-items-section">
+            <div class="revision-section-header">
+              <div>
+                <h3 class="revision-section-title">📦 Daftar Barang Inventaris yang Dimutasi</h3>
+                <p style="font-size:0.75rem;color:var(--text-muted);margin:0.2rem 0 0 0;">Ubah rincian barang, jumlah, kondisi, atau tambah/hapus barang</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" @click="addRevisionItem">
+                + Tambah Baris Barang
+              </button>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table revision-table">
+                <thead>
+                  <tr>
+                    <th style="width:140px;">Kode Aset</th>
+                    <th style="min-width:200px;">Nama Barang / Aset <span style="color:var(--color-error);">*</span></th>
+                    <th style="width:100px;">Jumlah <span style="color:var(--color-error);">*</span></th>
+                    <th style="width:140px;">Kondisi</th>
+                    <th style="min-width:140px;">Catatan</th>
+                    <th style="width:48px;text-align:center;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(item, idx) in revisionForm.items" :key="idx">
+                    <td>
+                      <input v-model="item.inventory_code" type="text" class="table-input" placeholder="INV-001 atau -" />
+                    </td>
+                    <td>
+                      <input v-model="item.item_description" type="text" class="table-input" placeholder="Nama barang" required />
+                    </td>
+                    <td>
+                      <input v-model.number="item.quantity" type="number" min="1" class="table-input" required />
+                    </td>
+                    <td>
+                      <select v-model="item.condition_status" class="table-input">
+                        <option value="baik">✅ Baik</option>
+                        <option value="rusak_ringan">⚠️ Rusak Ringan</option>
+                        <option value="rusak_berat">❌ Rusak Berat</option>
+                        <option value="afkir">🗑️ Afkir</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input v-model="item.item_notes" type="text" class="table-input" placeholder="Catatan spesifik" />
+                    </td>
+                    <td style="text-align:center;">
+                      <button type="button" class="btn btn-icon btn-sm" style="color:var(--color-error);background:var(--color-error-bg);" @click="removeRevisionItem(idx)" :disabled="revisionForm.items.length === 1" title="Hapus baris">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Uraian & Solusi -->
+          <div>
+            <label class="form-label">Deskripsi / Penyebab / Justifikasi <span style="color:var(--color-error);">*</span></label>
+            <textarea v-model="revisionForm.problem_cause" rows="2" class="form-input" required maxlength="2000" placeholder="Uraikan alasan atau penjelasan revisi..."></textarea>
+          </div>
+          <div>
+            <label class="form-label">Rencana Pengerjaan / Solusi Teknis</label>
+            <textarea v-model="revisionForm.action_plan" rows="2" class="form-input" maxlength="2000" placeholder="Rencana tindak lanjut atau spesifikasi teknis..."></textarea>
+          </div>
+
+          <!-- REVISI LAMPIRAN FOTO DOKUMENTASI (TAMBAH & HAPUS FOTO) -->
+          <div class="revision-photos-section">
+            <div class="revision-photos-head">
+              <div>
+                <h3 class="revision-photos-title">📸 Lampiran Foto Dokumentasi (Tambah &amp; Hapus Foto)</h3>
+                <p class="revision-photos-subtitle">
+                  Kelola foto lampiran sesuai catatan verifikator (maks. 5 foto, maks. 5MB per file JPG/PNG)
+                </p>
+              </div>
+              <div>
+                <label
+                  class="btn btn-outline btn-sm"
+                  style="cursor:pointer;"
+                  :class="{ 'btn-disabled': isUploadingRevisionPhotos || (beforePhotos && beforePhotos.length >= 5) }"
+                >
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style="display:none;"
+                    @change="handleUploadRevisionPhotos"
+                    :disabled="isUploadingRevisionPhotos || (beforePhotos && beforePhotos.length >= 5)"
+                  />
+                  <span v-if="isUploadingRevisionPhotos" class="spinner-sm"></span>
+                  <span v-else>➕ Tambah Foto Baru</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Grid Foto Terlampir -->
+            <div v-if="beforePhotos && beforePhotos.length > 0" class="revision-photos-grid">
+              <div
+                v-for="photo in beforePhotos"
+                :key="photo.id"
+                class="revision-photo-card"
+              >
+                <div class="revision-photo-preview" @click="openPhotoPreview(photo)">
+                  <img
+                    v-if="getPhotoSrc(photo)"
+                    :src="getPhotoSrc(photo)"
+                    :alt="photo.caption || 'Foto tiket'"
+                  />
+                  <div v-else class="photo-loading">Memuat...</div>
+                  <div class="revision-photo-overlay">🔍 Perbesar</div>
+                </div>
+                <div class="revision-photo-meta">
+                  <span class="revision-photo-tag">{{ photo.caption || formatPhotoType(photo.photo_type) }}</span>
+                  <button
+                    type="button"
+                    class="btn-delete-revision-photo"
+                    @click.stop="handleDeleteRevisionPhoto(photo)"
+                    :disabled="isDeletingPhotoId === photo.id"
+                    title="Hapus foto ini"
+                  >
+                    <span v-if="isDeletingPhotoId === photo.id" class="spinner-sm"></span>
+                    <span v-else>🗑️ Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div v-else class="revision-no-photos">
+              <p>Belum ada foto lampiran kondisi awal / usulan barang. Klik tombol <strong>"+ Tambah Foto Baru"</strong> di atas untuk mengunggah foto.</p>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.75rem;margin-top:0.5rem;padding-top:0.75rem;border-top:1px solid var(--color-warning-border);">
+            <button type="button" class="btn btn-outline" @click="syncRevisionForm(ticket)" :disabled="isSubmittingRevision">
+              ↺ Reset Perubahan
+            </button>
+            <button type="submit" class="btn btn-primary" :disabled="isSubmittingRevision">
+              <span v-if="isSubmittingRevision" class="spinner-sm"></span>
+              <span>📤 Simpan & Kirim Ulang Revisi</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div v-else-if="ticket.status === 'rejected' && (ticket.kd_notes || ticket.asp_notes)" class="card notice-banner notice-rejected" style="margin-bottom:1.25rem;">
+        <h2 class="notice-title">❌ Tiket Ditolak</h2>
+        <p class="notice-meta">
+          Alasan penolakan: <strong>"{{ ticket.kd_notes || ticket.asp_notes }}"</strong>
+        </p>
+      </div>
+
       <!-- Main Grid -->
       <div class="detail-grid">
         <!-- Left: Details + Timeline -->
@@ -93,15 +413,19 @@
                 <dt>Ruangan / Lokasi</dt>
                 <dd>{{ ticket.location_name || '—' }} <span v-if="ticket.specific_location" style="color:var(--text-muted);">({{ ticket.specific_location }})</span></dd>
               </div>
+              <div class="detail-row" v-if="ticket.item_name">
+                <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Fasilitas / Mesin' : 'Nama Barang' }}</dt>
+                <dd>{{ ticket.item_name }} <span v-if="ticket.inventory_code && ticket.inventory_code !== '-'" style="color:var(--text-muted);">({{ ticket.inventory_code }})</span></dd>
+              </div>
               <div class="detail-row" v-if="ticket.problem_cause">
-                <dt>Deskripsi / Justifikasi</dt>
+                <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Alasan Perawatan / Gejala' : 'Deskripsi / Justifikasi' }}</dt>
                 <dd style="white-space:pre-wrap;">{{ ticket.problem_cause }}</dd>
               </div>
-              <div class="detail-row" v-if="ticket.procedure_type === 'perbaikan' || ticket.action_plan">
-                <dt>Rencana Pengerjaan</dt>
+              <div class="detail-row" v-if="ticket.procedure_type === 'perbaikan' || ticket.procedure_type === 'pemeliharaan' || ticket.action_plan">
+                <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Rencana Tindakan Servis' : 'Rencana Pengerjaan' }}</dt>
                 <dd style="white-space:pre-wrap;">{{ ticket.action_plan || '—' }}</dd>
               </div>
-              <div class="detail-row" v-if="ticket.estimated_cost > 0">
+              <div class="detail-row" v-if="ticket.estimated_cost > 0 && ticket.procedure_type !== 'pemutihan' && ticket.procedure_type !== 'mutasi'">
                 <dt>Estimasi Biaya</dt>
                 <dd style="font-weight:700;color:var(--color-primary);">{{ formatRp(ticket.estimated_cost) }}</dd>
               </div>
@@ -113,7 +437,7 @@
               <template v-if="ticket.procedure_type === 'mutasi'">
                 <div class="detail-row">
                   <dt>Unit Tujuan</dt>
-                  <dd>{{ ticket.targetUnit?.name || '—' }}</dd>
+                  <dd>{{ ticket.target_unit?.name || ticket.targetUnit?.name || '—' }}</dd>
                 </div>
                 <div class="detail-row">
                   <dt>Ruangan / Lokasi Tujuan</dt>
@@ -126,29 +450,34 @@
                   <dt>Tindakan Disposal</dt>
                   <dd class="capitalize">{{ ticket.disposal_action?.replace(/_/g,' ') || '—' }}</dd>
                 </div>
-                <div class="detail-row" v-if="ticket.estimated_salvage_value > 0">
+                <div class="detail-row" v-if="ticket.disposal_action === 'dijual' && ticket.estimated_salvage_value > 0">
                   <dt>Estimasi Nilai Sisa</dt>
-                  <dd>{{ formatRp(ticket.estimated_salvage_value) }}</dd>
+                  <dd style="font-weight: 700; color: #047857;">{{ formatRp(ticket.estimated_salvage_value) }}</dd>
+                </div>
+                <div class="detail-row" v-if="ticket.disposal_destination_or_notes">
+                  <dt>{{ ticket.disposal_action === 'dialihkan_disumbangkan' ? 'Penerima Sumbangan / Hibah' : (ticket.disposal_action === 'dijual' ? 'Pembeli / Penampung Lelang' : 'Keterangan Pemusnahan') }}</dt>
+                  <dd>{{ ticket.disposal_destination_or_notes }}</dd>
                 </div>
               </template>
             </dl>
           </div>
 
           <!-- Items Table (Pengadaan / Mutasi) -->
-          <div class="card" v-if="ticket.items?.length > 0">
+          <!-- Items (Barang / Jasa) - Disembunyikan saat pemohon sedang aktif di mode formulir revisi di atas -->
+          <div class="card" v-if="ticket.items?.length > 0 && !canSubmitRevision">
             <div class="card-header">
-              <h2 style="font-size:0.95rem;font-weight:700;">{{ ticket.procedure_type === 'pengadaan' ? '🛒 Daftar Item Belanja' : '📦 Daftar Inventaris' }}</h2>
+              <h2 style="font-size:0.95rem;font-weight:700;">{{ itemsTableTitle }}</h2>
             </div>
             <div class="table-wrapper">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th v-if="ticket.procedure_type === 'mutasi'">Kode Aset</th>
-                    <th>Nama Barang</th>
+                    <th>{{ (ticket.procedure_type === 'mutasi' || ticket.procedure_type === 'pemutihan') ? 'Nama Barang / Aset' : 'Nama Barang / Jasa' }}</th>
                     <th>Jumlah</th>
                     <th>Satuan</th>
-                    <th v-if="ticket.procedure_type === 'pengadaan'">Harga Satuan</th>
-                    <th v-if="ticket.procedure_type === 'pengadaan'">Subtotal</th>
+                    <th v-if="ticket.procedure_type === 'pengadaan'" style="text-align:right;min-width:140px;white-space:nowrap;">Harga Satuan</th>
+                    <th v-if="ticket.procedure_type === 'pengadaan'" style="text-align:right;min-width:150px;white-space:nowrap;">Subtotal</th>
                     <th v-if="ticket.procedure_type === 'mutasi'">Kondisi</th>
                     <th>Catatan</th>
                   </tr>
@@ -159,16 +488,16 @@
                     <td style="font-weight:500;">{{ item.item_description }}</td>
                     <td>{{ item.quantity }}</td>
                     <td>{{ item.unit_metric }}</td>
-                    <td v-if="ticket.procedure_type === 'pengadaan'">{{ formatRp(item.estimated_unit_price) }}</td>
-                    <td v-if="ticket.procedure_type === 'pengadaan'" style="font-weight:700;">{{ formatRp(item.estimated_subtotal) }}</td>
+                    <td v-if="ticket.procedure_type === 'pengadaan'" style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;">{{ formatRp(item.estimated_unit_price) }}</td>
+                    <td v-if="ticket.procedure_type === 'pengadaan'" style="text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;">{{ formatRp(item.estimated_subtotal) }}</td>
                     <td v-if="ticket.procedure_type === 'mutasi'"><span class="badge" :class="item.condition_status === 'baik' ? 'badge-success' : 'badge-warning'">{{ item.condition_status === 'baik' ? 'Baik' : 'Rusak Ringan' }}</span></td>
                     <td style="color:var(--text-muted);">{{ item.item_notes || '—' }}</td>
                   </tr>
                 </tbody>
                 <tfoot v-if="ticket.procedure_type === 'pengadaan'">
                   <tr>
-                    <td colspan="4" style="padding:0.75rem 1rem;font-weight:700;color:var(--text-secondary);">Total Estimasi</td>
-                    <td style="padding:0.75rem 1rem;font-weight:800;color:var(--color-primary);">{{ formatRp(ticket.estimated_cost) }}</td>
+                    <td colspan="4" style="padding:0.75rem 1rem;font-weight:700;color:var(--text-secondary);text-align:right;">Total Estimasi</td>
+                    <td style="padding:0.75rem 1rem;font-weight:800;color:var(--color-primary);text-align:right;white-space:nowrap;font-size:0.95rem;font-variant-numeric:tabular-nums;">{{ formatRp(ticket.estimated_cost) }}</td>
                     <td></td>
                   </tr>
                 </tfoot>
@@ -176,16 +505,170 @@
             </div>
           </div>
 
-          <!-- Photos -->
-          <div class="card" v-if="ticket.photos?.length > 0">
-            <div class="card-header">
-              <h2 style="font-size:0.95rem;font-weight:700;">📸 Lampiran Foto</h2>
+          <!-- Photos Section: Terpisah Sebelum & Sesudah / BAST -->
+          <div class="card" v-if="(ticket.photos && ticket.photos.length > 0) || canSubmitRevision || canUploadHandoverPhoto">
+            <!-- Header Kartu Utama -->
+            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <div>
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                  <h2 style="font-size:0.95rem;font-weight:700;">📸 Lampiran Foto Dokumentasi</h2>
+                  <span v-if="ticket.photos && ticket.photos.length > 0" class="badge badge-neutral" style="font-size:0.75rem;">
+                    {{ beforePhotos.length }} Awal · {{ afterPhotos.length }} BAST
+                  </span>
+                </div>
+                <p style="font-size:0.75rem;color:var(--text-muted);margin:0.2rem 0 0 0;">
+                  Dokumentasi fisik foto dipisahkan per tahapan kegiatan (maks. 5 foto per kategori).
+                </p>
+              </div>
             </div>
-            <div class="photos-grid">
-              <a v-for="photo in ticket.photos" :key="photo.id" :href="`/storage/${photo.file_path}`" target="_blank" class="photo-thumb">
-                <img :src="`/storage/${photo.file_path}`" :alt="photo.caption || 'Foto tiket'" />
-                <span v-if="photo.caption" class="photo-caption">{{ photo.caption }}</span>
-              </a>
+
+            <div class="photo-sections-container">
+              <!-- SUB-SEKSI 1: SEBELUM / KONDISI AWAL / USULAN BARANG -->
+              <div class="photo-sub-section">
+                <div class="photo-sub-header">
+                  <div class="photo-sub-title-wrap">
+                    <span class="photo-category-pill pill-before">Tahap 1</span>
+                    <h3 class="photo-sub-title">{{ photoSectionLabels.beforeTitle }}</h3>
+                    <span class="badge badge-sm" :class="beforePhotos.length >= 5 ? 'badge-warning' : 'badge-neutral'" style="font-size:0.72rem;">
+                      {{ beforePhotos.length }}/5 Foto
+                    </span>
+                  </div>
+                  <!-- Tombol saat tiket diminta revisi -->
+                  <label
+                    v-if="canSubmitRevision"
+                    class="btn btn-outline btn-xs"
+                    style="cursor:pointer;"
+                    :class="{ 'btn-disabled': isUploadingRevisionPhotos || beforePhotos.length >= 5 }"
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style="display:none;"
+                      @change="handleUploadRevisionPhotos"
+                      :disabled="isUploadingRevisionPhotos || beforePhotos.length >= 5"
+                    />
+                    <span v-if="isUploadingRevisionPhotos" class="spinner-sm"></span>
+                    <span v-else>➕ Tambah Foto</span>
+                  </label>
+                </div>
+                <p class="photo-sub-desc">{{ photoSectionLabels.beforeSub }}</p>
+
+                <!-- Grid Foto Sebelum (Bersih tanpa caption di bawah foto) -->
+                <div v-if="beforePhotos.length > 0" class="photos-grid">
+                  <div
+                    v-for="photo in beforePhotos"
+                    :key="photo.id"
+                    class="photo-thumb-wrapper"
+                  >
+                    <button
+                      type="button"
+                      class="photo-thumb"
+                      @click="openPhotoPreview(photo)"
+                      title="Klik untuk memperbesar foto"
+                    >
+                      <img
+                        v-if="getPhotoSrc(photo)"
+                        :src="getPhotoSrc(photo)"
+                        :alt="photo.caption || photoSectionLabels.beforeTitle"
+                      />
+                      <div v-else class="photo-loading">Memuat...</div>
+                      <div class="photo-hover-hint">🔍 Perbesar</div>
+                    </button>
+                    <button
+                      v-if="canDeletePhoto(photo)"
+                      type="button"
+                      class="photo-delete-badge"
+                      @click.stop="handleDeletePhoto(photo)"
+                      :disabled="isDeletingPhotoId === photo.id"
+                      title="Hapus foto ini"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+                <div v-else class="empty-photo-box">
+                  <p>{{ photoSectionLabels.beforeEmpty }}</p>
+                </div>
+              </div>
+
+              <!-- DIVIDER -->
+              <div class="photo-sections-divider"></div>
+
+              <!-- SUB-SEKSI 2: SESUDAH / SELESAI / SERAH TERIMA BAST -->
+              <div class="photo-sub-section">
+                <div class="photo-sub-header">
+                  <div class="photo-sub-title-wrap">
+                    <span class="photo-category-pill pill-after">Tahap 2</span>
+                    <h3 class="photo-sub-title">{{ photoSectionLabels.afterTitle }}</h3>
+                    <span class="badge badge-sm" :class="afterPhotos.length >= 5 ? 'badge-success' : 'badge-neutral'" style="font-size:0.72rem;">
+                      {{ afterPhotos.length }}/5 Foto
+                    </span>
+                  </div>
+                  <!-- Tombol Upload Foto Serah Terima / Penyelesaian (BAST) -->
+                  <label
+                    v-if="canUploadHandoverPhoto"
+                    class="btn btn-primary btn-xs"
+                    style="cursor:pointer; display:inline-flex; align-items:center; gap:0.35rem; font-weight:700;"
+                    :class="{ 'btn-disabled': isUploadingHandoverPhotos || afterPhotos.length >= 5 }"
+                    title="Unggah foto fisik penyelesaian pekerjaan / barang tiba untuk otomatis dilampirkan ke dokumen BAST"
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style="display:none;"
+                      @change="handleUploadHandoverPhotos"
+                      :disabled="isUploadingHandoverPhotos || afterPhotos.length >= 5"
+                    />
+                    <span v-if="isUploadingHandoverPhotos" class="spinner-sm"></span>
+                    <span v-else>{{ photoSectionLabels.afterBtn }}</span>
+                  </label>
+                </div>
+                <p class="photo-sub-desc">
+                  {{ photoSectionLabels.afterSub }}
+                </p>
+
+                <!-- Grid Foto Sesudah / BAST (Bersih tanpa caption di bawah foto) -->
+                <div v-if="afterPhotos.length > 0" class="photos-grid">
+                  <div
+                    v-for="photo in afterPhotos"
+                    :key="photo.id"
+                    class="photo-thumb-wrapper"
+                  >
+                    <button
+                      type="button"
+                      class="photo-thumb photo-thumb-after"
+                      @click="openPhotoPreview(photo)"
+                      title="Klik untuk memperbesar foto (Masuk BAST)"
+                    >
+                      <img
+                        v-if="getPhotoSrc(photo)"
+                        :src="getPhotoSrc(photo)"
+                        :alt="photo.caption || photoSectionLabels.afterTitle"
+                      />
+                      <div v-else class="photo-loading">Memuat...</div>
+                      <div class="photo-hover-hint">🔍 Perbesar</div>
+                    </button>
+                    <button
+                      v-if="canDeletePhoto(photo)"
+                      type="button"
+                      class="photo-delete-badge"
+                      @click.stop="handleDeletePhoto(photo)"
+                      :disabled="isDeletingPhotoId === photo.id"
+                      title="Hapus foto ini"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+                <div v-else class="empty-photo-box">
+                  <p>
+                    <span v-if="canUploadHandoverPhoto">Belum ada foto serah terima. Klik tombol <strong>{{ photoSectionLabels.afterBtn }}</strong> di atas untuk mengunggah foto fisik BAST (maks. 5 foto).</span>
+                    <span v-else>{{ photoSectionLabels.afterEmpty }} Foto dokumentasi serah terima akan diunggah saat pekerjaan selesai atau barang diterima.</span>
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -255,42 +738,330 @@
             </ol>
           </div>
 
-          <!-- PO & BAST Info -->
-          <div class="card" v-if="ticket.purchaseOrders?.length > 0 || ticket.bastDocument">
+          <!-- SLO Tracking Card -->
+          <div class="card slo-tracking-card" v-if="ticket.submitted_at">
             <div class="card-header">
-              <h2 style="font-size:0.95rem;font-weight:700;">📄 Dokumen PO & BAST</h2>
+              <h2 style="font-size:0.95rem;font-weight:700;">⏱️ SLO Tracking</h2>
+              <span :class="['slo-status-pill', sloStatusClass]">{{ sloStatusLabel }}</span>
+            </div>
+            <div class="slo-body">
+              <div class="slo-row">
+                <span class="slo-lbl">Target Waktu</span>
+                <span class="slo-val">{{ ticket.slo_target_hours ? Math.round(ticket.slo_target_hours / 24) + ' Hari (' + ticket.slo_target_hours + ' Jam)' : '—' }}</span>
+              </div>
+              <div class="slo-row">
+                <span class="slo-lbl">Diajukan</span>
+                <span class="slo-val">{{ formatDatetime(ticket.submitted_at) }}</span>
+              </div>
+              <div class="slo-row" v-if="ticket.slo_deadline_at && !ticket.kd_decision_at && !['approved','rejected','in_progress','completed','signed_archived'].includes(ticket.status)">
+                <span class="slo-lbl">Deadline</span>
+                <span class="slo-val" :style="sloStatusClass === 'slo-breached' ? 'color:#dc2626;font-weight:700;' : (sloMeta.isPaused ? 'color:#7e22ce;font-weight:700;' : '')">
+                  {{ formatDatetime(ticket.slo_deadline_at) }}
+                  <span v-if="sloRemainingLabel" style="font-size:0.75rem;margin-left:0.35rem;font-weight:600;" :style="sloStatusClass === 'slo-breached' ? 'color:#dc2626;' : (sloMeta.isPaused ? 'color:#7e22ce;' : 'color:#15803d;')">
+                    ({{ sloRemainingLabel }})
+                  </span>
+                </span>
+              </div>
+              <div class="slo-row" v-if="ticket.kd_decision_at">
+                <span class="slo-lbl">Keputusan KD</span>
+                <span class="slo-val">{{ formatDatetime(ticket.kd_decision_at) }}</span>
+              </div>
+              <div class="slo-row" v-if="sloMeta.isPaused">
+                <span class="slo-lbl">Status Stopwatch</span>
+                <span class="slo-val" style="color:#7e22ce;">
+                  ⏸️ Dijeda menanti revisi pemohon{{ sloMeta.pausedDays > 0 ? ` (${sloMeta.pausedDays}d)` : '' }}
+                </span>
+              </div>
+              <div class="slo-row" v-if="ticket.slo_paused_minutes > 0">
+                <span class="slo-lbl">Waktu Jeda (Revisi)</span>
+                <span class="slo-val" style="color:#9333ea;">+{{ formatDurationDh(Math.round(ticket.slo_paused_minutes / 60)) }} ditambahkan ke deadline</span>
+              </div>
+              <!-- Progress bar (hanya untuk tiket yang belum final) -->
+              <div class="slo-progress-wrap" v-if="ticket.slo_target_hours && !ticket.kd_decision_at && !['approved','rejected','in_progress','completed','signed_archived'].includes(ticket.status)">
+                <div class="slo-progress-bar">
+                  <div
+                    class="slo-progress-fill"
+                    :style="{ width: sloProgressPct + '%', background: sloProgressColor }"
+                  ></div>
+                </div>
+                <span class="slo-progress-pct">{{ sloProgressPct }}%</span>
+              </div>
+              <!-- Final state -->
+              <div v-if="ticket.slo_status === 'met_sla'" class="slo-final slo-final-met">
+                ✅ Diselesaikan Tepat Waktu
+              </div>
+              <div v-else-if="ticket.slo_status === 'breached_sla'" class="slo-final slo-final-breach">
+                ⚠️ Melewati Batas SLO
+              </div>
+            </div>
+          </div>
+
+          <!-- PO & BAST Info -->
+          <div class="card" v-if="purchaseOrders.length > 0 || bastDoc || isBastEligible || canCreatePoForTicket">
+            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <div>
+                <h2 style="font-size:0.95rem;font-weight:700;">📄 Dokumen PO & BAST</h2>
+                <p style="font-size:0.72rem;color:var(--text-muted);margin-top:0.15rem;">Alur: Pengajuan ➔ PO ➔ BAST</p>
+              </div>
+              <button
+                v-if="canCreatePoForTicket"
+                type="button"
+                class="btn btn-primary btn-sm"
+                @click="showCreatePoModal = true"
+              >
+                + Buat Draf PO
+              </button>
             </div>
             <div style="display:flex;flex-direction:column;gap:0.75rem;">
-              <div v-for="po in ticket.purchaseOrders" :key="po.id" class="doc-item">
+              <div v-if="purchaseOrders.length === 0 && canCreatePoForTicket" class="doc-item" style="border-style:dashed;">
                 <div>
-                  <p style="font-weight:700;font-size:0.875rem;">{{ po.po_number || 'Draft PO' }}</p>
-                  <p style="font-size:0.78rem;color:var(--text-muted);">{{ formatRp(po.grand_total) }} · {{ po.vendor_name_snapshot }}</p>
+                  <p style="font-weight:700;font-size:0.85rem;">Belum ada Purchase Order (PO)</p>
+                  <p style="font-size:0.75rem;color:var(--text-muted);">Buat draf PO ke vendor untuk memulai proses pengadaan / pengerjaan.</p>
                 </div>
-                <span class="badge" :class="po.po_status === 'completed' ? 'badge-success' : 'badge-warning'">{{ po.po_status }}</span>
               </div>
-              <div v-if="ticket.bastDocument" class="doc-item">
-                <div>
-                  <p style="font-weight:700;font-size:0.875rem;">BAST {{ formatType(ticket.bastDocument.bast_type) }}</p>
-                  <p style="font-size:0.78rem;color:var(--text-muted);">{{ formatDate(ticket.bastDocument.handover_date) }}</p>
+              <div v-for="po in purchaseOrders" :key="po.id" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.35rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                  <p style="font-weight:700;font-size:0.875rem;color:var(--text-primary);margin:0;">{{ po.po_number || `Draf PO #${po.id}` }}</p>
+                  <span class="badge" :class="po.po_status === 'completed' || po.po_status === 'signed_archived' ? 'badge-success' : 'badge-warning'">{{ formatPoStatus(po.po_status) }}</span>
                 </div>
-                <span class="badge" :class="ticket.bastDocument.status === 'signed_archived' ? 'badge-success' : 'badge-warning'">{{ ticket.bastDocument.status }}</span>
+                <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.78rem;color:var(--text-secondary);margin:0;">
+                  <span>{{ po.vendor_name_snapshot || po.vendor?.name || '—' }}</span>
+                  <span
+                    v-if="po.is_new_vendor_proposal"
+                    class="po-badge-v-proposal"
+                    :title="po.proposed_vendor_specialty ? `Usulan Rekanan Baru — Spesialisasi: ${po.proposed_vendor_specialty}` : 'Usulan Rekanan Baru'"
+                  >
+                    🆕 Usulan Baru
+                  </span>
+                  <span
+                    v-else-if="po.is_incidental_vendor"
+                    class="po-badge-v-incidental"
+                    title="Toko Insidental / Nota Kontan"
+                  >
+                    🛒 Insidental
+                  </span>
+                  <span
+                    v-else-if="po.vendor_id || po.vendor"
+                    class="po-badge-v-master"
+                    title="Vendor Terdaftar (Master)"
+                  >
+                    🏢 Master
+                  </span>
+                </div>
+                <div v-if="po.is_new_vendor_proposal && po.proposed_vendor_specialty" style="font-size:0.72rem;color:var(--color-warning);margin:0;">
+                  🎯 <em>Spesialisasi: {{ po.proposed_vendor_specialty }}</em>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-top:0.2rem;">
+                  <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                    <span style="font-size:0.84rem;font-weight:700;color:var(--color-primary);white-space:nowrap;">{{ formatRp(po.grand_total) }}</span>
+                    <span v-if="po.ppn_amount > 0 || po.ppn_percent > 0" class="badge badge-neutral" style="font-size:0.68rem;padding:0.1rem 0.35rem;" title="Sudah termasuk PPN">
+                      PPN {{ po.ppn_percent > 0 ? `${Number(po.ppn_percent)}%` : 'Ada' }}
+                    </span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                    <button
+                      v-if="canIssuePo && po.po_status === 'draft'"
+                      type="button"
+                      class="btn btn-primary btn-xs"
+                      @click="issuePoNumber(po)"
+                      :disabled="issuingPoId === po.id"
+                    >
+                      {{ issuingPoId === po.id ? 'Proses...' : '✓ Terbitkan PO' }}
+                    </button>
+                    <button
+                      v-if="canUploadScan && po.po_number && po.po_status !== 'signed_archived'"
+                      type="button"
+                      class="btn btn-outline btn-xs"
+                      @click="openScanModal('po', po)"
+                    >
+                      📤 Scan
+                    </button>
+                    <button class="btn btn-outline btn-xs" @click="downloadPoPdf(po)" :disabled="downloadingDocId === `po-${po.id}`" title="Unduh PDF PO">
+                      {{ downloadingDocId === `po-${po.id}` ? '...' : '⬇ PDF' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div v-if="bastDoc" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.5rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+                  <div>
+                    <p style="font-weight:700;font-size:0.875rem;">BAST {{ formatType(bastDoc.bast_type) }}</p>
+                    <p style="font-size:0.78rem;color:var(--text-muted);">{{ formatDate(bastDoc.handover_date) }}</p>
+                  </div>
+                  <span class="badge" :class="bastDoc.status === 'signed_archived' ? 'badge-success' : 'badge-warning'">{{ bastDoc.status }}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
+                  <button
+                    v-if="canUploadScan && bastDoc.status !== 'signed_archived'"
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    @click="openScanModal('bast', bastDoc)"
+                  >
+                    📤 Scan BAST
+                  </button>
+                  <button class="btn btn-outline btn-sm" @click="downloadBastPdf" :disabled="downloadingDocId === 'bast'" title="Unduh PDF BAST">
+                    {{ downloadingDocId === 'bast' ? '...' : '⬇ PDF' }}
+                  </button>
+                </div>
+              </div>
+              <div v-else-if="isBastEligible" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.5rem;">
+                <div>
+                  <p style="font-weight:700;font-size:0.875rem;">Berita Acara Serah Terima (BAST)</p>
+                  <p style="font-size:0.78rem;color:var(--text-muted);">
+                    {{ purchaseOrders.length > 0 ? 'Setelah pekerjaan/pengiriman selesai, terbitkan BAST.' : 'Siap dicetak untuk serah terima penyelesaian.' }}
+                  </p>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
+                  <button v-if="canGenerateBast" class="btn btn-primary btn-sm" @click="generateBast" :disabled="isGeneratingBast">
+                    {{ isGeneratingBast ? 'Membuat...' : 'Terbitkan BAST' }}
+                  </button>
+                  <button class="btn btn-outline btn-sm" @click="downloadBastPdf" :disabled="downloadingDocId === 'bast'" title="Unduh Pratinjau PDF BAST">
+                    {{ downloadingDocId === 'bast' ? '...' : '⬇ PDF' }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- ── PANEL KEPUTUSAN REVIEW ASP / APPROVAL KD SARPRAS (Paling Bawah Setelah Detail Tiket) ── -->
+      <div v-if="canReviewAsp || canApproveKd" class="card decision-panel" style="margin-top:1.25rem;">
+        <div class="decision-header">
+          <div>
+            <h2 class="decision-title">
+              {{ canReviewAsp ? '🔍 Keputusan Review ASP Wilayah' : '⚖️ Keputusan Approval KD Sarpras' }}
+            </h2>
+            <p class="decision-subtitle">
+              {{ canReviewAsp
+                ? 'Periksa kelengkapan informasi & kondisi lapangan. Setujui untuk meneruskan ke KD Sarpras, atau minta revisi / tolak dengan menyertakan alasan.'
+                : 'Tinjau pengajuan beserta estimasi biaya. Berikan persetujuan final, minta revisi ke pemohon, atau tolak pengajuan disertai alasan.' }}
+            </p>
+          </div>
+          <span class="badge badge-warning">{{ canReviewAsp ? 'Tahap 1: Review ASP' : 'Tahap 2: Approval KD' }}</span>
+        </div>
+
+        <div class="decision-body">
+          <label for="decisionNotes" class="form-label" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <span>Catatan / Alasan Keputusan</span>
+            <span style="font-size:0.75rem;font-weight:500;color:var(--text-muted);">* Wajib diisi jika meminta revisi atau menolak tiket</span>
+          </label>
+          <textarea
+            id="decisionNotes"
+            ref="decisionNotesInput"
+            v-model="decisionNotes"
+            rows="3"
+            class="form-input"
+            :class="{ 'input-error': decisionError }"
+            placeholder="Tuliskan catatan review, poin yang perlu direvisi, atau alasan penolakan tiket..."
+            maxlength="500"
+            @input="decisionError = ''"
+          ></textarea>
+          <p v-if="decisionError" class="decision-error">{{ decisionError }}</p>
+
+          <div class="decision-actions">
+            <button
+              type="button"
+              class="btn btn-success"
+              :disabled="isSubmittingDecision"
+              @click="submitDecision('approved')"
+            >
+              <span v-if="isSubmittingDecision && activeDecision === 'approved'" class="spinner-sm"></span>
+              <span>{{ canReviewAsp ? '✅ Setujui & Teruskan ke KD' : '✅ Setujui Pengajuan (Approve)' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-warning"
+              :disabled="isSubmittingDecision"
+              @click="submitDecision('revision_required')"
+            >
+              <span v-if="isSubmittingDecision && activeDecision === 'revision_required'" class="spinner-sm"></span>
+              <span>✏️ Minta Revisi</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger"
+              :disabled="isSubmittingDecision"
+              @click="submitDecision('rejected')"
+            >
+              <span v-if="isSubmittingDecision && activeDecision === 'rejected'" class="spinner-sm"></span>
+              <span>❌ Tolak Tiket</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Photo Lightbox Modal -->
+    <div v-if="previewPhoto" class="photo-lightbox-overlay" @click.self="previewPhoto = null">
+      <div class="photo-lightbox-card">
+        <div class="photo-lightbox-head">
+          <span style="font-weight:700;font-size:0.9rem;">
+            📸 {{ isAfterPhoto(previewPhoto) ? `${photoSectionLabels.afterTitle} (BAST)` : photoSectionLabels.beforeTitle }}
+          </span>
+          <div style="display:flex;gap:0.5rem;align-items:center;">
+            <a
+              :href="getPhotoSrc(previewPhoto)"
+              :download="`foto-tiket-${ticket?.id}-${previewPhoto.id}.jpg`"
+              class="btn btn-outline btn-sm"
+            >
+              ⬇ Unduh
+            </a>
+            <button type="button" class="btn btn-ghost btn-sm" @click="previewPhoto = null">✕ Tutup</button>
+          </div>
+        </div>
+        <div class="photo-lightbox-body">
+          <img :src="getPhotoSrc(previewPhoto)" :alt="previewPhoto.caption || 'Foto tiket'" />
+        </div>
+      </div>
+    </div>
+    <!-- Modal Buat Draf PO -->
+    <CreatePoModal
+      :show="showCreatePoModal"
+      :ticket="ticket"
+      @close="showCreatePoModal = false"
+      @created="loadTicketDetail"
+    />
+
+    <!-- Modal Upload Scan TTD (PO / BAST) -->
+    <div v-if="scanModal.show" class="photo-lightbox-overlay" @click.self="scanModal.show = false">
+      <div class="photo-lightbox-card" style="max-width:460px;">
+        <div class="photo-lightbox-head">
+          <span style="font-weight:700;font-size:0.95rem;">📤 Upload Scan TTD — {{ scanModal.label }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" @click="scanModal.show = false">✕</button>
+        </div>
+        <form @submit.prevent="submitScanUpload" style="padding:1.25rem;display:flex;flex-direction:column;gap:0.875rem;">
+          <div>
+            <label class="form-label">Berkas Scan (PDF / JPG / PNG, maks. 10 MB)</label>
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-input" required @change="onScanFileChange" />
+          </div>
+          <div v-if="scanModal.type === 'bast'">
+            <label class="form-label">Realisasi Biaya Nota Riil (Rp)</label>
+            <input v-model.number="scanModal.actualCost" type="number" min="0" step="1000" class="form-input" placeholder="Opsional" />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+            <button type="button" class="btn btn-outline btn-sm" @click="scanModal.show = false" :disabled="isUploadingScan">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="isUploadingScan || !scanModal.file">
+              {{ isUploadingScan ? 'Mengunggah...' : 'Simpan & Arsipkan' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useTicketStore } from '@/stores/ticket';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
 import { canDeleteTicket } from '@/utils/ticketWorkflow';
+import { downloadApiFile } from '@/utils/downloadFile';
+import { computeSloMeta, formatDurationDh } from '@/utils/sloFormat';
+import CreatePoModal from '@/components/CreatePoModal.vue';
 import api from '@/services/api';
 
 const router = useRouter();
@@ -305,6 +1076,316 @@ const timeline = ref([]);
 const isLoading = ref(true);
 const isPdfLoading = ref(false);
 const isDeleting = ref(false);
+const downloadingDocId = ref(null);
+const isGeneratingBast = ref(false);
+const showCreatePoModal = ref(false);
+const issuingPoId = ref(null);
+const isUploadingScan = ref(false);
+const scanModal = ref({ show: false, type: 'po', targetId: null, label: '', file: null, actualCost: null });
+const decisionNotes = ref('');
+const decisionError = ref('');
+const decisionNotesInput = ref(null);
+const isSubmittingDecision = ref(false);
+const activeDecision = ref('');
+const isSubmittingRevision = ref(false);
+const isDeletingPhotoId = ref(null);
+const isUploadingRevisionPhotos = ref(false);
+const isUploadingHandoverPhotos = ref(false);
+const photoUrls = ref({});
+const photosLoaded = ref(false);
+const previewPhoto = ref(null);
+const revisionForm = ref({
+  title: '',
+  urgency_level: 'sedang',
+  location_name: '',
+  specific_location: '',
+  problem_cause: '',
+  action_plan: '',
+  estimated_cost: 0,
+  target_object_category: 'fasilitas_ruangan',
+  item_name: '',
+  inventory_code: '',
+  disposal_action: 'dimusnahkan',
+  disposal_destination_or_notes: '',
+  estimated_salvage_value: 0,
+  items: [],
+});
+
+const purchaseOrders = computed(() => ticket.value?.purchase_orders || ticket.value?.purchaseOrders || []);
+const bastDoc = computed(() => ticket.value?.bast_document || ticket.value?.bastDocument || null);
+const isBastEligible = computed(() =>
+  ['approved', 'in_progress', 'completed', 'signed_archived'].includes(ticket.value?.status)
+);
+const canGenerateBast = computed(() =>
+  ['superadmin', 'asp_wilayah', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role)
+);
+const canCreatePoForTicket = computed(() =>
+  ['superadmin', 'asp_wilayah', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role) &&
+  ['approved', 'in_progress'].includes(ticket.value?.status)
+);
+const canIssuePo = computed(() =>
+  ['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role)
+);
+const canUploadScan = computed(() => {
+  const role = authStore.user?.role;
+  if (['superadmin', 'admin_sarpras'].includes(role)) return true;
+  if (role === 'asp_wilayah') {
+    const userTerritory = authStore.user?.asp_territory;
+    const ticketTerritory = ticket.value?.unit?.asp_territory;
+    if (!userTerritory || !ticketTerritory) return true;
+    return userTerritory === ticketTerritory;
+  }
+  return false;
+});
+
+const canReviewAsp = computed(() => {
+  if (!ticket.value || authStore.user?.role !== 'asp_wilayah') return false;
+  if (ticket.value.status !== 'submitted_to_asp') return false;
+  const userTerritory = authStore.user?.asp_territory;
+  const ticketTerritory = ticket.value.unit?.asp_territory;
+  if (userTerritory && ticketTerritory && userTerritory !== ticketTerritory) return false;
+  return true;
+});
+
+const canApproveKd = computed(() => {
+  return !!ticket.value && authStore.user?.role === 'kd_sarpras' && ticket.value.status === 'submitted_to_kd';
+});
+
+const canSubmitRevision = computed(() => {
+  if (!ticket.value || ticket.value.status !== 'revision_required') return false;
+  const role = authStore.user?.role;
+  if (['kepsek', 'dept_ygpkb'].includes(role)) {
+    return Number(ticket.value.unit_id) === Number(authStore.user?.unit_id) ||
+           Number(ticket.value.user_id) === Number(authStore.user?.id);
+  }
+  if (role === 'asp_wilayah') {
+    return Number(ticket.value.user_id) === Number(authStore.user?.id);
+  }
+  return ['superadmin', 'admin_sarpras'].includes(role);
+});
+
+const canUploadHandoverPhoto = computed(() => {
+  if (!ticket.value || !authStore.user) return false;
+  const statusOk = ['approved', 'in_progress', 'completed', 'signed_archived'].includes(ticket.value.status);
+  if (!statusOk) return false;
+  const role = authStore.user.role;
+  if (['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(role)) return true;
+  if (role === 'asp_wilayah') {
+    const userTerritory = authStore.user?.asp_territory;
+    const ticketTerritory = ticket.value?.unit?.asp_territory;
+    if (!userTerritory || !ticketTerritory) return true;
+    return userTerritory === ticketTerritory || Number(ticket.value.user_id) === Number(authStore.user.id);
+  }
+  if (['kepsek', 'dept_ygpkb'].includes(role)) {
+    return Number(ticket.value.unit_id) === Number(authStore.user.unit_id) ||
+           Number(ticket.value.user_id) === Number(authStore.user.id);
+  }
+  return false;
+});
+
+function isAfterPhoto(photo) {
+  return ['photo_after', 'photo_handover', 'sesudah', 'serah_terima'].includes(photo?.photo_type);
+}
+
+const beforePhotos = computed(() => {
+  if (!ticket.value?.photos) return [];
+  return ticket.value.photos.filter(p => !isAfterPhoto(p));
+});
+
+const afterPhotos = computed(() => {
+  if (!ticket.value?.photos) return [];
+  return ticket.value.photos.filter(p => isAfterPhoto(p));
+});
+
+const photoSectionLabels = computed(() => {
+  const type = ticket.value?.procedure_type;
+  switch (type) {
+    case 'pengadaan':
+      return {
+        beforeTitle: 'Foto Usulan / Referensi Barang',
+        beforeSub: 'Dokumentasi spesifikasi, brosur, atau foto referensi barang yang diusulkan saat pengajuan.',
+        beforeEmpty: 'Belum ada foto usulan / referensi barang.',
+        afterTitle: 'Foto Fisik Barang Tiba (Serah Terima BAST)',
+        afterSub: 'Dokumentasi fisik barang yang telah tiba dan diserahterimakan di lokasi (otomatis masuk dokumen BAST).',
+        afterEmpty: 'Belum ada foto fisik barang tiba.',
+        afterBtn: '📦 + Foto Barang Tiba (BAST)',
+      };
+    case 'perbaikan':
+      return {
+        beforeTitle: 'Foto Kondisi Kerusakan (Sebelum)',
+        beforeSub: 'Dokumentasi awal kerusakan sarana/prasarana yang dilaporkan saat pengajuan.',
+        beforeEmpty: 'Belum ada foto kondisi kerusakan awal.',
+        afterTitle: 'Foto Hasil Perbaikan (Sesudah / BAST)',
+        afterSub: 'Dokumentasi kondisi fisik setelah selesai diperbaiki (otomatis masuk dokumen BAST).',
+        afterEmpty: 'Belum ada foto hasil perbaikan.',
+        afterBtn: '🔧 + Foto Selesai (BAST)',
+      };
+    case 'pemeliharaan':
+      return {
+        beforeTitle: 'Foto Kondisi Awal (Sebelum Servis)',
+        beforeSub: 'Dokumentasi kondisi fisik aset sebelum dilakukan servis atau pemeliharaan berkala.',
+        beforeEmpty: 'Belum ada foto kondisi awal aset.',
+        afterTitle: 'Foto Hasil Pemeliharaan (Sesudah Servis / BAST)',
+        afterSub: 'Dokumentasi fisik aset setelah selesai diservis/dipelihara (otomatis masuk dokumen BAST).',
+        afterEmpty: 'Belum ada foto hasil pemeliharaan.',
+        afterBtn: '⚙️ + Foto Selesai Servis (BAST)',
+      };
+    case 'mutasi':
+      return {
+        beforeTitle: 'Foto Aset di Unit Asal (Sebelum Pindah)',
+        beforeSub: 'Dokumentasi kondisi fisik aset sebelum dipindahkan dari unit/ruang asal.',
+        beforeEmpty: 'Belum ada foto aset di unit asal.',
+        afterTitle: 'Foto Aset Tiba di Unit Tujuan (BAST)',
+        afterSub: 'Dokumentasi kondisi fisik aset setelah diterima di unit tujuan (otomatis masuk dokumen BAST).',
+        afterEmpty: 'Belum ada foto aset di unit tujuan.',
+        afterBtn: '🚚 + Foto Aset Tiba (BAST)',
+      };
+    case 'pemutihan':
+      return {
+        beforeTitle: 'Foto Kondisi Aset yang Diusulkan (Afkir)',
+        beforeSub: 'Dokumentasi fisik aset rusak/usang yang diusulkan untuk dihapusbukukan.',
+        beforeEmpty: 'Belum ada foto kondisi aset yang diusulkan.',
+        afterTitle: 'Foto Pelaksanaan Pemutihan (BAST)',
+        afterSub: 'Dokumentasi fisik pelaksanaan pelepasan/pemusnahan/penjualan aset (otomatis masuk dokumen BAST).',
+        afterEmpty: 'Belum ada foto pelaksanaan pemutihan.',
+        afterBtn: '📋 + Foto Pelaksanaan (BAST)',
+      };
+    default:
+      return {
+        beforeTitle: 'Foto Kondisi Awal (Sebelum)',
+        beforeSub: 'Dokumentasi kondisi fisik awal saat pengajuan tiket.',
+        beforeEmpty: 'Belum ada foto kondisi awal.',
+        afterTitle: 'Foto Selesai Pengerjaan (Sesudah / BAST)',
+        afterSub: 'Dokumentasi fisik serah terima hasil pekerjaan/barang (otomatis masuk dokumen BAST).',
+        afterEmpty: 'Belum ada foto serah terima fisik.',
+        afterBtn: '📷 + Foto Selesai (BAST)',
+      };
+  }
+});
+
+function canDeletePhoto(photo) {
+  if (canSubmitRevision.value && !isAfterPhoto(photo)) return true;
+  if (canUploadHandoverPhoto.value && isAfterPhoto(photo)) return true;
+  return ['superadmin', 'admin_sarpras'].includes(authStore.user?.role);
+}
+
+const revisionRequesterLabel = computed(() => {
+  if (!ticket.value) return '';
+  if (ticket.value.kd_approval_status === 'revision_required') return 'KD Sarpras';
+  if (ticket.value.asp_approval_status === 'revision_required') return 'ASP Wilayah';
+  return 'Verifikator';
+});
+
+const latestRevisionNotes = computed(() => {
+  if (!ticket.value) return '';
+  if (ticket.value.kd_approval_status === 'revision_required') return ticket.value.kd_notes || '';
+  return ticket.value.asp_notes || ticket.value.kd_notes || '';
+});
+
+// Reset nilai sisa jika tindakan disposal revisi bukan dijual
+watch(() => revisionForm.value.disposal_action, (newAction) => {
+  if (newAction !== 'dijual') {
+    revisionForm.value.estimated_salvage_value = 0;
+  }
+});
+
+const revisionDisposalNotesLabel = computed(() => {
+  if (revisionForm.value.disposal_action === 'dialihkan_disumbangkan') {
+    return 'Lembaga / Pihak Penerima Sumbangan (Hibah)';
+  }
+  if (revisionForm.value.disposal_action === 'dijual') {
+    return 'Calon Pembeli / Penampung Lelang & Catatan';
+  }
+  return 'Lokasi Pemusnahan / Saluran / Catatan Tambahan';
+});
+
+const revisionDisposalNotesPlaceholder = computed(() => {
+  if (revisionForm.value.disposal_action === 'dialihkan_disumbangkan') {
+    return 'Contoh: Panti Asuhan Kasih Mandiri, PIC penanggung jawab...';
+  }
+  if (revisionForm.value.disposal_action === 'dijual') {
+    return 'Contoh: Pengepul besi tua rekanan, sistem lelang...';
+  }
+  return 'Contoh: Dihancurkan dan dibuang ke TPS / dibakar...';
+});
+
+function defaultRevisionItem(procType) {
+  return {
+    inventory_code: '-',
+    item_description: '',
+    quantity: 1,
+    unit_metric: 'Unit',
+    condition_status: 'baik',
+    estimated_unit_price: 0,
+    estimated_subtotal: 0,
+    item_notes: '',
+  };
+}
+
+function addRevisionItem() {
+  revisionForm.value.items.push(defaultRevisionItem(ticket.value?.procedure_type));
+}
+
+function removeRevisionItem(idx) {
+  if (revisionForm.value.items.length > 1) {
+    revisionForm.value.items.splice(idx, 1);
+    recalcRevisionCost();
+  }
+}
+
+function calcRevisionSubtotal(idx) {
+  const item = revisionForm.value.items[idx];
+  if (!item) return;
+  item.estimated_subtotal = (Number(item.quantity) || 0) * (Number(item.estimated_unit_price) || 0);
+  recalcRevisionCost();
+}
+
+function recalcRevisionCost() {
+  if (ticket.value?.procedure_type === 'pengadaan') {
+    revisionForm.value.estimated_cost = revisionForm.value.items.reduce(
+      (s, i) => s + (Number(i.estimated_subtotal) || 0), 0
+    );
+  }
+}
+
+function syncRevisionForm(t) {
+  if (!t) return;
+  const isItemProcedure = ['pengadaan', 'mutasi'].includes(t.procedure_type);
+  const rawItems = (t.items && t.items.length > 0)
+    ? t.items.map(i => ({
+        id: i.id,
+        inventory_code: i.inventory_code || '-',
+        item_description: i.item_description || '',
+        quantity: Number(i.quantity || 1),
+        unit_metric: i.unit_metric || 'Unit',
+        condition_status: i.condition_status || 'baik',
+        estimated_unit_price: Number(i.estimated_unit_price || 0),
+        estimated_subtotal: Number(i.estimated_subtotal || ((i.quantity || 1) * (i.estimated_unit_price || 0))),
+        item_notes: i.item_notes || '',
+      }))
+    : (isItemProcedure ? [defaultRevisionItem(t.procedure_type)] : []);
+
+  revisionForm.value = {
+    title: t.title || '',
+    urgency_level: t.urgency_level || 'sedang',
+    location_name: t.location_name || '',
+    specific_location: t.specific_location || '',
+    problem_cause: t.problem_cause || '',
+    action_plan: t.action_plan || '',
+    estimated_cost: ['pemutihan', 'mutasi'].includes(t.procedure_type) ? 0 : Number(t.estimated_cost || 0),
+    target_object_category: t.target_object_category || 'fasilitas_ruangan',
+    item_name: t.item_name || '',
+    inventory_code: t.inventory_code || '',
+    disposal_action: t.disposal_action || 'dimusnahkan',
+    disposal_destination_or_notes: t.disposal_destination_or_notes || '',
+    estimated_salvage_value: (t.disposal_action === 'dijual') ? Number(t.estimated_salvage_value || 0) : 0,
+    items: rawItems,
+  };
+
+  if (t.procedure_type === 'pengadaan') {
+    recalcRevisionCost();
+  }
+}
 
 const canDeleteCurrentTicket = computed(() => {
   return canDeleteTicket(ticket.value, authStore.user);
@@ -336,49 +1417,444 @@ async function handleDeleteTicket() {
   }
 }
 
-onMounted(async () => {
+function clearPhotoUrls() {
+  Object.values(photoUrls.value).forEach((url) => {
+    if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+  });
+  photoUrls.value = {};
+}
+
+async function loadPhotoBlobs(t) {
+  photosLoaded.value = false;
+  clearPhotoUrls();
+  if (!t?.photos?.length) {
+    photosLoaded.value = true;
+    return;
+  }
+  await Promise.all(
+    t.photos.map(async (photo) => {
+      try {
+        const blob = await api.get(`/tickets/${t.id}/photos/${photo.id}`, { responseType: 'blob' });
+        if (blob instanceof Blob && blob.type !== 'application/json') {
+          photoUrls.value = { ...photoUrls.value, [photo.id]: URL.createObjectURL(blob) };
+          return;
+        }
+      } catch {
+        // Fallback to static storage URL if API stream fails
+      }
+      photoUrls.value = { ...photoUrls.value, [photo.id]: `/storage/${photo.file_path}` };
+    })
+  );
+  photosLoaded.value = true;
+}
+
+function getPhotoSrc(photo) {
+  return photoUrls.value[photo.id] || (photosLoaded.value ? `/storage/${photo.file_path}` : '');
+}
+
+function openPhotoPreview(photo) {
+  previewPhoto.value = photo;
+}
+
+const formatPhotoType = (t) => ({
+  photo_before: 'Kondisi Awal / Rusak',
+  photo_after: 'Selesai Pengerjaan (BAST)',
+  photo_evidence: 'Kondisi Awal / Bukti',
+  photo_handover: 'Selesai Pengerjaan (BAST)',
+}[t] || 'Kondisi Awal');
+
+async function loadTicketDetail() {
   const id = route.params.id;
   try {
     ticket.value = await ticketStore.fetchTicket(id);
+    syncRevisionForm(ticket.value);
     timeline.value = await ticketStore.fetchAuditTimeline(id);
+    await loadPhotoBlobs(ticket.value);
   } catch {
     ticket.value = null;
   } finally {
     isLoading.value = false;
   }
-});
+}
+
+onMounted(loadTicketDetail);
+onUnmounted(clearPhotoUrls);
+
+async function submitDecision(decision) {
+  if (!ticket.value) return;
+  const trimmedNotes = decisionNotes.value.trim();
+
+  if (['revision_required', 'rejected'].includes(decision) && !trimmedNotes) {
+    decisionError.value = decision === 'revision_required'
+      ? 'Alasan revisi wajib diisi sebelum mengembalikan tiket ke pemohon.'
+      : 'Alasan penolakan wajib diisi sebelum menolak tiket.';
+    decisionNotesInput.value?.focus();
+    toast.warning(decisionError.value);
+    return;
+  }
+
+  if (decision === 'rejected') {
+    const confirmed = await confirm({
+      title: 'Tolak Tiket #' + String(ticket.value.id).padStart(4, '0'),
+      message: `Tiket "${ticket.value.title}" akan ditolak permanen dengan alasan: "${trimmedNotes}". Lanjutkan?`,
+      confirmLabel: 'Ya, Tolak Tiket',
+      cancelLabel: 'Batal',
+      type: 'danger',
+    });
+    if (!confirmed) return;
+  }
+
+  isSubmittingDecision.value = true;
+  activeDecision.value = decision;
+  try {
+    const payload = { decision, notes: trimmedNotes || null };
+    const res = canReviewAsp.value
+      ? await ticketStore.reviewAsp(ticket.value.id, payload)
+      : await ticketStore.approvalKd(ticket.value.id, payload);
+
+    const labels = {
+      approved: canReviewAsp.value
+        ? 'Review ASP selesai — tiket diteruskan ke meja KD Sarpras.'
+        : 'Tiket disetujui oleh KD Sarpras.',
+      revision_required: 'Tiket dikembalikan ke pemohon untuk direvisi.',
+      rejected: 'Tiket telah ditolak.',
+    };
+    toast.success(res?.message || labels[decision]);
+    decisionNotes.value = '';
+    decisionError.value = '';
+    await loadTicketDetail();
+  } catch (err) {
+    const msg = err?.errors?.notes?.[0] || err?.message || err?.response?.data?.message || 'Gagal menyimpan keputusan.';
+    decisionError.value = msg;
+    toast.error(msg);
+  } finally {
+    isSubmittingDecision.value = false;
+    activeDecision.value = '';
+  }
+}
+
+async function handleSubmitRevision() {
+  if (!ticket.value) return;
+
+  const isItemProcedure = ['pengadaan', 'mutasi'].includes(ticket.value.procedure_type);
+
+  // Validasi daftar item jika pengadaan / mutasi
+  if (isItemProcedure) {
+    if (!revisionForm.value.items || revisionForm.value.items.length === 0) {
+      toast.error('Daftar item tidak boleh kosong.');
+      return;
+    }
+    const emptyDesc = revisionForm.value.items.some(i => !i.item_description?.trim());
+    if (emptyDesc) {
+      toast.error('Semua baris item wajib memiliki nama barang / uraian.');
+      return;
+    }
+  }
+
+  isSubmittingRevision.value = true;
+  try {
+    const payload = {
+      title: revisionForm.value.title,
+      urgency_level: revisionForm.value.urgency_level,
+      location_name: revisionForm.value.location_name,
+      specific_location: revisionForm.value.specific_location,
+      problem_cause: revisionForm.value.problem_cause,
+      action_plan: revisionForm.value.action_plan,
+      estimated_cost: ['pemutihan', 'mutasi'].includes(ticket.value?.procedure_type) ? 0 : revisionForm.value.estimated_cost,
+      target_object_category: revisionForm.value.target_object_category,
+      item_name: revisionForm.value.item_name,
+      inventory_code: revisionForm.value.inventory_code,
+      disposal_action: revisionForm.value.disposal_action,
+      disposal_destination_or_notes: revisionForm.value.disposal_destination_or_notes,
+      estimated_salvage_value: revisionForm.value.disposal_action === 'dijual' ? (Number(revisionForm.value.estimated_salvage_value) || 0) : 0,
+    };
+
+    if (isItemProcedure && revisionForm.value.items?.length > 0) {
+      payload.items = revisionForm.value.items.map(i => ({
+        inventory_code: i.inventory_code || '-',
+        item_description: i.item_description,
+        quantity: Number(i.quantity) || 1,
+        unit_metric: i.unit_metric || 'Unit',
+        condition_status: i.condition_status || null,
+        estimated_unit_price: Number(i.estimated_unit_price) || 0,
+        estimated_subtotal: (Number(i.quantity) || 1) * (Number(i.estimated_unit_price) || 0),
+        item_notes: i.item_notes || null,
+      }));
+    }
+
+    const res = await ticketStore.submitRevision(ticket.value.id, payload);
+    toast.success(res?.message || 'Revisi berhasil disimpan dan dikirim ulang.');
+    await loadTicketDetail();
+  } catch (err) {
+    toast.error(err?.message || err?.response?.data?.message || 'Gagal mengirim revisi.');
+  } finally {
+    isSubmittingRevision.value = false;
+  }
+}
+
+async function handleDeletePhoto(photo) {
+  if (!photo?.id || !ticket.value?.id) return;
+  const isAfter = isAfterPhoto(photo);
+  const ok = await confirm({
+    title: isAfter ? 'Hapus Foto Serah Terima' : 'Hapus Foto Lampiran',
+    message: `Apakah Anda yakin ingin menghapus foto "${photo.caption || (isAfter ? 'Foto Serah Terima' : formatPhotoType(photo.photo_type))}"? Tindakan ini akan menghapus foto dari berkas tiket.`,
+    confirmLabel: 'Ya, Hapus Foto',
+    cancelLabel: 'Batal',
+    type: 'danger',
+  });
+  if (!ok) return;
+
+  isDeletingPhotoId.value = photo.id;
+  try {
+    const res = await api.delete(`/tickets/${ticket.value.id}/photos/${photo.id}`);
+    toast.success(res?.message || 'Foto berhasil dihapus.');
+    if (ticket.value.photos) {
+      ticket.value.photos = ticket.value.photos.filter(p => p.id !== photo.id);
+    }
+    if (photoUrls.value[photo.id]) {
+      URL.revokeObjectURL(photoUrls.value[photo.id]);
+      const next = { ...photoUrls.value };
+      delete next[photo.id];
+      photoUrls.value = next;
+    }
+  } catch (err) {
+    toast.error(err?.message || err?.response?.data?.message || 'Gagal menghapus foto.');
+  } finally {
+    isDeletingPhotoId.value = null;
+  }
+}
+
+const handleDeleteRevisionPhoto = handleDeletePhoto;
+
+async function handleUploadRevisionPhotos(event) {
+  const files = event.target.files;
+  if (!files || files.length === 0 || !ticket.value?.id) return;
+
+  const currentCount = beforePhotos.value?.length || 0;
+  if (currentCount + files.length > 5) {
+    toast.error(`Maksimal 5 foto untuk tahap kondisi awal / usulan barang. Saat ini sudah ada ${currentCount} foto.`);
+    event.target.value = '';
+    return;
+  }
+
+  isUploadingRevisionPhotos.value = true;
+  try {
+    const formData = new FormData();
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error(`Ukuran file "${file.name}" melebihi 5 MB.`);
+        isUploadingRevisionPhotos.value = false;
+        event.target.value = '';
+        return;
+      }
+      formData.append(`photos[${i}]`, file);
+    }
+    formData.append('photo_type', 'photo_before');
+
+    const res = await api.post(`/tickets/${ticket.value.id}/photos`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+    toast.success(res?.message || 'Foto lampiran baru berhasil diunggah.');
+    await loadTicketDetail();
+  } catch (err) {
+    toast.error(err?.message || err?.response?.data?.message || 'Gagal mengunggah foto lampiran.');
+  } finally {
+    isUploadingRevisionPhotos.value = false;
+    event.target.value = '';
+  }
+}
+
+async function handleUploadHandoverPhotos(event) {
+  const files = event.target.files;
+  if (!files || files.length === 0 || !ticket.value?.id) return;
+
+  const currentCount = afterPhotos.value?.length || 0;
+  if (currentCount + files.length > 5) {
+    toast.error(`Maksimal 5 foto untuk tahap serah terima (BAST). Saat ini sudah ada ${currentCount} foto.`);
+    event.target.value = '';
+    return;
+  }
+
+  isUploadingHandoverPhotos.value = true;
+  try {
+    const formData = new FormData();
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error(`Ukuran file "${file.name}" melebihi 5 MB.`);
+        isUploadingHandoverPhotos.value = false;
+        event.target.value = '';
+        return;
+      }
+      formData.append(`photos[${i}]`, file);
+    }
+    formData.append('photo_type', 'photo_after');
+
+    const res = await api.post(`/tickets/${ticket.value.id}/photos`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+    toast.success(res?.message || 'Foto serah terima fisik berhasil diunggah.');
+    await loadTicketDetail();
+  } catch (err) {
+    toast.error(err?.message || err?.response?.data?.message || 'Gagal mengunggah foto serah terima.');
+  } finally {
+    isUploadingHandoverPhotos.value = false;
+    event.target.value = '';
+  }
+}
 
 async function downloadPdf() {
   if (!ticket.value) return;
   isPdfLoading.value = true;
   try {
-    // Direct browser download via token-authenticated fetch
-    const token = localStorage.getItem('sanctum_token');
-    const res = await fetch(`/api/v1/tickets/${ticket.value.id}/pdf`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/pdf' },
-    });
-    if (!res.ok) throw new Error('Gagal mengunduh PDF');
-    const blob = await res.blob();
-    const url  = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Tiket-SIPARAS-${String(ticket.value.id).padStart(4,'0')}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  } catch {
-    alert('Gagal mengunduh PDF. Coba lagi.');
+    await downloadApiFile(
+      `/tickets/${ticket.value.id}/pdf`,
+      {},
+      `Tiket-SIPARAS-${String(ticket.value.id).padStart(4, '0')}.pdf`
+    );
+  } catch (err) {
+    toast.error(err.message || 'Gagal mengunduh PDF. Coba lagi.');
   } finally {
     isPdfLoading.value = false;
   }
 }
 
+async function downloadPoPdf(po) {
+  downloadingDocId.value = `po-${po.id}`;
+  try {
+    const baseName = (po.po_number || `DRAF-PO-${String(po.id).padStart(4, '0')}`).replace(/[/\\]+/g, '-');
+    await downloadApiFile(`/purchase-orders/${po.id}/pdf`, {}, `${baseName}.pdf`);
+  } catch (err) {
+    toast.error(err.message || 'Gagal mengunduh PDF PO.');
+  } finally {
+    downloadingDocId.value = null;
+  }
+}
+
+async function downloadBastPdf() {
+  if (!ticket.value) return;
+  downloadingDocId.value = 'bast';
+  try {
+    const type = (bastDoc.value?.bast_type || ticket.value.procedure_type || 'DOKUMEN').toUpperCase();
+    await downloadApiFile(
+      `/bast-documents/${ticket.value.id}/pdf`,
+      {},
+      `BAST-${type}-Tiket-${String(ticket.value.id).padStart(4, '0')}.pdf`
+    );
+  } catch (err) {
+    toast.error(err.message || 'Gagal mengunduh PDF BAST.');
+  } finally {
+    downloadingDocId.value = null;
+  }
+}
+
+async function generateBast() {
+  if (!ticket.value) return;
+  isGeneratingBast.value = true;
+  try {
+    await api.post('/bast-documents/generate', { ticket_id: ticket.value.id });
+    toast.success('Dokumen BAST berhasil diterbitkan.');
+    await loadTicketDetail();
+  } catch (err) {
+    toast.error(err?.response?.data?.message || err?.message || 'Gagal menerbitkan BAST.');
+  } finally {
+    isGeneratingBast.value = false;
+  }
+}
+
+async function issuePoNumber(po) {
+  issuingPoId.value = po.id;
+  try {
+    const res = await api.post(`/purchase-orders/${po.id}/issue-number`);
+    toast.success(res?.message || 'Nomor PO resmi berhasil diterbitkan.');
+    await loadTicketDetail();
+  } catch (err) {
+    toast.error(err?.response?.data?.message || err?.message || 'Gagal menerbitkan nomor PO.');
+  } finally {
+    issuingPoId.value = null;
+  }
+}
+
+function openScanModal(type, item) {
+  scanModal.value = {
+    show: true,
+    type,
+    targetId: type === 'po' ? item.id : ticket.value?.id,
+    label: type === 'po' ? (item.po_number || `PO #${item.id}`) : `BAST Tiket #${ticket.value?.id}`,
+    file: null,
+    actualCost: type === 'bast' ? Number(item.actual_cost || ticket.value?.actual_cost || ticket.value?.estimated_cost || 0) : null,
+  };
+}
+
+function onScanFileChange(e) {
+  scanModal.value.file = e.target.files?.[0] || null;
+}
+
+async function submitScanUpload() {
+  if (!scanModal.value.file || !scanModal.value.targetId) return;
+  isUploadingScan.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('scan', scanModal.value.file);
+    if (scanModal.value.type === 'bast' && scanModal.value.actualCost != null) {
+      formData.append('actual_cost', String(scanModal.value.actualCost));
+    }
+    const endpoint = scanModal.value.type === 'po'
+      ? `/purchase-orders/${scanModal.value.targetId}/upload-scan`
+      : `/bast-documents/${scanModal.value.targetId}/upload-scan`;
+
+    await api.post(endpoint, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+    toast.success('Berkas scan bertanda tangan berhasil diunggah & diarsipkan.');
+    scanModal.value.show = false;
+    await loadTicketDetail();
+  } catch (err) {
+    toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan.');
+  } finally {
+    isUploadingScan.value = false;
+  }
+}
+
+const formatPoStatus = (s) => ({
+  draft: 'Draf',
+  pending_approval: 'Menunggu TTD',
+  pending_signature: 'Menunggu TTD',
+  signed_archived: 'Arsip TTD',
+  completed: 'Selesai',
+  rejected: 'Ditolak',
+}[s] || s || '—');
+
 // Formatters
+const itemsTableTitle = computed(() => {
+  const pt = ticket.value?.procedure_type;
+  if (pt === 'pengadaan') return '🛒 Daftar Item Belanja';
+  if (pt === 'mutasi') return '📦 Daftar Aset / Inventaris Mutasi';
+  if (pt === 'pemutihan') return '🗑️ Daftar Aset / Inventaris Dihapus';
+  return '📦 Daftar Barang / Jasa';
+});
+
 const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+const formatDatetime = (d) => d ? new Date(d).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+
+// ── SLO Computed ──
+const sloMeta = computed(() => computeSloMeta(ticket.value));
+const sloStatusClass = computed(() => sloMeta.value.chipClass);
+const sloStatusLabel = computed(() => sloMeta.value.detailLabel);
+const sloRemainingLabel = computed(() => sloMeta.value.subLabel);
+const sloProgressPct = computed(() => sloMeta.value.pct);
+
+const sloProgressColor = computed(() => {
+  const st = sloMeta.value.state;
+  if (st === 'paused') return '#9333ea';
+  if (st === 'breached' || sloProgressPct.value >= 100) return '#dc2626';
+  if (st === 'warning') return '#f59e0b';
+  return '#22c55e';
+});
 const formatRp = (v) => v != null ? 'Rp ' + Number(v).toLocaleString('id-ID') : 'Rp 0';
 const formatType = (t) => ({ perbaikan:'Perbaikan', pengadaan:'Pengadaan', mutasi:'Mutasi', pemutihan:'Pemutihan', pemeliharaan:'Pemeliharaan' }[t] || t);
-const formatUrgency = (u) => ({ rendah:'Rendah', sedang:'Sedang', tinggi_darurat:'🔴 Darurat' }[u] || u);
+const formatUrgency = (u) => ({ rendah:'Rendah', sedang:'Sedang', tinggi_darurat:'Darurat' }[u] || u);
 const urgencyBadge = (u) => ({ rendah:'badge-info', sedang:'badge-warning', tinggi_darurat:'badge-error' }[u] || 'badge-neutral');
 const typeBadge = () => 'badge-neutral';
 const formatStatus = (s) => ({ submitted_to_asp:'Menunggu ASP', submitted_to_kd:'Menunggu KD', revision_required:'Perlu Revisi', approved:'Disetujui', in_progress:'Diproses', signed_archived:'Selesai', completed:'Selesai', rejected:'Ditolak' }[s] || s);
@@ -386,9 +1862,9 @@ const statusBadge = (s) => ({ approved:'badge-success', completed:'badge-success
 const formatRouting = (r) => ({ jalur_1_sekolah:'Jalur 1 — Via ASP', jalur_2_kantor_pusat:'Jalur 2 — Kantor Pusat', jalur_3_temuan_asp:'Jalur 3 — Temuan ASP', jalur_4_direct_kd:'Jalur 4 — Direct KD' }[r] || r || '—');
 const formatApprovalStatus = (s) => ({ pending:'⏳ Menunggu', approved:'✅ Disetujui', revision_required:'✏️ Perlu Revisi', rejected:'❌ Ditolak', bypass:'⏭️ Bypass' }[s] || s);
 const actionColor = (action) => {
-  if (['ASP_APPROVE','KD_APPROVE','COMPLETED'].includes(action)) return 'dot-green';
+  if (['ASP_APPROVE','KD_APPROVE','COMPLETED','BAST_ISSUED','UPLOAD_SCAN'].includes(action)) return 'dot-green';
   if (['ASP_REJECT','KD_REJECT'].includes(action)) return 'dot-red';
-  if (['REVISE'].includes(action)) return 'dot-yellow';
+  if (['REVISE','ASP_REVISION','KD_REVISION'].includes(action)) return 'dot-yellow';
   return 'dot-blue';
 };
 
@@ -426,12 +1902,113 @@ const kdStepClass = computed(() => {
 .detail-row dd { color: var(--text-primary); }
 @media (max-width: 500px) { .detail-row { grid-template-columns: 1fr; } }
 
+/* Photo Sections (Pemisahan Sebelum & Sesudah) */
+.photo-sections-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-top: 0.5rem;
+}
+.photo-sub-section {
+  display: flex;
+  flex-direction: column;
+}
+.photo-sub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+.photo-sub-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.photo-category-pill {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+}
+.pill-before {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+.pill-after {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.photo-sub-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+.photo-sub-desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin: 0 0 0.75rem 0;
+  line-height: 1.4;
+}
+.photo-sections-divider {
+  height: 1px;
+  background: var(--border-color, #e2e8f0);
+  margin: 0.25rem 0;
+}
+.empty-photo-box {
+  border: 1.5px dashed var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  padding: 1.25rem 1rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  background: var(--bg-page, #f8fafc);
+}
+.empty-photo-box p {
+  margin: 0;
+  line-height: 1.45;
+}
+.photo-hover-hint {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+  border-radius: 10px;
+}
+.photo-thumb:hover .photo-hover-hint {
+  opacity: 1;
+}
+.photo-thumb-after {
+  border-color: #86efac;
+}
+
 /* Photos */
 .photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.625rem; }
-.photo-thumb { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 1; display: block; background: var(--bg-page); border: 1px solid var(--border-color); }
+.photo-thumb { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 1; display: block; width: 100%; padding: 0; cursor: pointer; background: var(--bg-page); border: 1px solid var(--border-color); }
 .photo-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; }
 .photo-thumb:hover img { transform: scale(1.05); }
-.photo-caption { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.65rem; padding: 0.25rem 0.375rem; }
+.photo-loading { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: var(--text-muted); }
+.photo-caption { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.65rem; padding: 0.25rem 0.375rem; text-align: left; }
+.photo-caption.caption-after { background: rgba(5, 150, 105, 0.95); font-weight: 700; }
+.photo-lightbox-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.photo-lightbox-card { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); max-width: 900px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-lg); }
+.photo-lightbox-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--border-color); }
+.photo-lightbox-body { padding: 1rem; overflow: auto; display: flex; align-items: center; justify-content: center; background: var(--bg-page); }
+.photo-lightbox-body img { max-width: 100%; max-height: 75vh; border-radius: 8px; object-fit: contain; }
 
 /* Approval steps */
 .approval-steps { display: flex; flex-direction: column; gap: 1rem; }
@@ -482,4 +2059,403 @@ const kdStepClass = computed(() => {
 
 /* Doc items */
 .doc-item { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0.875rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-page); }
+
+/* Decision & Revision Panels */
+.decision-panel {
+  border: 1.5px solid var(--color-primary);
+  background: var(--bg-card);
+}
+.decision-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.decision-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  margin: 0;
+}
+.decision-subtitle {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-top: 0.25rem;
+}
+.decision-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.decision-actions {
+  display: flex;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  margin-top: 0.375rem;
+}
+.decision-error {
+  font-size: 0.8rem;
+  color: var(--color-error);
+  font-weight: 600;
+}
+.input-error {
+  border-color: var(--color-error) !important;
+}
+.btn-success {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #fff;
+}
+.btn-success:hover:not(:disabled) {
+  background: linear-gradient(135deg, #15803d, #166534);
+  transform: translateY(-1px);
+}
+.btn-warning {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+}
+.btn-warning:hover:not(:disabled) {
+  background: linear-gradient(135deg, #b45309, #92400e);
+  transform: translateY(-1px);
+}
+
+.notice-banner {
+  border-left-width: 4px;
+}
+.notice-revision {
+  border-color: var(--color-warning-border);
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+.notice-rejected {
+  border-color: var(--color-error-border);
+  border-left-color: var(--color-error);
+  background: var(--color-error-bg);
+}
+.notice-banner-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.notice-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+.notice-meta {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 0.25rem;
+}
+.revision-form {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-warning-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.revision-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+@media (max-width: 640px) {
+  .revision-grid { grid-template-columns: 1fr; }
+}
+
+/* ── REVISION ITEMS SECTION ── */
+.revision-items-section {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--color-warning-border, #fde68a);
+  border-radius: var(--radius-md, 8px);
+  padding: 1rem;
+  margin-top: 0.25rem;
+}
+.revision-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.revision-section-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+.table-input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  background: var(--bg-input, #fff);
+  border: 1px solid var(--border-input, #cbd5e1);
+  border-radius: 6px;
+  color: var(--text-primary);
+  outline: none;
+}
+.table-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(26,58,107,0.1);
+}
+.text-right {
+  text-align: right;
+}
+.revision-table th {
+  background: var(--bg-page, #f8fafc);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 0.5rem 0.75rem;
+}
+.revision-table td {
+  padding: 0.4rem 0.5rem;
+  vertical-align: middle;
+}
+.subtotal-cell {
+  font-weight: 700;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+/* ── REVISI FOTO DOKUMENTASI ── */
+.revision-photos-section {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--color-warning-border, #fde68a);
+  border-radius: var(--radius-md, 8px);
+  padding: 1rem;
+  margin-top: 0.25rem;
+}
+.revision-photos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.revision-photos-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+.revision-photos-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin: 0.2rem 0 0 0;
+}
+.revision-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.875rem;
+}
+.revision-photo-card {
+  background: var(--bg-page, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.revision-photo-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+}
+.revision-photo-preview {
+  position: relative;
+  height: 100px;
+  background: #0f172a;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.revision-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.revision-photo-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.revision-photo-preview:hover .revision-photo-overlay {
+  opacity: 1;
+}
+.revision-photo-meta {
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--bg-card);
+}
+.revision-photo-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn-delete-revision-photo {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  transition: all 0.15s;
+}
+.btn-delete-revision-photo:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+.revision-no-photos {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: var(--bg-page, #f8fafc);
+  border: 1px dashed var(--border-color);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.photo-thumb-wrapper {
+  position: relative;
+  display: inline-block;
+}
+.photo-delete-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+  transition: transform 0.15s, background-color 0.15s;
+  z-index: 5;
+}
+.photo-delete-badge:hover {
+  background: #b91c1c;
+  transform: scale(1.15);
+}
+.btn-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+.po-badge-v-master {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 0.08rem 0.4rem;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #2563eb;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  white-space: nowrap;
+}
+.po-badge-v-proposal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 0.08rem 0.4rem;
+  border-radius: 9999px;
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  white-space: nowrap;
+}
+.po-badge-v-incidental {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 0.08rem 0.4rem;
+  border-radius: 9999px;
+  background: rgba(100, 116, 139, 0.1);
+  color: #64748b;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  white-space: nowrap;
+}
+.dark .po-badge-v-master {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.dark .po-badge-v-proposal {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.dark .po-badge-v-incidental {
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+/* ── SLO Tracking Card ── */
+.slo-tracking-card .card-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.slo-status-pill { padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; }
+.slo-ok       { background: #dcfce7; color: #15803d; }
+.slo-warning  { background: #fef3c7; color: #92400e; }
+.slo-breached { background: #fee2e2; color: #991b1b; }
+.slo-paused   { background: #f3e8ff; color: #7e22ce; }
+.slo-met      { background: #dbeafe; color: #1e40af; }
+
+.slo-body { padding: 0.75rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.slo-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; padding: 0 0.1rem; }
+.slo-lbl { color: var(--text-muted); font-weight: 500; }
+.slo-val { color: var(--text-primary); font-weight: 600; }
+
+.slo-progress-wrap { display: flex; align-items: center; gap: 0.5rem; margin-top: 4px; }
+.slo-progress-bar { flex: 1; background: #e2e8f0; border-radius: 6px; height: 8px; overflow: hidden; }
+.slo-progress-fill { height: 100%; border-radius: 6px; transition: width 0.3s; }
+.slo-progress-pct { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); min-width: 36px; text-align: right; }
+
+.slo-final { margin-top: 6px; padding: 7px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 700; text-align: center; }
+.slo-final-met    { background: #dcfce7; color: #15803d; }
+.slo-final-breach { background: #fee2e2; color: #991b1b; }
 </style>

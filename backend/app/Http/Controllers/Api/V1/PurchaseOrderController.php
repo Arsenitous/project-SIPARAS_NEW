@@ -3,21 +3,39 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\BastDocument;
+use App\Models\PoItem;
 use App\Models\PurchaseOrder;
+use App\Models\Ticket;
+use App\Models\Unit;
+use App\Models\Vendor;
 use App\Services\AuditLogService;
+use App\Services\TerbilangService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderController extends Controller
 {
-    public function __construct(protected AuditLogService $audit) {}
+    public function __construct(
+        protected AuditLogService $audit,
+        protected TerbilangService $terbilang,
+    ) {}
 
     /**
      * GET /purchase-orders
      */
     public function index(Request $request)
     {
-        $query = PurchaseOrder::with(['ticket', 'vendor']);
+        $user  = $request->user();
+        $query = PurchaseOrder::with(['unit', 'ticket.unit', 'vendor', 'items']);
+
+        match ($user->role) {
+            'kepsek', 'dept_ygpkb' => $query->where('unit_id', $user->unit_id),
+            'asp_wilayah'          => $query->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski'      => $query->whereHas('unit', fn ($q) => $q->where('category', 'persekolahan')),
+            default                => null,
+        };
 
         // Filter
         if ($request->filled('status')) $query->where('po_status', $request->status);
@@ -27,7 +45,8 @@ class PurchaseOrderController extends Controller
               ->orWhere('vendor_name_snapshot', 'like', '%'.$request->search.'%');
         });
 
-        $pos = $query->orderBy('created_at', 'desc')->paginate(15);
+        $perPage = min(500, max(1, (int) $request->input('per_page', 200)));
+        $pos = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -42,31 +61,173 @@ class PurchaseOrderController extends Controller
     }
 
     /**
+     * GET /purchase-orders/{id}
+     */
+    public function show(Request $request, $id)
+    {
+        $po = PurchaseOrder::with([
+            'unit', 'ticket.unit', 'vendor', 'items', 'createdBy', 'approvedBy',
+        ])->findOrFail($id);
+
+        if (!$this->canAccessPo($po, $request->user())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas melihat PO unit ini.',
+            ], 403);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data'    => $po,
+        ]);
+    }
+
+    /**
      * POST /purchase-orders/draft
      */
     public function storeDraft(Request $request)
     {
         $validated = $request->validate([
-            'ticket_id'             => 'nullable|exists:tickets,id',
-            'unit_id'               => 'required|exists:units,id',
-            'vendor_id'             => 'nullable|exists:vendors,id',
-            'vendor_name_snapshot'  => 'required|string|max:150',
-            'vendor_pic_snapshot'   => 'nullable|string|max:100',
-            'vendor_phone_snapshot' => 'nullable|string|max:40',
-            'vendor_address_snapshot'=> 'nullable|string',
-            'subtotal'              => 'required|numeric|min:0',
-            'discount_amount'       => 'nullable|numeric|min:0',
-            'grand_total'           => 'required|numeric|min:0',
-            'terbilang_text'        => 'required|string',
-            'is_incidental_vendor'  => 'boolean',
+            'ticket_id'                   => 'nullable|exists:tickets,id',
+            'unit_id'                     => 'required|exists:units,id',
+            'vendor_id'                   => 'nullable|exists:vendors,id',
+            'vendor_name_snapshot'        => 'required|string|max:150',
+            'vendor_pic_snapshot'         => 'nullable|string|max:100',
+            'vendor_phone_snapshot'       => 'nullable|string|max:40',
+            'vendor_address_snapshot'     => 'nullable|string',
+            'subtotal'                    => 'required_without:items|numeric|min:0',
+            'discount_amount'             => 'nullable|numeric|min:0',
+            'ppn_percent'                 => 'nullable|numeric|min:0|max:100',
+            'ppn_amount'                  => 'nullable|numeric|min:0',
+            'grand_total'                 => 'required_without:items|numeric|min:0',
+            'terbilang_text'              => 'nullable|string',
+            'is_incidental_vendor'        => 'boolean',
+            'is_new_vendor_proposal'      => 'boolean',
+            'proposed_vendor_specialty'   => 'nullable|string|max:100',
+            'notes'                       => 'nullable|array',
+            'notes.*'                     => 'nullable|string|max:500',
+            'items'                       => 'nullable|array|min:1',
+            'items.*.item_description'    => 'required_with:items|string|max:255',
+            'items.*.order_quantity'      => 'required_with:items|integer|min:1',
+            'items.*.unit_metric'         => 'nullable|string|max:30',
+            'items.*.unit_price'          => 'required_with:items|numeric|min:0',
+            'items.*.notes'               => 'nullable|string|max:255',
         ]);
 
         $user = $request->user();
-        $po   = PurchaseOrder::create(array_merge($validated, [
-            'year'       => now()->year,
-            'po_status'  => 'draft',
-            'created_by' => $user->id,
-        ]));
+
+        if (!empty($validated['ticket_id'])) {
+            $ticket = Ticket::with('unit')->findOrFail($validated['ticket_id']);
+            if ($user->role === 'asp_wilayah' && $ticket->unit?->asp_territory !== $user->asp_territory) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Tiket ini di luar wilayah kerja ASP Anda.',
+                ], 403);
+            }
+            if (!in_array($ticket->status, ['approved', 'in_progress'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Draf PO hanya dapat dibuat untuk tiket yang sudah disetujui (Approved / In Progress).',
+                ], 422);
+            }
+        } elseif ($user->role === 'asp_wilayah') {
+            $unit = Unit::findOrFail($validated['unit_id']);
+            if ($unit->asp_territory !== $user->asp_territory) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Unit kerja yang dipilih berada di luar wilayah kerja ASP Anda.',
+                ], 403);
+            }
+        }
+
+        $po = DB::transaction(function () use ($validated, $user) {
+            $items = $validated['items'] ?? [];
+            $discount = (float) ($validated['discount_amount'] ?? 0);
+
+            if (!empty($items)) {
+                $subtotal = collect($items)->sum(fn ($item) => ((int) $item['order_quantity']) * ((float) $item['unit_price']));
+            } else {
+                $subtotal = (float) ($validated['subtotal'] ?? 0);
+            }
+
+            $dpp = max(0, $subtotal - $discount);
+            $ppnPercent = isset($validated['ppn_percent']) ? (float) $validated['ppn_percent'] : 0;
+            if (isset($validated['ppn_amount']) && $validated['ppn_amount'] !== null && $validated['ppn_amount'] !== '') {
+                $ppnAmount = (float) $validated['ppn_amount'];
+            } else {
+                $ppnAmount = round($dpp * ($ppnPercent / 100), 2);
+            }
+
+            if (!empty($items)) {
+                $grandTotal = max(0, $dpp + $ppnAmount);
+            } else {
+                $grandTotal = (float) ($validated['grand_total'] ?? max(0, $dpp + $ppnAmount));
+            }
+
+            $terbilangText = trim((string) ($validated['terbilang_text'] ?? ''));
+            if ($terbilangText === '') {
+                $terbilangText = $this->terbilang->convert($grandTotal);
+            }
+
+            $rawNotes = $validated['notes'] ?? [];
+            $cleanNotes = is_array($rawNotes)
+                ? array_values(array_filter(array_map('trim', $rawNotes), fn($n) => $n !== ''))
+                : [];
+
+            $po = PurchaseOrder::create([
+                'ticket_id'                 => $validated['ticket_id'] ?? null,
+                'unit_id'                   => $validated['unit_id'],
+                'vendor_id'                 => $validated['vendor_id'] ?? null,
+                'vendor_name_snapshot'      => $validated['vendor_name_snapshot'],
+                'vendor_pic_snapshot'       => $validated['vendor_pic_snapshot'] ?? null,
+                'vendor_phone_snapshot'     => $validated['vendor_phone_snapshot'] ?? null,
+                'vendor_address_snapshot'   => $validated['vendor_address_snapshot'] ?? null,
+                'is_incidental_vendor'      => (bool) ($validated['is_incidental_vendor'] ?? false),
+                'is_new_vendor_proposal'    => (bool) ($validated['is_new_vendor_proposal'] ?? false),
+                'proposed_vendor_specialty' => $validated['proposed_vendor_specialty'] ?? null,
+                'subtotal'                  => $subtotal,
+                'discount_amount'           => $discount,
+                'ppn_percent'               => $ppnPercent,
+                'ppn_amount'                => $ppnAmount,
+                'grand_total'               => $grandTotal,
+                'terbilang_text'            => $terbilangText,
+                'notes'                     => !empty($cleanNotes) ? $cleanNotes : null,
+                'year'                      => now()->year,
+                'po_status'                 => 'draft',
+                'created_by'                => $user->id,
+            ]);
+
+            foreach ($items as $item) {
+                $qty = (int) $item['order_quantity'];
+                $price = (float) $item['unit_price'];
+                PoItem::create([
+                    'purchase_order_id' => $po->id,
+                    'item_description'  => $item['item_description'],
+                    'order_quantity'    => $qty,
+                    'unit_metric'       => $item['unit_metric'] ?? 'Unit',
+                    'unit_price'        => $price,
+                    'item_subtotal'     => $qty * $price,
+                    'notes'             => $item['notes'] ?? null,
+                ]);
+            }
+
+            if ($po->ticket_id) {
+                Ticket::where('id', $po->ticket_id)
+                    ->where('status', 'approved')
+                    ->update(['status' => 'in_progress']);
+
+                // Sinkronkan BAST jika sebelumnya sudah terbentuk sebagai internal sarpras
+                $bast = BastDocument::where('ticket_id', $po->ticket_id)->first();
+                if ($bast && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name))) {
+                    $bast->update([
+                        'executor_or_vendor_name' => $po->vendor_name_snapshot,
+                        'actual_cost'             => $bast->actual_cost ?: $po->grand_total,
+                    ]);
+                }
+            }
+
+            return $po->load(['unit', 'vendor', 'items']);
+        });
 
         $this->audit->log([
             'module'      => 'purchase_order',
@@ -126,7 +287,57 @@ class PurchaseOrderController extends Controller
                 'approved_at'     => now(),
             ]);
 
-            return $po;
+            // Otomatis daftarkan rekanan usulan baru ke Master Vendor saat nomor PO resmi diterbitkan
+            if ($po->is_new_vendor_proposal && !empty($po->vendor_name_snapshot)) {
+                $trimmedName = trim($po->vendor_name_snapshot);
+                $vendor = Vendor::where('name', $trimmedName)->first();
+
+                if (!$vendor) {
+                    $vendor = Vendor::create([
+                        'name'      => $trimmedName,
+                        'pic_name'  => $po->vendor_pic_snapshot,
+                        'phone'     => $po->vendor_phone_snapshot,
+                        'address'   => $po->vendor_address_snapshot,
+                        'specialty' => $po->proposed_vendor_specialty,
+                        'is_active' => true,
+                    ]);
+                } else {
+                    $updates = [];
+                    if (!$vendor->is_active) $updates['is_active'] = true;
+                    if (empty($vendor->specialty) && !empty($po->proposed_vendor_specialty)) {
+                        $updates['specialty'] = $po->proposed_vendor_specialty;
+                    }
+                    if (empty($vendor->phone) && !empty($po->vendor_phone_snapshot)) {
+                        $updates['phone'] = $po->vendor_phone_snapshot;
+                    }
+                    if (empty($vendor->pic_name) && !empty($po->vendor_pic_snapshot)) {
+                        $updates['pic_name'] = $po->vendor_pic_snapshot;
+                    }
+                    if (empty($vendor->address) && !empty($po->vendor_address_snapshot)) {
+                        $updates['address'] = $po->vendor_address_snapshot;
+                    }
+                    if (!empty($updates)) {
+                        $vendor->update($updates);
+                    }
+                }
+
+                if ($vendor && $po->vendor_id !== $vendor->id) {
+                    $po->update(['vendor_id' => $vendor->id]);
+                }
+            }
+
+            // Sinkronkan BAST saat nomor PO resmi diterbitkan
+            if ($po->ticket_id) {
+                $bast = BastDocument::where('ticket_id', $po->ticket_id)->first();
+                if ($bast && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name) || $bast->executor_or_vendor_name !== $po->vendor_name_snapshot)) {
+                    $bast->update([
+                        'executor_or_vendor_name' => $po->vendor_name_snapshot,
+                        'actual_cost'             => $bast->actual_cost ?: $po->grand_total,
+                    ]);
+                }
+            }
+
+            return $po->load(['unit', 'ticket.unit', 'vendor', 'items']);
         });
 
         $this->audit->logPoIssued($result->id, $result->po_number, $user, $request);
@@ -139,18 +350,45 @@ class PurchaseOrderController extends Controller
     }
 
     /**
-     * GET /purchase-orders/{id}/pdf — Placeholder download PDF
+     * GET /purchase-orders/{id}/pdf — Cetak / Unduh PDF Purchase Order resmi YGPKB
      */
-    public function downloadPdf($id)
+    public function downloadPdf(Request $request, $id)
     {
-        $po = PurchaseOrder::findOrFail($id);
+        $po = PurchaseOrder::with([
+            'unit', 'ticket.unit', 'vendor', 'items', 'createdBy', 'approvedBy',
+        ])->findOrFail($id);
 
-        // TODO: Implement PDF generation (e.g., with barryvdh/laravel-dompdf)
-        return response()->json([
-            'success' => false,
-            'message' => 'Fitur ekspor PDF akan segera tersedia.',
-            'data'    => ['po_number' => $po->po_number],
-        ], 501);
+        if (!$this->canAccessPo($po, $request->user())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas mengunduh PO unit ini.',
+            ], 403);
+        }
+
+        $pdf = Pdf::loadView('pdf.purchase_order_pdf', compact('po'))
+            ->setPaper('a4', 'portrait')
+            ->setOption('defaultFont', 'DejaVu Sans')
+            ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('isPhpEnabled', true);
+
+        $baseName = $po->po_number ?: ('DRAF-PO-' . str_pad($po->id, 4, '0', STR_PAD_LEFT));
+        $filename = preg_replace('/[\/\\\\]+/', '-', $baseName) . '.pdf';
+
+        return $pdf->download($filename);
+    }
+
+    private function canAccessPo(PurchaseOrder $po, $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return match ($user->role) {
+            'kepsek', 'dept_ygpkb' => (int) $po->unit_id === (int) $user->unit_id,
+            'asp_wilayah'          => $po->unit?->asp_territory === $user->asp_territory,
+            'koordinator_ski'      => $po->unit?->category === 'persekolahan',
+            default                => true,
+        };
     }
 
     /**

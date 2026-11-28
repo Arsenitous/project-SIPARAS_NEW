@@ -221,10 +221,10 @@
                   <span class="mutasi-unit-name">{{ units.find(u => u.id == form.unit_id)?.name || '...' }}</span>
                   <span title="Unit dikunci sesuai akun Anda">🔒</span>
                 </div>
-                <!-- Role lain: dropdown bebas -->
+                <!-- Role lain: dropdown (ASP terbatas pada wilayah kerjanya) -->
                 <select v-else v-model="form.unit_id" class="form-input" @change="form.location_name = ''">
                   <option value="">-- Pilih Unit Asal --</option>
-                  <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
+                  <option v-for="u in sourceUnits" :key="u.id" :value="u.id">{{ u.name }}</option>
                 </select>
               </div>
               <div>
@@ -357,7 +357,7 @@
                 <label class="form-label">Alasan Pemutihan / Kondisi Aset <span class="req">*</span></label>
                 <textarea v-model="form.problem_cause" rows="3" class="form-input" placeholder="Jelaskan kondisi aset dan mengapa perlu dimusnahkan/dilepas..."></textarea>
               </div>
-              <div>
+              <div :class="form.disposal_action === 'dijual' ? '' : 'col-span-2'">
                 <label class="form-label">Tindakan yang Diusulkan <span class="req">*</span></label>
                 <select v-model="form.disposal_action" class="form-input">
                   <option value="dimusnahkan">🗑️ Dimusnahkan</option>
@@ -365,13 +365,14 @@
                   <option value="dialihkan_disumbangkan">🤝 Dialihkan / Disumbangkan</option>
                 </select>
               </div>
-              <div>
-                <label class="form-label">Estimasi Nilai Sisa / Nilai Lelang (Rp)</label>
+              <div v-if="form.disposal_action === 'dijual'">
+                <label class="form-label">Estimasi Nilai Sisa / Nilai Lelang (Rp) <span class="req">*</span></label>
                 <input v-model.number="form.estimated_salvage_value" type="number" min="0" step="1000" class="form-input" placeholder="0" />
+                <span class="form-hint" style="font-size:0.75rem; color:var(--text-muted); margin-top:0.25rem; display:block;">Perkiraan kas/pendapatan yang diperoleh dari penjualan aset</span>
               </div>
               <div class="col-span-2">
-                <label class="form-label">Keterangan Tujuan / Catatan Tambahan</label>
-                <textarea v-model="form.disposal_destination_or_notes" rows="2" class="form-input" placeholder="Penerima sumbangan, lokasi pemusnahan, atau catatan lain..."></textarea>
+                <label class="form-label">{{ disposalDestinationLabel }}</label>
+                <textarea v-model="form.disposal_destination_or_notes" rows="2" class="form-input" :placeholder="disposalDestinationPlaceholder"></textarea>
               </div>
             </div>
           </section>
@@ -431,10 +432,10 @@ const isUnitLocked = computed(() => {
 });
 
 const procedures = [
-  { value: 'perbaikan',   icon: '🔧', label: 'Perbaikan',  desc: 'Kerusakan fasilitas/inventaris yang perlu diperbaiki' },
-  { value: 'pengadaan',   icon: '🛒', label: 'Pengadaan',  desc: 'Pengajuan pembelian barang/aset baru' },
-  { value: 'mutasi',      icon: '🚚', label: 'Mutasi',     desc: 'Pemindahan aset antar unit/ruangan' },
-  { value: 'pemutihan',   icon: '🗑️', label: 'Pemutihan', desc: 'Penghapusan/disposal aset yang sudah tidak layak' },
+  { value: 'perbaikan',   icon: '🔧', label: 'Perbaikan',    desc: 'Kerusakan fasilitas/inventaris yang perlu diperbaiki' },
+  { value: 'pengadaan',   icon: '🛒', label: 'Pengadaan',    desc: 'Pengajuan pembelian barang/aset baru' },
+  { value: 'mutasi',      icon: '🚚', label: 'Mutasi',       desc: 'Pemindahan aset antar unit/ruangan' },
+  { value: 'pemutihan',   icon: '🗑️', label: 'Pemutihan',   desc: 'Penghapusan/disposal aset yang sudah tidak layak' },
 ];
 
 const form = ref({
@@ -458,6 +459,12 @@ const form = ref({
 });
 
 const units = ref([]);
+const sourceUnits = computed(() => {
+  if (authStore.user?.role === 'asp_wilayah' && authStore.user?.asp_territory) {
+    return units.value.filter(u => u.asp_territory === authStore.user.asp_territory);
+  }
+  return units.value;
+});
 const isSubmitting = ref(false);
 
 function defaultItem() {
@@ -498,12 +505,47 @@ onMounted(async () => {
 });
 
 
-// Reset items when switching procedure type
-watch(() => form.value.procedure_type, () => {
+// Reset fields when switching procedure type
+watch(() => form.value.procedure_type, (newType) => {
   form.value.items = [defaultItem()];
   form.value.title = '';
   form.value.problem_cause = '';
   form.value.action_plan = '';
+  if (['pemutihan', 'mutasi'].includes(newType)) {
+    form.value.estimated_cost = 0;
+  }
+  if (newType !== 'pemutihan') {
+    form.value.estimated_salvage_value = 0;
+    form.value.disposal_action = 'dimusnahkan';
+    form.value.disposal_destination_or_notes = '';
+  }
+});
+
+// Reset nilai sisa jika tindakan pemutihan bukan dijual
+watch(() => form.value.disposal_action, (newAction) => {
+  if (newAction !== 'dijual') {
+    form.value.estimated_salvage_value = 0;
+  }
+});
+
+const disposalDestinationLabel = computed(() => {
+  if (form.value.disposal_action === 'dialihkan_disumbangkan') {
+    return 'Lembaga / Pihak Penerima Sumbangan (Hibah)';
+  }
+  if (form.value.disposal_action === 'dijual') {
+    return 'Calon Pembeli / Penampung Lelang & Catatan Penjualan';
+  }
+  return 'Lokasi Pemusnahan / Keterangan Tambahan';
+});
+
+const disposalDestinationPlaceholder = computed(() => {
+  if (form.value.disposal_action === 'dialihkan_disumbangkan') {
+    return 'Cth: Panti Asuhan Kasih Mandiri, nama PIC penanggung jawab, kontak...';
+  }
+  if (form.value.disposal_action === 'dijual') {
+    return 'Cth: Pengepul besi tua / penampung rongsok rekanan, sistem timbang kiloan...';
+  }
+  return 'Cth: Dihancurkan dan dibuang ke TPS akhir, dicacah di halaman belakang sekolah...';
 });
 
 const submitTicket = async () => {
@@ -513,11 +555,25 @@ const submitTicket = async () => {
     return;
   }
 
+  if (!form.value.problem_cause?.trim()) {
+    toast.error('Uraian masalah / alasan perawatan wajib diisi.', 'Validasi Gagal');
+    return;
+  }
+
+  if (form.value.procedure_type === 'pemutihan') {
+    form.value.estimated_cost = 0;
+    if (form.value.disposal_action !== 'dijual') {
+      form.value.estimated_salvage_value = 0;
+    }
+  } else if (form.value.procedure_type === 'mutasi') {
+    form.value.estimated_cost = 0;
+  }
+
   isSubmitting.value = true;
   try {
     const payload = new FormData();
     // Core fields
-    const fields = ['procedure_type', 'unit_id', 'location_name', 'specific_location', 'title', 'urgency_level', 'problem_cause', 'action_plan', 'estimated_cost', 'target_object_category', 'item_name', 'inventory_code', 'target_unit_id', 'target_location_name', 'disposal_action', 'disposal_destination_or_notes', 'estimated_salvage_value'];
+    const fields = ['procedure_type', 'unit_id', 'location_name', 'specific_location', 'title', 'urgency_level', 'problem_cause', 'action_plan', 'estimated_cost', 'target_object_category', 'item_name', 'inventory_code', 'target_unit_id', 'target_location_name', 'disposal_action', 'disposal_destination_or_notes', 'estimated_salvage_value', 'preventive_schedule_id'];
     fields.forEach(k => { if (form.value[k] !== undefined && form.value[k] !== null) payload.append(k, form.value[k]); });
 
     // Items

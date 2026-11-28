@@ -173,7 +173,7 @@
               </div>
               <div>
                 <label class="form-label">Username <span style="color:var(--color-error);">*</span></label>
-                <input v-model="userForm.username" type="text" class="form-input" placeholder="username_unik" :disabled="!!editingUser" required />
+                <input v-model="userForm.username" type="text" class="form-input" placeholder="username_unik" required />
               </div>
               <div>
                 <label class="form-label">Email <span style="color:var(--color-error);">*</span></label>
@@ -401,8 +401,12 @@ async function submitUserForm() {
   isSubmitting.value = true;
   try {
     if (editingUser.value) {
-      await api.put(`/users/${editingUser.value.id}`, userForm.value);
+      const res = await api.put(`/users/${editingUser.value.id}`, userForm.value);
       toast.success(`Profil ${userForm.value.name} berhasil diperbarui.`);
+      if (authStore.user?.id === editingUser.value.id && res?.data) {
+        authStore.user = { ...authStore.user, ...res.data };
+        localStorage.setItem('auth_user', JSON.stringify(authStore.user));
+      }
       closeUserModal();
     } else {
       const res = await api.post('/users', userForm.value);

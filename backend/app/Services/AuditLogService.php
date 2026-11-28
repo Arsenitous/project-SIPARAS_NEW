@@ -62,12 +62,12 @@ class AuditLogService
     /**
      * Shortcut: Log review/aksi ASP
      */
-    public function logAspReview(int $ticketId, string $decision, string $oldStatus, string $newStatus, object $user, Request $request): void
+    public function logAspReview(int $ticketId, string $decision, string $oldStatus, string $newStatus, object $user, Request $request, string $module = 'perbaikan'): void
     {
         $actionMap = ['approved' => 'ASP_APPROVE', 'revision_required' => 'ASP_REVISION', 'rejected' => 'ASP_REJECT'];
         $labelMap  = ['approved' => 'menyetujui', 'revision_required' => 'meminta revisi pada', 'rejected' => 'menolak'];
         $this->log([
-            'module'      => 'perbaikan', // will be overridden per-call if needed
+            'module'      => $module,
             'record_id'   => $ticketId,
             'user_id'     => $user->id,
             'role'        => $user->role,
@@ -81,12 +81,12 @@ class AuditLogService
     /**
      * Shortcut: Log approval/aksi KD
      */
-    public function logKdApproval(int $ticketId, string $decision, string $oldStatus, string $newStatus, object $user, Request $request): void
+    public function logKdApproval(int $ticketId, string $decision, string $oldStatus, string $newStatus, object $user, Request $request, string $module = 'perbaikan'): void
     {
         $actionMap = ['approved' => 'KD_APPROVE', 'revision_required' => 'KD_REVISION', 'rejected' => 'KD_REJECT'];
         $labelMap  = ['approved' => 'menyetujui', 'revision_required' => 'meminta revisi pada', 'rejected' => 'menolak'];
         $this->log([
-            'module'      => 'perbaikan',
+            'module'      => $module,
             'record_id'   => $ticketId,
             'user_id'     => $user->id,
             'role'        => $user->role,

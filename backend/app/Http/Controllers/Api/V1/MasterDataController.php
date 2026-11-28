@@ -15,6 +15,12 @@ class MasterDataController extends Controller
     public function getUnits(Request $request)
     {
         $query = Unit::query();
+
+        // Isolasi data: Koordinator SKI hanya berwenang melihat 12 unit persekolahan
+        if ($request->user() && $request->user()->role === 'koordinator_ski') {
+            $query->where('category', 'persekolahan');
+        }
+
         if ($request->has('category'))      $query->where('category', $request->category);
         if ($request->has('asp_territory')) $query->where('asp_territory', $request->asp_territory);
         if ($request->has('search')) {

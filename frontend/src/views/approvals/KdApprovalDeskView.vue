@@ -24,9 +24,9 @@
         <span class="kd-stat-num">{{ urgentCount }}</span>
         <span class="kd-stat-label">Tinggi / Darurat</span>
       </div>
-      <div class="kd-stat-card kd-stat-cost">
-        <span class="kd-stat-num kd-stat-num-sm">{{ formatCurrencyShort(totalEstimate) }}</span>
-        <span class="kd-stat-label">Total Estimasi Biaya</span>
+      <div class="kd-stat-card kd-stat-requester">
+        <span class="kd-stat-num">{{ uniqueRequestersCount }}</span>
+        <span class="kd-stat-label">Pemohon Menunggu</span>
       </div>
     </div>
 
@@ -58,7 +58,7 @@
           </select>
           <div class="kd-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="kd-search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input v-model="search" type="text" placeholder="Cari judul / unit / ID..." class="kd-search-input" />
+            <input v-model="search" type="text" placeholder="Cari judul / unit / pemohon / ID..." class="kd-search-input" />
           </div>
         </div>
       </div>
@@ -107,10 +107,10 @@
                   {{ sortBy === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
                 </span>
               </th>
-              <th class="sortable" style="text-align:right;" @click="toggleSort('estimated_cost')" title="Urutkan Estimasi Biaya">
-                Estimasi Biaya
-                <span class="sort-icon" :class="{ active: sortBy === 'estimated_cost' }">
-                  {{ sortBy === 'estimated_cost' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+              <th class="sortable" @click="toggleSort('user')" title="Urutkan Pemohon A-Z / Z-A">
+                Pemohon
+                <span class="sort-icon" :class="{ active: sortBy === 'user' }">
+                  {{ sortBy === 'user' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
                 </span>
               </th>
               <th class="sortable" style="text-align:center;" @click="toggleSort('urgency_level')" title="Urutkan Urgensi">
@@ -119,12 +119,18 @@
                   {{ sortBy === 'urgency_level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
                 </span>
               </th>
+              <th class="sortable" style="text-align:center;" @click="toggleSort('slo_deadline')" title="Urutkan Deadline SLO">
+                ⏱️ SLO
+                <span class="sort-icon" :class="{ active: sortBy === 'slo_deadline' }">
+                  {{ sortBy === 'slo_deadline' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                </span>
+              </th>
               <th style="text-align:center;">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="ticket in filteredTickets"
+              v-for="ticket in paginatedTickets"
               :key="ticket.id"
               class="kd-row"
             >
@@ -138,12 +144,20 @@
               </td>
               <td class="kd-unit">{{ ticket.unit?.name || '—' }}</td>
               <td class="kd-title">{{ ticket.title }}</td>
-              <td style="text-align:right;">
-                <span class="kd-cost">{{ formatCurrency(ticket.estimated_cost) }}</span>
+              <td class="kd-requester">
+                <div style="display:flex;align-items:center;gap:0.45rem;">
+                  <span style="font-size:0.95rem;color:var(--text-muted);">👤</span>
+                  <span style="font-weight:600;color:var(--text-primary);">{{ ticket.user?.name || '—' }}</span>
+                </div>
               </td>
               <td style="text-align:center;">
                 <span :class="['badge', urgencyBadge(ticket.urgency_level)]">
                   {{ urgencyLabel(ticket.urgency_level) }}
+                </span>
+              </td>
+              <td style="text-align:center;">
+                <span :class="['slo-chip', getSloMeta(ticket).chipClass]">
+                  {{ getSloMeta(ticket).label }}
                 </span>
               </td>
               <td style="text-align:center;">
@@ -157,6 +171,29 @@
             </tr>
           </tbody>
         </table>
+
+        <!-- Pagination -->
+        <div v-if="filteredTickets.length > 0" class="table-pagination">
+          <div class="pagination-info">
+            Menampilkan <strong>{{ pageStart }}</strong> - <strong>{{ pageEnd }}</strong> dari <strong>{{ filteredTickets.length }}</strong> tiket
+          </div>
+          <div class="pagination-controls">
+            <div class="per-page-wrap">
+              <span class="per-page-label">Tampilkan:</span>
+              <select v-model="perPageOption" class="form-input per-page-select" @change="currentPage = 1">
+                <option :value="10">10</option>
+                <option :value="25">25</option>
+                <option :value="50">50</option>
+                <option :value="100">100</option>
+              </select>
+            </div>
+            <div v-if="totalPages > 1" class="page-nav">
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">‹ Sebelumnya</button>
+              <span class="page-indicator">{{ currentPage }} / {{ totalPages }}</span>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === totalPages" @click="currentPage++">Berikutnya ›</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -167,6 +204,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTicketStore } from '@/stores/ticket';
+import { computeSloMeta } from '@/utils/sloFormat';
 
 const ticketStore = useTicketStore();
 const router = useRouter();
@@ -178,6 +216,10 @@ const filterUrgency = ref('');
 const sortBy = ref('id');
 const sortDir = ref('desc');
 
+// Pagination (Standar: 10, 25 default, 50, 100)
+const currentPage = ref(1);
+const perPageOption = ref(25);
+
 const urgencyRank = (level) => {
   const map = { tinggi_darurat: 3, sedang: 2, rendah: 1 };
   return map[level] || 0;
@@ -188,7 +230,7 @@ const toggleSort = (col) => {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
   } else {
     sortBy.value = col;
-    sortDir.value = (col === 'estimated_cost' || col === 'id') ? 'desc' : 'asc';
+    sortDir.value = (col === 'id') ? 'desc' : 'asc';
   }
 };
 
@@ -204,7 +246,8 @@ const filteredTickets = computed(() => {
         idStr.includes(q) ||
         paddedId.toLowerCase().includes(q) ||
         t.title?.toLowerCase().includes(q) ||
-        t.unit?.name?.toLowerCase().includes(q)
+        t.unit?.name?.toLowerCase().includes(q) ||
+        t.user?.name?.toLowerCase().includes(q)
       );
     });
   }
@@ -223,8 +266,11 @@ const filteredTickets = computed(() => {
     else if (sortBy.value === 'title') cmp = (a.title || '').localeCompare(b.title || '', 'id-ID');
     else if (sortBy.value === 'unit') cmp = (a.unit?.name || '').localeCompare(b.unit?.name || '', 'id-ID');
     else if (sortBy.value === 'procedure_type') cmp = (a.procedure_type || '').localeCompare(b.procedure_type || '', 'id-ID');
-    else if (sortBy.value === 'estimated_cost') cmp = Number(a.estimated_cost || 0) - Number(b.estimated_cost || 0);
+    else if (sortBy.value === 'user') cmp = (a.user?.name || '').localeCompare(b.user?.name || '', 'id-ID');
     else if (sortBy.value === 'urgency_level') cmp = urgencyRank(a.urgency_level) - urgencyRank(b.urgency_level);
+    else if (sortBy.value === 'slo_deadline') {
+      cmp = computeSloMeta(a).sortDiff - computeSloMeta(b).sortDiff;
+    }
 
     return sortDir.value === 'asc' ? cmp : -cmp;
   });
@@ -232,8 +278,16 @@ const filteredTickets = computed(() => {
   return list;
 });
 
+const totalPages = computed(() => Math.ceil(filteredTickets.value.length / perPageOption.value) || 1);
+const pageStart  = computed(() => filteredTickets.value.length === 0 ? 0 : (currentPage.value - 1) * perPageOption.value + 1);
+const pageEnd    = computed(() => Math.min(currentPage.value * perPageOption.value, filteredTickets.value.length));
+const paginatedTickets = computed(() => {
+  const start = (currentPage.value - 1) * perPageOption.value;
+  return filteredTickets.value.slice(start, start + perPageOption.value);
+});
+
 const urgentCount = computed(() => tickets.value.filter(t => t.urgency_level === 'tinggi_darurat').length);
-const totalEstimate = computed(() => tickets.value.reduce((s, t) => s + Number(t.estimated_cost || 0), 0));
+const uniqueRequestersCount = computed(() => new Set(tickets.value.map(t => t.user_id || t.user?.id).filter(Boolean)).size);
 
 const loadTickets = async () => {
   isLoading.value = true;
@@ -259,9 +313,12 @@ const formatCurrencyShort = (val) => {
 };
 
 const procedureLabel = (type) => ({ perbaikan: 'Perbaikan', pengadaan: 'Pengadaan', mutasi: 'Mutasi', pemutihan: 'Pemutihan', pemeliharaan: 'Pemeliharaan' }[type] || type);
-const procedureBadge = (type) => ({ perbaikan: 'badge-danger', pengadaan: 'badge-info', mutasi: 'badge-warning', pemutihan: 'badge-secondary', pemeliharaan: 'badge-success' }[type] || 'badge-secondary');
-const urgencyLabel = (level) => ({ rendah: 'Rendah', sedang: 'Sedang', tinggi_darurat: '🔴 Darurat' }[level] || level);
-const urgencyBadge = (level) => ({ rendah: 'badge-success', sedang: 'badge-warning', tinggi_darurat: 'badge-danger' }[level] || 'badge-secondary');
+const procedureBadge = (type) => ({ perbaikan: 'badge-neutral', pengadaan: 'badge-info', mutasi: 'badge-warning', pemutihan: 'badge-neutral', pemeliharaan: 'badge-success' }[type] || 'badge-neutral');
+const urgencyLabel = (level) => ({ rendah: 'Rendah', sedang: 'Sedang', tinggi_darurat: 'Darurat' }[level] || level);
+const urgencyBadge = (level) => ({ rendah: 'badge-success', sedang: 'badge-warning', tinggi_darurat: 'badge-error' }[level] || 'badge-neutral');
+
+// ── SLO Helpers ──
+const getSloMeta = (ticket) => computeSloMeta(ticket);
 
 onMounted(() => loadTickets());
 </script>
@@ -287,8 +344,9 @@ onMounted(() => loadTickets());
   border-left: 4px solid var(--color-primary);
   box-shadow: var(--shadow-sm);
 }
-.kd-stat-card.kd-stat-urgent { border-left-color: var(--color-error, #e53e3e); }
-.kd-stat-card.kd-stat-cost   { border-left-color: #d97706; }
+.kd-stat-card.kd-stat-urgent    { border-left-color: var(--color-error, #e53e3e); }
+.kd-stat-card.kd-stat-cost      { border-left-color: #d97706; }
+.kd-stat-card.kd-stat-requester { border-left-color: #0d9488; }
 
 .kd-stat-num { font-size: 2rem; font-weight: 800; color: var(--text-primary); line-height: 1; }
 .kd-stat-num-sm { font-size: 1.35rem; }
@@ -337,6 +395,12 @@ onMounted(() => loadTickets());
 
 /* ── Table ── */
 .kd-table-wrap { overflow-x: auto; }
+.kd-table-wrap .data-table thead th,
+.kd-table-wrap .data-table td { padding: 0.7rem 0.55rem; font-size: 0.82rem; }
+.kd-table-wrap .data-table thead th:first-child,
+.kd-table-wrap .data-table td:first-child { padding-left: 1rem; }
+.kd-table-wrap .data-table thead th:last-child,
+.kd-table-wrap .data-table td:last-child { padding-right: 1rem; }
 .kd-row { transition: background 0.12s; }
 .kd-row:hover td { background: var(--bg-page) !important; }
 .kd-ticket-id { font-family: monospace; font-weight: 700; font-size: 0.875rem; color: var(--color-primary); }
@@ -346,5 +410,37 @@ onMounted(() => loadTickets());
 
 .spinner-sm { width: 14px; height: 14px; border: 2px solid rgba(0,0,0,0.15); border-top-color: var(--color-primary); border-radius: 50%; display: inline-block; animation: spin 0.7s linear infinite; margin-right: 0.375rem; vertical-align: middle; }
 
+/* ── Pagination ── */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+.pagination-info { font-size: 0.8rem; color: var(--text-secondary); }
+.pagination-controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.per-page-wrap { display: flex; align-items: center; gap: 0.4rem; }
+.per-page-label { font-size: 0.78rem; color: var(--text-muted); }
+.per-page-select { height: 30px; font-size: 0.78rem; padding: 0 1.5rem 0 0.5rem; width: auto; border-radius: var(--radius-sm); }
+.page-nav { display: flex; align-items: center; gap: 0.375rem; }
+.page-nav-btn { height: 30px; padding: 0 0.625rem; font-size: 0.78rem; }
+.page-indicator { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); padding: 0 0.375rem; }
+
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── SLO Chip ── */
+.slo-chip {
+  display: inline-block; padding: 2px 9px; border-radius: 20px;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+}
+.slo-ok       { background: #dcfce7; color: #15803d; }
+.slo-warning  { background: #fef3c7; color: #92400e; }
+.slo-breached { background: #fee2e2; color: #991b1b; }
+.slo-paused   { background: #f3e8ff; color: #7e22ce; }
+.slo-met      { background: #dbeafe; color: #1e40af; }
+.slo-none     { background: #f1f5f9; color: #94a3b8; }
 </style>

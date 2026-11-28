@@ -39,6 +39,20 @@ class StoreTicketRequest extends FormRequest
             ]);
         }
 
+        if ($type === 'pemeliharaan') {
+            return array_merge($base, [
+                'unit_id'                => 'required|exists:units,id',
+                'location_name'          => 'nullable|string|max:150',
+                'specific_location'      => 'nullable|string|max:255',
+                'problem_cause'          => 'required|string|max:2000',
+                'action_plan'            => 'nullable|string|max:2000',
+                'item_name'              => 'required|string|max:150',
+                'inventory_code'         => 'nullable|string|max:80',
+                'estimated_cost'         => 'nullable|numeric|min:0',
+                'preventive_schedule_id' => 'nullable|exists:preventive_schedules,id',
+            ]);
+        }
+
         if ($type === 'pengadaan') {
             return array_merge($base, [
                 'unit_id'        => 'required|exists:units,id',
@@ -94,6 +108,7 @@ class StoreTicketRequest extends FormRequest
             'title.required'          => 'Judul tiket wajib diisi.',
             'title.max'               => 'Judul tiket maksimal 200 karakter.',
             'problem_cause.required'  => 'Deskripsi / uraian masalah wajib diisi.',
+            'item_name.required'      => 'Nama fasilitas / mesin yang dirawat wajib diisi.',
             'urgency_level.required'  => 'Tingkat urgensi wajib dipilih.',
             'items.required'          => 'Daftar item wajib diisi (minimal 1 baris).',
             'items.*.item_description.required'     => 'Nama barang pada baris ke-:position wajib diisi.',

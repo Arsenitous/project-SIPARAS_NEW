@@ -241,6 +241,18 @@
       </tr>
       @endfor
 
+      @if(($po->discount_amount ?? 0) > 0)
+      <tr class="grand-total">
+        <td colspan="4" class="label" style="font-weight:normal;color:#c00;">Potongan Diskon</td>
+        <td class="right" style="color:#c00;">- Rp {{ number_format($po->discount_amount, 0, ',', '.') }},-</td>
+      </tr>
+      @endif
+      @if(($po->ppn_amount ?? 0) > 0 || ($po->ppn_percent ?? 0) > 0)
+      <tr class="grand-total">
+        <td colspan="4" class="label" style="font-weight:normal;">PPN {{ ($po->ppn_percent ?? 0) > 0 ? ('(' . rtrim(rtrim(number_format($po->ppn_percent, 2, ',', '.'), '0'), ',') . '%)') : '' }}</td>
+        <td class="right">+ Rp {{ number_format($po->ppn_amount, 0, ',', '.') }},-</td>
+      </tr>
+      @endif
       {{-- Grand Total --}}
       <tr class="grand-total">
         <td colspan="4" class="label">GRAND TOTAL</td>

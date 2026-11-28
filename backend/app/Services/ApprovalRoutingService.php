@@ -10,19 +10,21 @@ namespace App\Services;
  *
  * ┌──────────────────────────────────────────────────────────────┐
  * │ Jalur 1 (jalur_1_sekolah):                                  │
- * │   Pemohon = kepsek | dept_ygpkb                             │
- * │   Alur: Submit → ASP Review → KD Approve → Approved         │
+ * │   Pemohon = kepsek (12 Unit Sekolah SKI + Kampus ITBSS)     │
+ * │   Semua prosedur: Perbaikan, Pemeliharaan, Pengadaan,       │
+ * │   Mutasi, Pemutihan                                         │
+ * │   Alur: Submit → ASP Review (Cek Lapangan) → KD Approve     │
  * │                                                              │
  * │ Jalur 2 (jalur_2_kantor_pusat):                             │
- * │   Pemohon = kepsek | dept_ygpkb, tipe = pengadaan/pemutihan │
- * │   Alur: Submit → KD Approve langsung (bypass ASP)          │
+ * │   Pemohon = dept_ygpkb (Kantor Pusat Yayasan - Non-ASP)     │
+ * │   Alur: Submit → KD Approve langsung (bypass ASP)           │
  * │                                                              │
  * │ Jalur 3 (jalur_3_temuan_asp):                               │
- * │   Pemohon = asp_wilayah (temuan lapangan)                   │
+ * │   Pemohon = asp_wilayah (temuan mandiri patroli lapangan)   │
  * │   Alur: ASP Submit → KD Approve (bypass review ulang)       │
  * │                                                              │
  * │ Jalur 4 (jalur_4_direct_kd):                                │
- * │   Pemohon = kd_sarpras (top-down)                           │
+ * │   Pemohon = kd_sarpras (top-down inisiatif pimpinan)        │
  * │   Alur: KD Submit → Langsung In-Progress                    │
  * └──────────────────────────────────────────────────────────────┘
  */
@@ -57,11 +59,9 @@ class ApprovalRoutingService
             ];
         }
 
-        // Jalur 2: Pengadaan atau Pemutihan dari Kepsek/Dept → Langsung ke KD
-        if (
-            in_array($role, ['kepsek', 'dept_ygpkb']) &&
-            in_array($procedureType, ['pengadaan', 'pemutihan'])
-        ) {
+        // Jalur 2: Pengajuan dari Kantor Pusat Yayasan (dept_ygpkb)
+        // Kantor Pusat tidak dinaungi oleh ASP Wilayah sekolah, sehingga langsung ke KD Sarpras
+        if ($role === 'dept_ygpkb') {
             return [
                 'routing_path'       => 'jalur_2_kantor_pusat',
                 'status'             => 'submitted_to_kd',
@@ -70,7 +70,9 @@ class ApprovalRoutingService
             ];
         }
 
-        // Jalur 1: Default — Kepsek/Dept dengan tipe perbaikan/mutasi/pemeliharaan → lewat ASP
+        // Jalur 1: Default — Seluruh pengajuan Kepsek (12 Sekolah SKI + Kampus ITBSS)
+        // Semua prosedur (Perbaikan, Pengadaan, Mutasi, Pemutihan, Pemeliharaan)
+        // wajib melalui Review Level 1 oleh ASP Wilayah terlebih dahulu untuk kontrol fisik lapangan.
         return [
             'routing_path'       => 'jalur_1_sekolah',
             'status'             => 'submitted_to_asp',

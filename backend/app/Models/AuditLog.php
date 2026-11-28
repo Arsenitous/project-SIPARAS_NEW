@@ -26,8 +26,16 @@ class AuditLog extends Model
     protected $casts = [
         'old_values' => 'array',
         'new_values' => 'array',
-        'created_at' => 'datetime',
     ];
+
+    /**
+     * Pastikan created_at dari MySQL CURRENT_TIMESTAMP (WIB) dikonversi
+     * dengan benar ke timezone aplikasi tanpa pergeseran ganda.
+     */
+    public function getCreatedAtAttribute($value)
+    {
+        return $value ? \Carbon\Carbon::parse($value, 'Asia/Jakarta') : null;
+    }
 
     public function user(): BelongsTo
     {

@@ -20,6 +20,11 @@ const routes = [
         component: () => import('@/views/DashboardDispatcher.vue')
       },
       {
+        path: 'tickets',
+        name: 'all-tickets',
+        component: () => import('@/views/tickets/AllTicketsView.vue'),
+      },
+      {
         path: 'tickets/create',
         name: 'ticket-create',
         component: () => import('@/views/tickets/TicketCreateView.vue'),
@@ -30,7 +35,20 @@ const routes = [
         name: 'ticket-detail',
         component: () => import('@/views/tickets/TicketDetailView.vue'),
       },
-
+      {
+        path: 'reports',
+        name: 'reports',
+        component: () => import('@/views/reports/AspReportView.vue'),
+        meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras', 'koordinator_ski', 'koordinator_utama', 'asp_wilayah', 'kepsek'] }
+      },
+      {
+        path: 'reports/asp',
+        redirect: '/reports'
+      },
+      {
+        path: 'reports/executive',
+        redirect: '/reports'
+      },
       {
         path: 'tickets/asp-review',
         name: 'asp-review-queue',
@@ -50,10 +68,10 @@ const routes = [
         meta: { allowedRoles: ['admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'koordinator_utama', 'koordinator_ski'] }
       },
       {
-        path: 'reports/executive',
-        name: 'executive-reports',
-        component: () => import('@/views/reports/ExecutiveReportView.vue'),
-        meta: { allowedRoles: ['kd_sarpras', 'koordinator_ski', 'koordinator_utama'] }
+        path: 'preventive',
+        name: 'preventive-schedules',
+        component: () => import('@/views/preventive/PreventiveScheduleView.vue'),
+        meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'dept_ygpkb', 'koordinator_ski', 'koordinator_utama'] }
       },
       {
         path: 'master-data/units',
@@ -65,6 +83,12 @@ const routes = [
         path: 'master-data/vendors',
         name: 'master-vendors',
         component: () => import('@/views/master/MasterVendorView.vue'),
+        meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras'] }
+      },
+      {
+        path: 'master-data/slo',
+        name: 'master-slo',
+        component: () => import('@/views/master/MasterSloView.vue'),
         meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras'] }
       },
       {
@@ -94,12 +118,29 @@ const router = createRouter({
 
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore();
+  const requiresAuth = to.matched.some(record => record.meta?.requiresAuth);
   
-  if (to.meta.requiresAuth && !authStore.token) {
-    return next({ name: 'login', query: { redirect: to.fullPath } });
+  if (requiresAuth) {
+    if (!authStore.token) {
+      return next({ name: 'login', query: { redirect: to.fullPath } });
+    }
+
+    // Jika token ada tetapi profil user belum terisi, coba ambil data profil
+    if (!authStore.user) {
+      try {
+        await authStore.fetchUserProfile();
+      } catch {
+        // Abaikan error jaringan
+      }
+      // Jika tetap tidak ada profil (token kedaluwarsa/tidak valid), bersihkan dan arahkan ke login
+      if (!authStore.user) {
+        await authStore.logout();
+        return next({ name: 'login', query: { redirect: to.fullPath, session: 'expired' } });
+      }
+    }
   }
   
-  if (to.meta.guestOnly && authStore.token) {
+  if (to.meta.guestOnly && authStore.token && authStore.user) {
     return next({ name: 'dashboard' });
   }
   

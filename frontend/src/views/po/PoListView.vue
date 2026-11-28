@@ -9,8 +9,32 @@
       </div>
     </div>
 
-    <!-- ── Tab Bar ── -->
-    <div class="po-tabs" style="justify-content: space-between; align-items: flex-end;">
+    <!-- ── Main Section Selector (PO vs BAST) ── -->
+    <div class="section-nav-wrapper">
+      <div class="section-nav">
+        <button
+          type="button"
+          :class="['section-nav-btn', { active: currentSection === 'po' }]"
+          @click="currentSection = 'po'"
+        >
+          <span style="font-size:1.15rem;">📦</span>
+          <span>Purchase Order (PO)</span>
+          <span class="section-count-badge">{{ pos.length }}</span>
+        </button>
+        <button
+          type="button"
+          :class="['section-nav-btn', { active: currentSection === 'bast' }]"
+          @click="currentSection = 'bast'"
+        >
+          <span style="font-size:1.15rem;">📜</span>
+          <span>Berita Acara Serah Terima (BAST)</span>
+          <span class="section-count-badge">{{ basts.length }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── PO Tab Bar ── -->
+    <div v-if="currentSection === 'po'" class="po-tabs" style="justify-content: space-between; align-items: flex-end;">
       <div style="display: flex; gap: 0.25rem;">
         <button
           v-for="tab in tabs"
@@ -24,7 +48,7 @@
         </button>
       </div>
       
-      <!-- Right Side Actions -->
+      <!-- Right Side Actions for PO -->
       <div style="display:flex;align-items:center;gap:0.75rem; margin-bottom: 1rem;">
         <span v-if="!canManagePO" class="badge badge-neutral" style="font-size:0.72rem;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -37,135 +61,635 @@
       </div>
     </div>
 
+    <!-- ── BAST Tab Bar ── -->
+    <div v-else-if="currentSection === 'bast'" class="po-tabs" style="justify-content: space-between; align-items: flex-end;">
+      <div style="display: flex; gap: 0.25rem;">
+        <button
+          v-for="tab in bastTabs"
+          :key="tab.value"
+          :class="['po-tab', { active: bastActiveTab === tab.value }]"
+          @click="bastActiveTab = tab.value"
+        >
+          <span>{{ tab.icon }}</span>
+          <span>{{ tab.label }}</span>
+          <span v-if="tab.count > 0" class="po-tab-badge">{{ tab.count }}</span>
+        </button>
+      </div>
+      
+      <!-- Right Side Actions for BAST -->
+      <div style="display:flex;align-items:center;gap:0.75rem; margin-bottom: 1rem;">
+        <span class="badge badge-info" style="font-size:0.72rem;">
+          ℹ BAST diterbitkan setelah tiket disetujui & pekerjaan/barang diserahterimakan
+        </span>
+      </div>
+    </div>
+
     <!-- ── Main Card ── -->
     <div class="card" style="padding: 0; overflow: hidden;">
 
       <!-- Card Header with search -->
       <div class="po-card-header">
         <div class="po-card-title">
-          <span>{{ currentTab?.icon }}</span>
-          <span>{{ currentTab?.label }}</span>
+          <span v-if="currentSection === 'po'">{{ currentTab?.icon }} {{ currentTab?.label }}</span>
+          <span v-else>{{ currentBastTab?.icon }} {{ currentBastTab?.label }}</span>
         </div>
         <div class="po-search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="po-search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input v-model="search" type="text" placeholder="Cari nomor PO / vendor..." class="po-search-input" />
+          <input
+            v-if="currentSection === 'po'"
+            v-model="search"
+            type="text"
+            placeholder="Cari nomor PO / vendor..."
+            class="po-search-input"
+          />
+          <input
+            v-else
+            v-model="searchBast"
+            type="text"
+            placeholder="Cari nomor BAST, ID tiket, vendor, atau unit..."
+            class="po-search-input"
+          />
         </div>
       </div>
 
-      <!-- Loading -->
-      <div v-if="isLoading" class="po-empty">
-        <div class="po-spinner"></div>
-        <p class="po-empty-text">Memuat data Purchase Order...</p>
-      </div>
+      <!-- ══════════════════════════════════════════
+           SECTION 1: PURCHASE ORDER (PO) CONTENT
+           ══════════════════════════════════════════ -->
+      <template v-if="currentSection === 'po'">
+        <!-- Loading -->
+        <div v-if="isLoading" class="po-empty">
+          <div class="po-spinner"></div>
+          <p class="po-empty-text">Memuat data Purchase Order...</p>
+        </div>
 
-      <!-- Empty State -->
-      <div v-else-if="filteredPos.length === 0" class="po-empty">
-        <div class="po-empty-icon">{{ emptyStateIcon }}</div>
-        <h3 class="po-empty-title">{{ emptyStateTitle }}</h3>
-        <p class="po-empty-text">{{ emptyStateDesc }}</p>
-        <button v-if="canManagePO" class="btn btn-primary" @click="showDraftModal = true">
-          <span style="font-size:1.1rem; margin-right:0.25rem;">+</span>
-          Buat Draf PO Baru
-        </button>
-      </div>
+        <!-- Empty State -->
+        <div v-else-if="filteredPos.length === 0" class="po-empty">
+          <div class="po-empty-icon">{{ emptyStateIcon }}</div>
+          <h3 class="po-empty-title">{{ emptyStateTitle }}</h3>
+          <p class="po-empty-text">{{ emptyStateDesc }}</p>
+          <button v-if="canManagePO" class="btn btn-primary" @click="showDraftModal = true">
+            <span style="font-size:1.1rem; margin-right:0.25rem;">+</span>
+            Buat Draf PO Baru
+          </button>
+        </div>
 
-      <!-- PO Table -->
-      <div v-else class="po-table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th class="sortable" @click="toggleSort('po_number')" title="Urutkan Nomor PO">
-                Nomor PO
-                <span class="sort-icon" :class="{ active: sortBy === 'po_number' }">
-                  {{ sortBy === 'po_number' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+        <!-- PO Table -->
+        <div v-else class="po-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="sortable" @click="toggleSort('po_number')" title="Urutkan Nomor PO">
+                  Nomor PO
+                  <span class="sort-icon" :class="{ active: sortBy === 'po_number' }">
+                    {{ sortBy === 'po_number' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" @click="toggleSort('vendor')" title="Urutkan Vendor A-Z">
+                  Vendor
+                  <span class="sort-icon" :class="{ active: sortBy === 'vendor' }">
+                    {{ sortBy === 'vendor' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" @click="toggleSort('ticket_id')" title="Urutkan ID Tiket">
+                  ID Tiket
+                  <span class="sort-icon" :class="{ active: sortBy === 'ticket_id' }">
+                    {{ sortBy === 'ticket_id' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" @click="toggleSort('unit')" title="Urutkan Unit">
+                  Unit
+                  <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
+                    {{ sortBy === 'unit' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" style="text-align:right;" @click="toggleSort('grand_total')" title="Urutkan Total">
+                  Grand Total
+                  <span class="sort-icon" :class="{ active: sortBy === 'grand_total' }">
+                    {{ sortBy === 'grand_total' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" style="text-align:center;" @click="toggleSort('status')" title="Urutkan Status">
+                  Status
+                  <span class="sort-icon" :class="{ active: sortBy === 'status' }">
+                    {{ sortBy === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th style="text-align:center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="po in paginatedPos" :key="po.id" class="po-row">
+                <td style="white-space:nowrap;">
+                  <span class="po-number">{{ po.po_number || `DRAF-${po.id}` }}</span>
+                </td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                    <span class="po-vendor">{{ po.vendor?.name || po.vendor_name_snapshot || '—' }}</span>
+                    <span
+                      v-if="po.is_new_vendor_proposal"
+                      class="po-badge-v-proposal"
+                      :title="po.proposed_vendor_specialty ? `Usulan Rekanan Baru — Spesialisasi: ${po.proposed_vendor_specialty}` : 'Usulan Rekanan Baru'"
+                    >
+                      🆕 Usulan Baru
+                    </span>
+                    <span
+                      v-else-if="po.is_incidental_vendor"
+                      class="po-badge-v-incidental"
+                      title="Toko Insidental / Nota Kontan (Bukan Rekanan Tetap)"
+                    >
+                      🛒 Insidental
+                    </span>
+                    <span
+                      v-else-if="po.vendor_id || po.vendor"
+                      class="po-badge-v-master"
+                      title="Vendor Master Terdaftar YGPKB"
+                    >
+                      🏢 Master
+                    </span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;margin-top:2px;">
+                    <span class="po-vendor-pic">{{ po.vendor?.pic_name || po.vendor_pic_snapshot || '' }}</span>
+                    <span v-if="po.is_new_vendor_proposal && po.proposed_vendor_specialty" class="po-vendor-specialty-hint" :title="`Spesialisasi: ${po.proposed_vendor_specialty}`">
+                      ({{ po.proposed_vendor_specialty }})
+                    </span>
+                  </div>
+                </td>
+                <td style="white-space:nowrap;">
+                  <code v-if="po.ticket_id" class="ticket-id-badge" @click="$router.push(`/tickets/${po.ticket_id}`)" title="Buka Tiket">
+                    #{{ String(po.ticket_id).padStart(4, '0') }}
+                  </code>
+                  <span v-else class="badge badge-info" style="font-size:0.7rem;" title="Pengadaan Langsung Tanpa Tiket">Di Luar Tiket</span>
+                </td>
+                <td class="po-unit">{{ po.ticket?.unit?.name || po.unit?.name || '—' }}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <span class="po-total">{{ formatRp(po.grand_total) }}</span>
+                </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <span :class="['badge', statusBadge(po.po_status)]">{{ statusLabel(po.po_status) }}</span>
+                </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <div class="po-actions">
+                    <button class="btn btn-outline btn-xs" @click="openDetailModal(po)" title="Lihat Detail PO">👁 Detail</button>
+                    <button v-if="canIssuePo && po.po_status === 'draft'" class="btn btn-primary btn-xs" @click="issuePoNumber(po)" :disabled="issuingId === po.id" title="Terbitkan Nomor PO Resmi">
+                      {{ issuingId === po.id ? 'Proses...' : '✓ Terbitkan PO' }}
+                    </button>
+                    <button v-if="canUploadScan && po.po_number && po.po_status !== 'signed_archived'" class="btn btn-outline btn-xs" @click="openScanModal(po)" title="Upload Scan TTD">
+                      📤 Scan
+                    </button>
+                    <button v-if="po.po_status !== 'rejected'" class="btn btn-success btn-xs" @click="downloadPoPdf(po)" :disabled="downloadingPoId === po.id" title="Download PDF PO">
+                      {{ downloadingPoId === po.id ? '...' : '⬇ PDF' }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- PO Pagination (Outside scroll area) -->
+        <div v-if="filteredPos.length > 0" class="table-pagination">
+          <div class="pagination-info">
+            Menampilkan <strong>{{ poPageStart }}</strong> - <strong>{{ poPageEnd }}</strong> dari <strong>{{ filteredPos.length }}</strong> data PO
+          </div>
+          <div class="pagination-controls">
+            <div class="per-page-wrap">
+              <span class="per-page-label">Tampilkan:</span>
+              <select v-model="poPerPageOption" class="form-input per-page-select" @change="poCurrentPage = 1">
+                <option :value="10">10</option>
+                <option :value="25">25</option>
+                <option :value="50">50</option>
+                <option :value="100">100</option>
+              </select>
+            </div>
+            <div v-if="poTotalPages > 1" class="page-nav">
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="poCurrentPage === 1" @click="poCurrentPage--">‹ Sebelumnya</button>
+              <span class="page-indicator">{{ poCurrentPage }} / {{ poTotalPages }}</span>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="poCurrentPage === poTotalPages" @click="poCurrentPage++">Berikutnya ›</button>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ══════════════════════════════════════════
+           SECTION 2: BERITA ACARA (BAST) CONTENT
+           ══════════════════════════════════════════ -->
+      <template v-else-if="currentSection === 'bast'">
+        <!-- Loading -->
+        <div v-if="isBastLoading" class="po-empty">
+          <div class="po-spinner"></div>
+          <p class="po-empty-text">Memuat data Berita Acara Serah Terima (BAST)...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div v-else-if="filteredBasts.length === 0" class="po-empty">
+          <div class="po-empty-icon">{{ bastEmptyIcon }}</div>
+          <h3 class="po-empty-title">{{ bastEmptyTitle }}</h3>
+          <p class="po-empty-text">{{ bastEmptyDesc }}</p>
+          <router-link to="/tickets" class="btn btn-outline" style="margin-top:0.5rem;">
+            Lihat Tiket yang Disetujui
+          </router-link>
+        </div>
+
+        <!-- BAST Table -->
+        <div v-else class="po-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="sortable" style="min-width:145px;" @click="toggleBastSort('ticket_id')" title="Urutkan ID Tiket">
+                  ID &amp; Nomor BAST
+                  <span class="sort-icon" :class="{ active: bastSortBy === 'ticket_id' }">
+                    {{ bastSortBy === 'ticket_id' ? (bastSortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" style="text-align:center;width:95px;" @click="toggleBastSort('bast_type')" title="Urutkan Tipe Prosedur">
+                  Prosedur
+                  <span class="sort-icon" :class="{ active: bastSortBy === 'bast_type' }">
+                    {{ bastSortBy === 'bast_type' ? (bastSortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" style="min-width:140px;" @click="toggleBastSort('unit')" title="Urutkan Unit">
+                  Unit Kerja
+                  <span class="sort-icon" :class="{ active: bastSortBy === 'unit' }">
+                    {{ bastSortBy === 'unit' ? (bastSortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th class="sortable" style="min-width:140px;" @click="toggleBastSort('executor')" title="Urutkan Pelaksana">
+                  Pelaksana / Rekanan
+                  <span class="sort-icon" :class="{ active: bastSortBy === 'executor' }">
+                    {{ bastSortBy === 'executor' ? (bastSortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th style="text-align:center;white-space:nowrap;width:105px;">Tgl Serah Terima</th>
+                <th class="sortable" style="text-align:right;white-space:nowrap;width:105px;" @click="toggleBastSort('actual_cost')" title="Urutkan Biaya Riil">
+                  Biaya Riil
+                  <span class="sort-icon" :class="{ active: bastSortBy === 'actual_cost' }">
+                    {{ bastSortBy === 'actual_cost' ? (bastSortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  </span>
+                </th>
+                <th style="text-align:center;white-space:nowrap;width:125px;">Dokumen Scan</th>
+                <th style="text-align:center;white-space:nowrap;width:105px;">Status</th>
+                <th style="text-align:center;white-space:nowrap;width:125px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="bast in paginatedBasts" :key="bast.id" class="po-row">
+                <td style="white-space:nowrap;">
+                  <div class="bast-id-group">
+                    <code class="ticket-id-badge" @click="$router.push(`/tickets/${bast.ticket_id}`)" title="Buka Tiket #{{ bast.ticket_id }}">
+                      #{{ String(bast.ticket_id).padStart(4, '0') }}
+                    </code>
+                    <span class="bast-code-sub">
+                      BAST-{{ String(bast.bast_type || '').toUpperCase() }}-{{ String(bast.ticket_id).padStart(4, '0') }}
+                    </span>
+                  </div>
+                </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <span class="badge" :class="procedureBadge(bast.bast_type)" style="font-size:0.72rem;">
+                    {{ formatType(bast.bast_type) }}
+                  </span>
+                </td>
+                <td>
+                  <div class="bast-unit-cell">
+                    <span class="bast-unit-name">{{ bast.ticket?.unit?.name || '—' }}</span>
+                    <span v-if="bast.ticket?.title" class="bast-ticket-title" :title="bast.ticket?.title">
+                      {{ bast.ticket?.title }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <span class="bast-executor" :title="bast.executor_or_vendor_name || 'Tim Internal Sarpras'">
+                    {{ bast.executor_or_vendor_name || 'Tim Internal Sarpras' }}
+                  </span>
+                </td>
+                <td style="white-space:nowrap;font-size:0.82rem;color:var(--text-secondary);text-align:center;">
+                  {{ formatDate(bast.handover_date) }}
+                </td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <span class="bast-cost-val">{{ formatRp(bast.actual_cost) }}</span>
+                </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <!-- ── Dokumen Scan: Sudah Ada ── -->
+                  <div v-if="bast.scan_document_path" class="bast-scan-cell">
+                    <button
+                      class="btn btn-outline btn-xs btn-scan-view"
+                      @click="viewBastScan(bast)"
+                      :disabled="downloadingScanBastId === bast.id"
+                      title="Cek & unduh dokumen scan fisik BAST bertanda tangan"
+                    >
+                      <span v-if="downloadingScanBastId === bast.id" class="spinner-sm"></span>
+                      <span v-else>📄</span>
+                      <span>Cek Scan</span>
+                    </button>
+                  </div>
+
+                  <!-- ── Dokumen Scan: Belum Di-scan ── -->
+                  <div v-else class="bast-scan-cell">
+                    <button
+                      v-if="canUploadScan"
+                      class="btn btn-xs btn-request-scan"
+                      @click="openBastScanModal(bast)"
+                      title="Unggah scan dokumen fisik BAST yang telah ditandatangani dan distempel"
+                    >
+                      📤 Unggah Scan
+                    </button>
+                    <span v-else class="badge badge-warning" style="font-size:0.7rem;">
+                      ⚠️ Belum Di-scan
+                    </span>
+                  </div>
+                </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <span v-if="bast.status === 'signed_archived' && bast.scan_document_path" class="badge badge-success" style="font-size:0.72rem;">
+                    ✓ Arsip Scan
+                  </span>
+                  <span v-else-if="bast.status === 'signed_archived'" class="badge badge-warning" style="font-size:0.72rem;">
+                    TTD Selesai
+                  </span>
+                  <span v-else class="badge badge-neutral" style="font-size:0.72rem;">
+                    Menunggu TTD
+                  </span>
+                </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <div class="bast-actions">
+                    <button class="btn btn-outline btn-xs" @click="$router.push(`/tickets/${bast.ticket_id}`)" title="Lihat Detail Tiket">
+                      👁 Detail
+                    </button>
+                    <button class="btn btn-success btn-xs" @click="downloadBastPdf(bast)" :disabled="downloadingBastId === bast.id" title="Unduh Berita Acara PDF Resmi (Untuk Dicetak & Ditandatangani)">
+                      <span v-if="downloadingBastId === bast.id" class="spinner-sm"></span>
+                      <span v-else>⬇ PDF</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- BAST Pagination (Outside scroll area) -->
+        <div v-if="filteredBasts.length > 0" class="table-pagination">
+          <div class="pagination-info">
+            Menampilkan <strong>{{ bastPageStart }}</strong> - <strong>{{ bastPageEnd }}</strong> dari <strong>{{ filteredBasts.length }}</strong> data BAST
+          </div>
+          <div class="pagination-controls">
+            <div class="per-page-wrap">
+              <span class="per-page-label">Tampilkan:</span>
+              <select v-model="bastPerPageOption" class="form-input per-page-select" @change="bastCurrentPage = 1">
+                <option :value="10">10</option>
+                <option :value="25">25</option>
+                <option :value="50">50</option>
+                <option :value="100">100</option>
+              </select>
+            </div>
+            <div v-if="bastTotalPages > 1" class="page-nav">
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="bastCurrentPage === 1" @click="bastCurrentPage--">‹ Sebelumnya</button>
+              <span class="page-indicator">{{ bastCurrentPage }} / {{ bastTotalPages }}</span>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="bastCurrentPage === bastTotalPages" @click="bastCurrentPage++">Berikutnya ›</button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ── Modal Buat Draf PO Asli ── -->
+    <CreatePoModal
+      :show="showDraftModal"
+      @close="showDraftModal = false"
+      @created="loadPos"
+    />
+
+    <!-- ── Modal Detail PO ── -->
+    <div v-if="detailPo" class="po-modal-overlay" @click.self="detailPo = null">
+      <div class="po-modal po-modal--detail">
+        <div class="po-modal-header">
+          <h2 class="po-modal-title">{{ detailPo.po_number || `Draf PO #${detailPo.id}` }}</h2>
+          <button class="po-modal-close" @click="detailPo = null">✕</button>
+        </div>
+        <div class="po-modal-body po-detail-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;font-size:0.85rem;margin-bottom:1rem;">
+            <div>
+              <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
+                <span style="color:var(--text-muted);font-size:0.75rem;">Vendor</span>
+                <span
+                  v-if="detailPo.is_new_vendor_proposal"
+                  class="po-badge-v-proposal"
+                  style="font-size:0.68rem;padding:0.1rem 0.4rem;"
+                >
+                  🆕 Usulan Baru
                 </span>
-              </th>
-              <th class="sortable" @click="toggleSort('vendor')" title="Urutkan Vendor A-Z">
-                Vendor
-                <span class="sort-icon" :class="{ active: sortBy === 'vendor' }">
-                  {{ sortBy === 'vendor' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                <span
+                  v-else-if="detailPo.is_incidental_vendor"
+                  class="po-badge-v-incidental"
+                  style="font-size:0.68rem;padding:0.1rem 0.4rem;"
+                >
+                  🛒 Toko Insidental
                 </span>
-              </th>
-              <th class="sortable" @click="toggleSort('ticket_id')" title="Urutkan ID Tiket">
-                ID Tiket
-                <span class="sort-icon" :class="{ active: sortBy === 'ticket_id' }">
-                  {{ sortBy === 'ticket_id' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                <span
+                  v-else-if="detailPo.vendor_id || detailPo.vendor"
+                  class="po-badge-v-master"
+                  style="font-size:0.68rem;padding:0.1rem 0.4rem;"
+                >
+                  🏢 Vendor Master
                 </span>
-              </th>
-              <th class="sortable" @click="toggleSort('unit')" title="Urutkan Unit">
-                Unit
-                <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
-                  {{ sortBy === 'unit' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+              </div>
+              <strong style="font-size:0.92rem;color:var(--text-primary);">{{ detailPo.vendor_name_snapshot || detailPo.vendor?.name || '—' }}</strong>
+              <div v-if="detailPo.is_new_vendor_proposal && detailPo.proposed_vendor_specialty" style="font-size:0.78rem;color:var(--color-warning);margin-top:3px;">
+                🎯 <strong>Bidang Spesialisasi:</strong> {{ detailPo.proposed_vendor_specialty }}
+              </div>
+              <div v-if="detailPo.vendor_pic_snapshot" style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">
+                PIC: {{ detailPo.vendor_pic_snapshot }} {{ detailPo.vendor_phone_snapshot ? `(${detailPo.vendor_phone_snapshot})` : '' }}
+              </div>
+              <div v-if="detailPo.vendor_address_snapshot" style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
+                📍 {{ detailPo.vendor_address_snapshot }}
+              </div>
+            </div>
+            <div>
+              <div style="color:var(--text-muted);font-size:0.75rem;">Unit / Tiket</div>
+              <strong>{{ detailPo.unit?.name || detailPo.ticket?.unit?.name || '—' }}</strong>
+              <div style="margin-top:4px;">
+                <button
+                  v-if="detailPo.ticket_id"
+                  type="button"
+                  class="po-detail-ticket-link"
+                  @click="goToRelatedTicket(detailPo.ticket_id)"
+                  title="Klik untuk membuka Detail Tiket terkait"
+                >
+                  <span>🎫 Tiket #{{ String(detailPo.ticket_id).padStart(4, '0') }}</span>
+                  <span class="po-detail-ticket-arrow">↗</span>
+                </button>
+                <span v-else class="badge badge-info" style="font-size:0.72rem;">
+                  PO Langsung (Di Luar Tiket)
                 </span>
-              </th>
-              <th class="sortable" style="text-align:right;" @click="toggleSort('grand_total')" title="Urutkan Total">
-                Grand Total
-                <span class="sort-icon" :class="{ active: sortBy === 'grand_total' }">
-                  {{ sortBy === 'grand_total' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th class="sortable" style="text-align:center;" @click="toggleSort('status')" title="Urutkan Status">
-                Status
-                <span class="sort-icon" :class="{ active: sortBy === 'status' }">
-                  {{ sortBy === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-                </span>
-              </th>
-              <th style="text-align:center;">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="po in filteredPos" :key="po.id" class="po-row">
-              <td>
-                <span class="po-number">{{ po.po_number || `DRAF-${po.id}` }}</span>
-              </td>
-              <td>
-                <span class="po-vendor">{{ po.vendor?.name || '—' }}</span>
-                <span class="po-vendor-pic">{{ po.vendor?.pic_name || '' }}</span>
-              </td>
-              <td>
-                <span class="po-ticket-id" @click="$router.push(`/tickets/${po.ticket_id}`)">
-                  #{{ String(po.ticket_id).padStart(4, '0') }}
-                </span>
-              </td>
-              <td class="po-unit">{{ po.ticket?.unit?.name || '—' }}</td>
-              <td style="text-align:right;">
-                <span class="po-total">{{ formatRp(po.grand_total) }}</span>
-              </td>
-              <td style="text-align:center;">
-                <span :class="['badge', statusBadge(po.status)]">{{ statusLabel(po.status) }}</span>
-              </td>
-              <td style="text-align:center;">
-                <div class="po-actions">
-                  <button class="btn btn-outline btn-sm" title="Lihat Detail">👁 Detail</button>
-                  <button v-if="canManagePO && po.status === 'draft'" class="btn btn-primary btn-sm" title="Ajukan ke Admin">Ajukan</button>
-                  <button v-if="po.status === 'approved'" class="btn btn-success btn-sm" title="Download PDF PO">⬇ PDF</button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="detailPo.items && detailPo.items.length > 0" class="po-detail-table-wrap">
+            <table class="data-table" style="font-size:0.82rem;">
+              <thead>
+                <tr>
+                  <th>Barang / Jasa</th>
+                  <th style="text-align:center;white-space:nowrap;">Qty</th>
+                  <th style="text-align:right;white-space:nowrap;">Harga</th>
+                  <th style="text-align:right;white-space:nowrap;">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="it in detailPo.items" :key="it.id">
+                  <td>
+                    <div>{{ it.item_description }}</div>
+                    <div v-if="it.notes" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">{{ it.notes }}</div>
+                  </td>
+                  <td style="text-align:center;white-space:nowrap;">{{ it.order_quantity }} {{ it.unit_metric }}</td>
+                  <td style="text-align:right;white-space:nowrap;">{{ formatRp(it.unit_price) }}</td>
+                  <td style="text-align:right;font-weight:700;white-space:nowrap;">{{ formatRp(it.item_subtotal) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="po-modal-info" style="flex-direction:column;gap:0.35rem;margin-bottom:0.875rem;">
+            <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--text-secondary);">
+              <span>Subtotal</span>
+              <span>{{ formatRp(detailPo.subtotal) }}</span>
+            </div>
+            <div v-if="detailPo.discount_amount > 0" style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--color-error, #dc2626);">
+              <span>Diskon</span>
+              <span>- {{ formatRp(detailPo.discount_amount) }}</span>
+            </div>
+            <div v-if="detailPo.ppn_amount > 0 || detailPo.ppn_percent > 0" style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--color-primary);">
+              <span>PPN {{ detailPo.ppn_percent > 0 ? `(${Number(detailPo.ppn_percent)}%)` : '' }}</span>
+              <span>+ {{ formatRp(detailPo.ppn_amount) }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.875rem;border-top:1px dashed var(--border-color);padding-top:0.35rem;">
+              <span style="font-weight:700;">Grand Total</span>
+              <strong style="color:var(--color-primary);white-space:nowrap;">{{ formatRp(detailPo.grand_total) }}</strong>
+            </div>
+            <div style="font-size:0.78rem;font-style:italic;color:var(--text-secondary);">
+              Terbilang: {{ detailPo.terbilang_text }}
+            </div>
+          </div>
+
+          <!-- Catatan / Note PO (Collapsible / Default Tertutup) -->
+          <div class="po-detail-notes-box">
+            <button
+              type="button"
+              class="po-notes-toggle"
+              @click="showPoNotes = !showPoNotes"
+              :aria-expanded="showPoNotes"
+            >
+              <span class="po-notes-toggle-left">
+                <span>📝 Catatan PO</span>
+                <span class="po-notes-count">{{ detailPoNotes.length }}</span>
+              </span>
+              <span class="po-notes-toggle-right">
+                <span class="po-notes-toggle-hint">{{ showPoNotes ? 'Tutup' : 'Lihat Catatan' }}</span>
+                <span class="po-notes-chevron" :class="{ 'is-open': showPoNotes }">▾</span>
+              </span>
+            </button>
+            <div v-if="showPoNotes" class="po-detail-notes-content">
+              <ol v-if="detailPoNotes.length > 0" class="po-detail-notes-list">
+                <li v-for="(note, idx) in detailPoNotes" :key="idx">{{ note }}</li>
+              </ol>
+              <p v-else class="po-detail-notes-empty">Tidak ada catatan khusus pada PO ini.</p>
+            </div>
+          </div>
+        </div>
+        <div class="po-modal-footer">
+          <button v-if="canIssuePo && detailPo.po_status === 'draft'" class="btn btn-primary btn-sm" @click="issuePoNumber(detailPo); detailPo = null">
+            Terbitkan No. PO
+          </button>
+          <button v-if="detailPo.po_status !== 'rejected'" class="btn btn-success btn-sm" @click="downloadPoPdf(detailPo)">
+            ⬇ Download PDF
+          </button>
+          <button class="btn btn-outline btn-sm" @click="detailPo = null">Tutup</button>
+        </div>
       </div>
     </div>
 
-    <!-- ── Draft PO Modal Placeholder ── -->
-    <div v-if="showDraftModal" class="po-modal-overlay" @click.self="showDraftModal = false">
-      <div class="po-modal">
+    <!-- ── Modal Upload Scan TTD PO ── -->
+    <div v-if="scanTargetPo" class="po-modal-overlay" @click.self="scanTargetPo = null">
+      <div class="po-modal" style="max-width:460px;">
         <div class="po-modal-header">
-          <h2 class="po-modal-title">Buat Draf Purchase Order</h2>
-          <button class="po-modal-close" @click="showDraftModal = false">✕</button>
+          <h2 class="po-modal-title">Upload Scan TTD — {{ scanTargetPo.po_number }}</h2>
+          <button class="po-modal-close" @click="scanTargetPo = null">✕</button>
         </div>
-        <div class="po-modal-body">
-          <div class="po-modal-info">
-            <span class="po-modal-info-icon">ℹ️</span>
-            <p>Fitur pembuatan draf PO akan terhubung ke tiket yang sudah disetujui. Pilih tiket yang akan dibuatkan PO-nya.</p>
+        <form @submit.prevent="submitPoScan">
+          <div class="po-modal-body" style="display:flex;flex-direction:column;gap:0.75rem;">
+            <label class="form-label">Berkas Scan PO Bertanda Tangan (PDF/JPG/PNG, maks. 10 MB)</label>
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-input" required @change="e => scanFile = e.target.files?.[0] || null" />
           </div>
-          <p style="text-align:center; color:var(--text-muted); font-size:0.9rem; padding: 2rem 0;">
-            Form draf PO akan tersedia setelah ada tiket berstatus <strong>Approved</strong>.
-          </p>
+          <div class="po-modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" @click="scanTargetPo = null" :disabled="isUploadingScan">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="isUploadingScan || !scanFile">
+              {{ isUploadingScan ? 'Mengunggah...' : 'Simpan & Arsipkan' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ── Modal Upload Scan TTD BAST ── -->
+    <div v-if="bastScanTarget" class="po-modal-overlay" @click.self="bastScanTarget = null">
+      <div class="po-modal" style="max-width:520px;">
+        <div class="po-modal-header">
+          <h2 class="po-modal-title">📤 Upload Scan BAST Fisik</h2>
+          <button class="po-modal-close" @click="bastScanTarget = null">✕</button>
         </div>
-        <div class="po-modal-footer">
-          <button class="btn btn-outline" @click="showDraftModal = false">Tutup</button>
-        </div>
+        <form @submit.prevent="submitBastScan">
+          <div class="po-modal-body" style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="po-modal-info" style="display:flex;gap:0.75rem;">
+              <span style="font-size:1.25rem;">📜</span>
+              <div>
+                <strong style="font-size:0.9rem;">BAST Tiket #{{ String(bastScanTarget.ticket_id).padStart(4, '0') }}</strong>
+                <p style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
+                  Unit: {{ bastScanTarget.ticket?.unit?.name || '-' }} | Pelaksana: {{ bastScanTarget.executor_or_vendor_name || '-' }}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label">Berkas Scan BAST Fisik (PDF/JPG/PNG, maks. 10 MB) <span style="color:var(--color-error)">*</span></label>
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png"
+                class="form-input"
+                required
+                @change="e => bastScanFile = e.target.files?.[0] || null"
+              />
+              <p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;">
+                Wajib memuat tanda tangan basah pihak pelaksana, Kepala Unit, dan ASP/Sarpras serta stempel resmi.
+              </p>
+            </div>
+
+            <div>
+              <label class="form-label">Biaya Riil Aktual (Rp)</label>
+              <input
+                type="number"
+                v-model.number="bastActualCost"
+                class="form-input"
+                placeholder="Contoh: 1500000"
+              />
+              <p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;">
+                Nominal aktual yang dibayarkan ke pihak rekanan/pelaksana.
+              </p>
+            </div>
+
+            <div>
+              <label class="form-label">Catatan Hasil Serah Terima (Opsional)</label>
+              <textarea
+                v-model="bastGeneralNotes"
+                class="form-input"
+                rows="2"
+                placeholder="Kondisi barang/pekerjaan saat diserahterimakan..."
+              ></textarea>
+            </div>
+          </div>
+          <div class="po-modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" @click="bastScanTarget = null" :disabled="isUploadingBastScan">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="isUploadingBastScan || !bastScanFile">
+              {{ isUploadingBastScan ? 'Mengunggah...' : 'Unggah & Arsipkan BAST' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -173,32 +697,96 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { useToast } from '@/composables/useToast';
+import { downloadApiFile } from '@/utils/downloadFile';
+import CreatePoModal from '@/components/CreatePoModal.vue';
 import api from '@/services/api';
 
 const router    = useRouter();
 const authStore = useAuthStore();
+const toast     = useToast();
 
 // Koordinator: hanya bisa VIEW (tidak bisa Create/Edit/Delete)
 const canManagePO = computed(() =>
   ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah'].includes(authStore.user?.role)
 );
+const canIssuePo = computed(() =>
+  ['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role)
+);
+const canUploadScan = computed(() =>
+  ['superadmin', 'admin_sarpras', 'asp_wilayah'].includes(authStore.user?.role)
+);
+
+// Section switcher state: 'po' or 'bast'
+const currentSection = ref('po');
+
+// PO States
 const isLoading = ref(false);
+const downloadingPoId = ref(null);
+const issuingId = ref(null);
 const pos = ref([]);
 const search = ref('');
 const activeTab = ref('all');
 const showDraftModal = ref(false);
+const detailPo = ref(null);
+const scanTargetPo = ref(null);
+const scanFile = ref(null);
+const isUploadingScan = ref(false);
+
+// PO Pagination (Standar: 10, 25 default, 50, 100)
+const poCurrentPage = ref(1);
+const poPerPageOption = ref(25);
+
+// BAST States
+const basts = ref([]);
+const isBastLoading = ref(false);
+const downloadingBastId = ref(null);
+const downloadingScanBastId = ref(null);
+const bastActiveTab = ref('all');
+const searchBast = ref('');
+const bastSortBy = ref('ticket_id');
+const bastSortDir = ref('desc');
+const bastScanTarget = ref(null);
+const bastScanFile = ref(null);
+const bastActualCost = ref(0);
+const bastGeneralNotes = ref('');
+const isUploadingBastScan = ref(false);
+
+// BAST Pagination (Standar: 10, 25 default, 50, 100)
+const bastCurrentPage = ref(1);
+const bastPerPageOption = ref(25);
+
+// Reset halaman saat filter berubah
+watch([search, activeTab], () => {
+  poCurrentPage.value = 1;
+});
+watch([searchBast, bastActiveTab], () => {
+  bastCurrentPage.value = 1;
+});
 
 const tabs = computed(() => [
-  { value: 'all',      icon: '📄', label: 'Semua PO',       count: pos.value.length },
-  { value: 'draft',    icon: '✏️', label: 'Draf',           count: pos.value.filter(p => p.status === 'draft').length },
-  { value: 'approved', icon: '✅', label: 'Disetujui',      count: pos.value.filter(p => p.status === 'approved').length },
-  { value: 'signed',   icon: '📝', label: 'Ditandatangani', count: pos.value.filter(p => p.status === 'signed_archived').length },
+  { value: 'all',     icon: '📄', label: 'Semua PO',       count: pos.value.length },
+  { value: 'draft',   icon: '✏️', label: 'Draf',           count: pos.value.filter(p => p.po_status === 'draft').length },
+  { value: 'pending', icon: '⏳', label: 'Menunggu TTD',   count: pos.value.filter(p => ['pending_approval', 'pending_signature'].includes(p.po_status)).length },
+  { value: 'signed',  icon: '✅', label: 'Arsip / Selesai', count: pos.value.filter(p => ['signed_archived', 'completed'].includes(p.po_status)).length },
 ]);
 
 const currentTab = computed(() => tabs.value.find(t => t.value === activeTab.value));
+
+const bastTabs = computed(() => [
+  { value: 'all',     icon: '📜', label: 'Semua BAST',          count: basts.value.length },
+  { value: 'pending', icon: '⏳', label: 'Menunggu Scan TTD',   count: basts.value.filter(b => b.status === 'pending_signature' || b.status === 'draft').length },
+  { value: 'signed',  icon: '✅', label: 'Arsip BAST (Selesai)', count: basts.value.filter(b => b.status === 'signed_archived').length },
+]);
+
+const currentBastTab = computed(() => bastTabs.value.find(t => t.value === bastActiveTab.value));
+
+const bastEmptyIcon = computed(() => ({ pending: '⏳', signed: '✅', all: '📭' }[bastActiveTab.value] || '📭'));
+const bastEmptyTitle = computed(() => bastActiveTab.value === 'all' ? 'Belum Ada Berita Acara' : `Tidak Ada BAST ${currentBastTab.value?.label}`);
+const bastEmptyDesc = computed(() => 'BAST diterbitkan dari Tiket yang telah disetujui / pekerjaan yang telah selesai.');
 
 const sortBy = ref('po_number');
 const sortDir = ref('asc');
@@ -213,27 +801,39 @@ function toggleSort(col) {
 }
 
 const filteredPos = computed(() => {
-  let list = activeTab.value === 'all' ? pos.value : pos.value.filter(p => p.status === activeTab.value);
+  let list = pos.value;
+  if (activeTab.value === 'draft') {
+    list = list.filter(p => p.po_status === 'draft');
+  } else if (activeTab.value === 'pending') {
+    list = list.filter(p => ['pending_approval', 'pending_signature'].includes(p.po_status));
+  } else if (activeTab.value === 'signed') {
+    list = list.filter(p => ['signed_archived', 'completed'].includes(p.po_status));
+  }
+
   if (search.value.trim()) {
     const q = search.value.toLowerCase();
     list = list.filter(p =>
       p.po_number?.toLowerCase().includes(q) ||
       p.vendor?.name?.toLowerCase().includes(q) ||
+      p.vendor_name_snapshot?.toLowerCase().includes(q) ||
       p.ticket?.unit?.name?.toLowerCase().includes(q) ||
+      p.unit?.name?.toLowerCase().includes(q) ||
       String(p.ticket_id || '').includes(q)
     );
   }
 
-  list.sort((a, b) => {
+  list = [...list].sort((a, b) => {
     let cmp = 0;
     if (sortBy.value === 'grand_total') {
       cmp = Number(a.grand_total || 0) - Number(b.grand_total || 0);
     } else if (sortBy.value === 'ticket_id') {
       cmp = Number(a.ticket_id || 0) - Number(b.ticket_id || 0);
     } else if (sortBy.value === 'vendor') {
-      cmp = (a.vendor?.name || '').localeCompare(b.vendor?.name || '', 'id-ID');
+      cmp = (a.vendor?.name || a.vendor_name_snapshot || '').localeCompare(b.vendor?.name || b.vendor_name_snapshot || '', 'id-ID');
     } else if (sortBy.value === 'unit') {
-      cmp = (a.ticket?.unit?.name || '').localeCompare(b.ticket?.unit?.name || '', 'id-ID');
+      cmp = (a.ticket?.unit?.name || a.unit?.name || '').localeCompare(b.ticket?.unit?.name || b.unit?.name || '', 'id-ID');
+    } else if (sortBy.value === 'status') {
+      cmp = (a.po_status || '').localeCompare(b.po_status || '', 'id-ID');
     } else {
       const valA = (a[sortBy.value] || '').toString();
       const valB = (b[sortBy.value] || '').toString();
@@ -245,7 +845,16 @@ const filteredPos = computed(() => {
   return list;
 });
 
-const emptyStateIcon = computed(() => ({ draft: '✏️', approved: '✅', signed: '📝', all: '📭' }[activeTab.value] || '📭'));
+// PO Pagination Computeds
+const poTotalPages = computed(() => Math.ceil(filteredPos.value.length / poPerPageOption.value) || 1);
+const poPageStart  = computed(() => filteredPos.value.length === 0 ? 0 : (poCurrentPage.value - 1) * poPerPageOption.value + 1);
+const poPageEnd    = computed(() => Math.min(poCurrentPage.value * poPerPageOption.value, filteredPos.value.length));
+const paginatedPos = computed(() => {
+  const start = (poCurrentPage.value - 1) * poPerPageOption.value;
+  return filteredPos.value.slice(start, start + poPerPageOption.value);
+});
+
+const emptyStateIcon = computed(() => ({ draft: '✏️', pending: '⏳', signed: '✅', all: '📭' }[activeTab.value] || '📭'));
 const emptyStateTitle = computed(() => activeTab.value === 'all' ? 'Belum Ada Purchase Order' : `Tidak Ada PO ${currentTab.value?.label}`);
 const emptyStateDesc = computed(() => 'Buat draf PO setelah tiket pengadaan disetujui oleh KD Sarpras.');
 
@@ -258,15 +867,264 @@ const loadPos = async () => {
   finally { isLoading.value = false; }
 };
 
+async function downloadPoPdf(po) {
+  downloadingPoId.value = po.id;
+  try {
+    const baseName = (po.po_number || `DRAF-PO-${String(po.id).padStart(4, '0')}`).replace(/[/\\]+/g, '-');
+    await downloadApiFile(`/purchase-orders/${po.id}/pdf`, {}, `${baseName}.pdf`);
+    toast.success('PDF Purchase Order berhasil diunduh.');
+  } catch (err) {
+    toast.error(err.message || 'Gagal mengunduh PDF PO.');
+  } finally {
+    downloadingPoId.value = null;
+  }
+}
+
+async function issuePoNumber(po) {
+  issuingId.value = po.id;
+  try {
+    const res = await api.post(`/purchase-orders/${po.id}/issue-number`);
+    toast.success(res?.message || 'Nomor PO resmi berhasil diterbitkan.');
+    await loadPos();
+  } catch (err) {
+    toast.error(err?.response?.data?.message || err?.message || 'Gagal menerbitkan nomor PO.');
+  } finally {
+    issuingId.value = null;
+  }
+}
+
+const showPoNotes = ref(false);
+
+async function openDetailModal(po) {
+  showPoNotes.value = false;
+  detailPo.value = po;
+  try {
+    const res = await api.get(`/purchase-orders/${po.id}`);
+    if (res?.data) detailPo.value = res.data;
+  } catch {
+    // keep list item fallback
+  }
+}
+
+function goToRelatedTicket(ticketId) {
+  detailPo.value = null;
+  router.push(`/tickets/${ticketId}`);
+}
+
+const detailPoNotes = computed(() => {
+  const raw = detailPo.value?.notes;
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map(n => String(n || '').trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(n => String(n || '').trim()).filter(Boolean);
+    } catch { /* fallback newline split */ }
+    return raw.split('\n').map(n => n.trim()).filter(Boolean);
+  }
+  return [];
+});
+
+function openScanModal(po) {
+  scanTargetPo.value = po;
+  scanFile.value = null;
+}
+
+async function submitPoScan() {
+  if (!scanTargetPo.value || !scanFile.value) return;
+  isUploadingScan.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('scan', scanFile.value);
+    await api.post(`/purchase-orders/${scanTargetPo.value.id}/upload-scan`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    toast.success('Scan PO bertanda tangan berhasil diunggah & diarsipkan.');
+    scanTargetPo.value = null;
+    scanFile.value = null;
+    await loadPos();
+  } catch (err) {
+    toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan PO.');
+  } finally {
+    isUploadingScan.value = false;
+  }
+}
+
+function toggleBastSort(col) {
+  if (bastSortBy.value === col) {
+    bastSortDir.value = bastSortDir.value === 'asc' ? 'desc' : 'asc';
+  } else {
+    bastSortBy.value = col;
+    bastSortDir.value = (col === 'actual_cost' || col === 'ticket_id') ? 'desc' : 'asc';
+  }
+}
+
+const filteredBasts = computed(() => {
+  let list = basts.value;
+  if (bastActiveTab.value === 'pending') {
+    list = list.filter(b => b.status === 'pending_signature' || b.status === 'draft');
+  } else if (bastActiveTab.value === 'signed') {
+    list = list.filter(b => b.status === 'signed_archived');
+  }
+
+  if (searchBast.value.trim()) {
+    const q = searchBast.value.toLowerCase();
+    list = list.filter(b => {
+      const tid = String(b.ticket_id || '');
+      const unit = (b.ticket?.unit?.name || '').toLowerCase();
+      const type = (b.bast_type || '').toLowerCase();
+      const exec = (b.executor_or_vendor_name || '').toLowerCase();
+      const title = (b.ticket?.title || '').toLowerCase();
+      return tid.includes(q) || unit.includes(q) || type.includes(q) || exec.includes(q) || title.includes(q);
+    });
+  }
+
+  return [...list].sort((a, b) => {
+    let cmp = 0;
+    if (bastSortBy.value === 'actual_cost') {
+      cmp = Number(a.actual_cost || 0) - Number(b.actual_cost || 0);
+    } else if (bastSortBy.value === 'ticket_id' || bastSortBy.value === 'id') {
+      cmp = Number(a.ticket_id || a.id || 0) - Number(b.ticket_id || b.id || 0);
+    } else if (bastSortBy.value === 'unit') {
+      cmp = (a.ticket?.unit?.name || '').localeCompare(b.ticket?.unit?.name || '', 'id-ID');
+    } else if (bastSortBy.value === 'bast_type') {
+      cmp = (a.bast_type || '').localeCompare(b.bast_type || '', 'id-ID');
+    } else if (bastSortBy.value === 'executor') {
+      cmp = (a.executor_or_vendor_name || '').localeCompare(b.executor_or_vendor_name || '', 'id-ID');
+    } else {
+      const valA = (a[bastSortBy.value] || '').toString();
+      const valB = (b[bastSortBy.value] || '').toString();
+      cmp = valA.localeCompare(valB, 'id-ID');
+    }
+    return bastSortDir.value === 'asc' ? cmp : -cmp;
+  });
+});
+
+// BAST Pagination Computeds
+const bastTotalPages = computed(() => Math.ceil(filteredBasts.value.length / bastPerPageOption.value) || 1);
+const bastPageStart  = computed(() => filteredBasts.value.length === 0 ? 0 : (bastCurrentPage.value - 1) * bastPerPageOption.value + 1);
+const bastPageEnd    = computed(() => Math.min(bastCurrentPage.value * bastPerPageOption.value, filteredBasts.value.length));
+const paginatedBasts = computed(() => {
+  const start = (bastCurrentPage.value - 1) * bastPerPageOption.value;
+  return filteredBasts.value.slice(start, start + bastPerPageOption.value);
+});
+
+const loadBasts = async () => {
+  isBastLoading.value = true;
+  try {
+    const res = await api.get('/bast-documents');
+    basts.value = res.data?.data || res.data || [];
+  } catch {
+    basts.value = [];
+  } finally {
+    isBastLoading.value = false;
+  }
+};
+
+async function downloadBastPdf(bast) {
+  downloadingBastId.value = bast.id;
+  try {
+    const type = (bast.bast_type || 'BAST').toUpperCase();
+    const fname = `BAST-${type}-Tiket-${String(bast.ticket_id).padStart(4, '0')}.pdf`;
+    await downloadApiFile(`/bast-documents/${bast.ticket_id}/pdf`, {}, fname);
+    toast.success('PDF BAST berhasil diunduh.');
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mengunduh PDF BAST.');
+  } finally {
+    downloadingBastId.value = null;
+  }
+}
+
+async function viewBastScan(bast) {
+  if (!bast.scan_document_path) {
+    toast.warning('Dokumen scan fisik belum diunggah untuk BAST ini.');
+    return;
+  }
+  downloadingScanBastId.value = bast.id;
+  try {
+    const ext = bast.scan_document_path.split('.').pop() || 'pdf';
+    const type = (bast.bast_type || 'BAST').toUpperCase();
+    const fname = `SCAN-BAST-${type}-Tiket-${String(bast.ticket_id).padStart(4, '0')}.${ext}`;
+    await downloadApiFile(`/bast-documents/${bast.ticket_id}/scan`, {}, fname);
+    toast.success('Berkas scan BAST berhasil diunduh untuk diperiksa.');
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mengunduh berkas scan BAST.');
+  } finally {
+    downloadingScanBastId.value = null;
+  }
+}
+
+function openBastScanModal(bast) {
+  bastScanTarget.value = bast;
+  bastScanFile.value = null;
+  bastActualCost.value = Number(bast.actual_cost || bast.ticket?.actual_cost || bast.ticket?.estimated_cost || 0);
+  bastGeneralNotes.value = bast.general_notes || '';
+}
+
+async function submitBastScan() {
+  if (!bastScanTarget.value || !bastScanFile.value) return;
+  isUploadingBastScan.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('scan', bastScanFile.value);
+    if (bastActualCost.value !== null && bastActualCost.value !== undefined) {
+      formData.append('actual_cost', bastActualCost.value);
+    }
+    if (bastGeneralNotes.value) {
+      formData.append('general_notes', bastGeneralNotes.value);
+    }
+    await api.post(`/bast-documents/${bastScanTarget.value.ticket_id}/upload-scan`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    toast.success('Scan BAST bertanda tangan berhasil diunggah & tiket selesai diarsipkan.');
+    bastScanTarget.value = null;
+    bastScanFile.value = null;
+    await Promise.all([loadBasts(), loadPos()]);
+  } catch (err) {
+    toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan BAST.');
+  } finally {
+    isUploadingBastScan.value = false;
+  }
+}
+
+const formatType = (t) => ({ perbaikan:'Perbaikan', pengadaan:'Pengadaan', mutasi:'Mutasi', pemutihan:'Pemutihan', pemeliharaan:'Pemeliharaan' }[t] || t);
+const procedureBadge = (t) => ({
+  perbaikan: 'badge-neutral',
+  pengadaan: 'badge-info',
+  mutasi: 'badge-warning',
+  pemutihan: 'badge-neutral',
+  pemeliharaan: 'badge-success'
+}[t] || 'badge-neutral');
+const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' }) : '-';
+
 const formatRp = (val) => {
   if (!val) return 'Rp 0';
   return 'Rp ' + Number(val).toLocaleString('id-ID');
 };
 
-const statusLabel = (s) => ({ draft: 'Draf', pending_approval: 'Menunggu', approved: 'Disetujui', signed_archived: 'Arsip' }[s] || s || '—');
-const statusBadge = (s) => ({ draft: 'badge-secondary', pending_approval: 'badge-warning', approved: 'badge-success', signed_archived: 'badge-info' }[s] || 'badge-secondary');
+const statusLabel = (s) => ({
+  draft: 'Draf',
+  pending_approval: 'Menunggu TTD',
+  pending_signature: 'Menunggu TTD',
+  signed_archived: 'Arsip TTD',
+  completed: 'Selesai',
+  rejected: 'Ditolak',
+}[s] || s || '—');
 
-onMounted(() => loadPos());
+const statusBadge = (s) => ({
+  draft: 'badge-secondary',
+  pending_approval: 'badge-warning',
+  pending_signature: 'badge-warning',
+  signed_archived: 'badge-info',
+  completed: 'badge-success',
+  rejected: 'badge-error',
+}[s] || 'badge-secondary');
+
+onMounted(async () => {
+  await Promise.all([loadPos(), loadBasts()]);
+});
 </script>
 
 <style scoped>
@@ -274,6 +1132,63 @@ onMounted(() => loadPos());
 
 /* Override page-header margin to prevent double-gap */
 .page-header { margin-bottom: 0; }
+
+/* ── Module Switcher (PO vs BAST) ── */
+.section-nav-wrapper {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 0.35rem;
+  display: inline-flex;
+  width: fit-content;
+  box-shadow: var(--shadow-sm);
+}
+
+.section-nav {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.section-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.15rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.section-nav-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-page);
+}
+
+.section-nav-btn.active {
+  background: var(--color-primary);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(26, 58, 107, 0.25);
+}
+
+.section-count-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+}
+
+.section-nav-btn.active .section-count-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
 
 /* ── Tabs ── */
 .po-tabs {
@@ -395,19 +1310,184 @@ onMounted(() => loadPos());
 .po-vendor { display: block; font-weight: 600; font-size: 0.875rem; color: var(--text-primary); }
 .po-vendor-pic { display: block; font-size: 0.75rem; color: var(--text-muted); }
 
+.po-badge-v-master {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #2563eb;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  white-space: nowrap;
+}
+.po-badge-v-proposal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  white-space: nowrap;
+}
+.po-badge-v-incidental {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: rgba(100, 116, 139, 0.1);
+  color: #64748b;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  white-space: nowrap;
+}
+.dark .po-badge-v-master {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.dark .po-badge-v-proposal {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.dark .po-badge-v-incidental {
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+.po-vendor-specialty-hint {
+  font-size: 0.72rem;
+  color: #d97706;
+  font-style: italic;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .po-vendor-specialty-hint {
+  color: #fbbf24;
+}
+
 .po-ticket-id {
   font-family: monospace;
   font-weight: 700;
   color: var(--color-primary);
   cursor: pointer;
+  text-decoration: none;
+}
+.po-ticket-id:hover {
   text-decoration: underline;
-  text-decoration-style: dotted;
+}
+
+.ticket-id-badge {
+  font-family: monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: rgba(26,58,107,0.08);
+  padding: 0.15rem 0.45rem;
+  border-radius: 5px;
+  cursor: pointer;
+  display: inline-block;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.ticket-id-badge:hover {
+  background: rgba(26,58,107,0.16);
+  color: #0f2442;
+}
+
+.bast-id-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.bast-code-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+.bast-unit-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 175px;
+}
+
+.bast-unit-name {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.bast-ticket-title {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.bast-executor {
+  display: block;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bast-cost-val {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.bast-scan-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.bast-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .po-unit { font-size: 0.875rem; color: var(--text-secondary); }
 .po-total { font-weight: 700; color: var(--text-primary); font-size: 0.9rem; }
 
-.po-actions { display: flex; gap: 0.375rem; justify-content: center; flex-wrap: wrap; }
+.po-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 
 .btn-success {
   background: linear-gradient(135deg, #38a169, #276749);
@@ -415,6 +1495,45 @@ onMounted(() => loadPos());
   border: none;
 }
 .btn-success:hover { background: linear-gradient(135deg, #276749, #1c4532); }
+
+.btn-scan-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+  border-color: #0284c7;
+  color: #0284c7;
+  background: #f0f9ff;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  transition: all 0.15s;
+}
+.btn-scan-view:hover {
+  background: #0284c7;
+  color: #fff;
+}
+
+.btn-request-scan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+  border: 1px solid #d97706;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.btn-request-scan:hover {
+  background: linear-gradient(135deg, #b45309, #92400e);
+  transform: translateY(-1px);
+}
 
 /* ── Modal ── */
 .po-modal-overlay {
@@ -484,6 +1603,179 @@ onMounted(() => loadPos());
   padding: 1rem 1.5rem;
   border-top: 1px solid var(--border-color);
   background: var(--bg-page);
+}
+
+/* ── Pagination ── */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+.pagination-info {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.per-page-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.per-page-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.per-page-select {
+  height: 30px;
+  font-size: 0.78rem;
+  padding: 0 1.5rem 0 0.5rem;
+  width: auto;
+  border-radius: var(--radius-sm);
+}
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.page-nav-btn {
+  height: 30px;
+  padding: 0 0.625rem;
+  font-size: 0.78rem;
+}
+.page-indicator {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  padding: 0 0.375rem;
+}
+
+.po-modal--detail {
+  max-width: 660px;
+  max-height: 88vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.po-detail-body {
+  display: block;
+}
+.po-detail-table-wrap {
+  overflow-x: auto;
+  overflow-y: visible;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 10px);
+}
+.po-detail-ticket-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid rgba(26, 58, 107, 0.25);
+  background: rgba(26, 58, 107, 0.07);
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-family: monospace;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.po-detail-ticket-link:hover {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+.po-detail-ticket-arrow {
+  font-family: sans-serif;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.po-detail-notes-box {
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 10px);
+  overflow: hidden;
+}
+.po-notes-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: background 0.15s ease;
+}
+.po-notes-toggle:hover {
+  background: var(--bg-hover, rgba(0,0,0,0.03));
+}
+.po-notes-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.po-notes-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(26, 58, 107, 0.1);
+  color: var(--color-primary);
+}
+.po-notes-toggle-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.po-notes-chevron {
+  display: inline-block;
+  font-size: 0.9rem;
+  transition: transform 0.2s ease;
+}
+.po-notes-chevron.is-open {
+  transform: rotate(180deg);
+}
+.po-detail-notes-content {
+  padding: 0.7rem 1rem 0.85rem;
+  border-top: 1px solid var(--border-color);
+}
+.po-detail-notes-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.po-detail-notes-empty {
+  margin: 0;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-muted);
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

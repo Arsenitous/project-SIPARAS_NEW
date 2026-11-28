@@ -138,10 +138,14 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name'          => 'sometimes|string|max:120',
+            'username'      => ['sometimes', 'string', 'max:60', Rule::unique('users')->ignore($target->id)],
             'email'         => ['sometimes', 'email', 'max:120', Rule::unique('users')->ignore($target->id)],
             'unit_id'       => 'nullable|exists:units,id',
             'asp_territory' => 'nullable|in:kubu_raya,regu,ibc,kota,itbss,none',
             'phone_number'  => 'nullable|string|max:30',
+        ], [
+            'username.unique' => 'Username ini sudah digunakan.',
+            'email.unique'    => 'Email ini sudah terdaftar.',
         ]);
 
         // Role change: check separately
@@ -152,7 +156,7 @@ class UserController extends Controller
             $validated['role'] = $request->role;
         }
 
-        $old = $target->only(['name', 'email', 'role', 'unit_id']);
+        $old = $target->only(['name', 'username', 'email', 'role', 'unit_id']);
         $target->update($validated);
 
         $this->audit->log([

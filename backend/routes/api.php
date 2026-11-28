@@ -3,11 +3,14 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\MasterDataController;
+use App\Http\Controllers\Api\V1\SloConfigurationController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\BastDocumentController;
 use App\Http\Controllers\Api\V1\PreventiveScheduleController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\AspReportController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\UserController;
 
 /*
@@ -30,6 +33,9 @@ Route::prefix('v1')->group(function () {
 
     // Rute yang membutuhkan otentikasi Sanctum
     Route::middleware('auth:sanctum')->group(function () {
+
+        // Notifikasi & Peringatan SLO Real-Time (Berbasis Role)
+        Route::get('notifications', [NotificationController::class, 'index']);
 
         // 2. Modul Pengelolaan Master Data
         Route::prefix('master')->group(function () {
@@ -57,23 +63,39 @@ Route::prefix('v1')->group(function () {
                 ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
             Route::delete('vendors/{id}', [MasterDataController::class, 'deleteVendor'])
                 ->middleware('role:superadmin,admin_sarpras');
+
+            // SLO Configurations
+            Route::get('slos', [SloConfigurationController::class, 'index']);
+            Route::put('slos/{id}', [SloConfigurationController::class, 'update'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
+            Route::patch('slos/{id}/toggle-active', [SloConfigurationController::class, 'toggleActive'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
+        });
+
+        // Master Data Fallback/Alias
+        Route::prefix('master-data')->group(function () {
+            Route::get('units', [MasterDataController::class, 'getUnits']);
+            Route::get('vendors', [MasterDataController::class, 'getVendors']);
         });
 
         // 3. Modul Transaksi Tiket 5 Prosedur
         Route::prefix('tickets')->group(function () {
             Route::get('/', [TicketController::class, 'index']);
+            Route::get('/export-excel', [TicketController::class, 'exportExcel']);
             Route::get('/{id}', [TicketController::class, 'show']);
             
             Route::post('/', [TicketController::class, 'store'])
                 ->middleware('role:superadmin,kepsek,dept_ygpkb,asp_wilayah,kd_sarpras');
             
             Route::post('/{id}/photos', [TicketController::class, 'uploadPhotos']);
+            Route::get('/{id}/photos/{photoId}', [TicketController::class, 'showPhoto']);
+            Route::delete('/{id}/photos/{photoId}', [TicketController::class, 'deletePhoto']);
 
             Route::get('/{id}/pdf', [TicketController::class, 'downloadPdf']);
 
             
             Route::put('/{id}/revision', [TicketController::class, 'submitRevision'])
-                ->middleware('role:kepsek,dept_ygpkb,asp_wilayah');
+                ->middleware('role:kepsek,dept_ygpkb,asp_wilayah,superadmin,admin_sarpras');
             
             // 4. Modul Alur Persetujuan Tiket (Approval Engine)
             Route::post('/{id}/review-asp', [TicketController::class, 'reviewAsp'])
@@ -89,30 +111,33 @@ Route::prefix('v1')->group(function () {
         // 5. Modul Mesin Purchase Order / PO Engine
         Route::prefix('purchase-orders')->group(function () {
             Route::get('/', [PurchaseOrderController::class, 'index']);
+            Route::get('/{id}', [PurchaseOrderController::class, 'show']);
             
             Route::post('/draft', [PurchaseOrderController::class, 'storeDraft'])
-                ->middleware('role:asp_wilayah,admin_sarpras,kd_sarpras');
+                ->middleware('role:superadmin,asp_wilayah,admin_sarpras,kd_sarpras');
             
             Route::post('/{id}/issue-number', [PurchaseOrderController::class, 'issueNumber'])
-                ->middleware('role:admin_sarpras,kd_sarpras');
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
                 
             Route::get('/{id}/pdf', [PurchaseOrderController::class, 'downloadPdf']);
             
             Route::post('/{id}/upload-scan', [PurchaseOrderController::class, 'uploadScan'])
-                ->middleware('role:admin_sarpras');
+                ->middleware('role:superadmin,admin_sarpras');
         });
 
         // 6. Modul Mesin Berita Acara / BAST Engine
         Route::prefix('bast-documents')->group(function () {
+            Route::get('/', [BastDocumentController::class, 'index']);
             Route::get('/{ticket_id}', [BastDocumentController::class, 'show']);
             
             Route::post('/generate', [BastDocumentController::class, 'generate'])
-                ->middleware('role:asp_wilayah,admin_sarpras,kd_sarpras');
+                ->middleware('role:superadmin,asp_wilayah,admin_sarpras,kd_sarpras');
                 
             Route::get('/{ticket_id}/pdf', [BastDocumentController::class, 'downloadPdf']);
+            Route::get('/{ticket_id}/scan', [BastDocumentController::class, 'downloadScan']);
             
             Route::post('/{ticket_id}/upload-scan', [BastDocumentController::class, 'uploadScan'])
-                ->middleware('role:admin_sarpras');
+                ->middleware('role:superadmin,admin_sarpras,asp_wilayah');
         });
 
         // 7. Modul Pemeliharaan Preventif
@@ -120,10 +145,16 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [PreventiveScheduleController::class, 'index']);
             
             Route::post('/', [PreventiveScheduleController::class, 'store'])
-                ->middleware('role:admin_sarpras,kd_sarpras');
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah');
+
+            Route::put('/{id}', [PreventiveScheduleController::class, 'update'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah');
+
+            Route::delete('/{id}', [PreventiveScheduleController::class, 'destroy'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
                 
             Route::post('/{id}/trigger-service', [PreventiveScheduleController::class, 'triggerService'])
-                ->middleware('role:asp_wilayah,admin_sarpras');
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah,kepsek');
         });
 
         // 8. Modul Rekam Jejak Audit & Ekspor Laporan
@@ -135,13 +166,21 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('reports')->group(function () {
             Route::get('/recap', [ReportController::class, 'recap'])
-                ->middleware('role:kd_sarpras,koordinator_ski,koordinator_utama');
+                ->middleware('role:superadmin,kd_sarpras,koordinator_ski,koordinator_utama');
                 
             Route::get('/export-excel', [ReportController::class, 'exportExcel'])
-                ->middleware('role:kd_sarpras,koordinator_ski,koordinator_utama');
+                ->middleware('role:superadmin,kd_sarpras,koordinator_ski,koordinator_utama');
                 
             Route::get('/export-pdf', [ReportController::class, 'exportPdf'])
                 ->middleware('role:superadmin,kd_sarpras,koordinator_ski,koordinator_utama');
+
+            // Laporan Terpadu Realisasi Sarpras (Semua Role Berwenang)
+            Route::get('/asp',              [AspReportController::class, 'index'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,koordinator_ski,koordinator_utama,asp_wilayah,kepsek');
+            Route::get('/asp/export-pdf',   [AspReportController::class, 'exportPdf'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,koordinator_ski,koordinator_utama,asp_wilayah,kepsek');
+            Route::get('/asp/export-excel', [AspReportController::class, 'exportExcel'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,koordinator_ski,koordinator_utama,asp_wilayah,kepsek');
         });
 
         // 9. Modul Manajemen Pengguna & Access Control

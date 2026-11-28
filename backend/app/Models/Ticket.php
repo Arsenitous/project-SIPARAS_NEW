@@ -23,15 +23,25 @@ class Ticket extends Model
         'asp_approval_at', 'asp_notes', 'kd_approval_status',
         'kd_approval_by', 'kd_approval_at', 'kd_notes', 'status',
         'actual_cost', 'completed_at', 'completed_by',
+        // SLO tracking fields
+        'submitted_at', 'kd_decision_at', 'slo_target_hours',
+        'slo_deadline_at', 'slo_paused_minutes', 'slo_paused_at', 'slo_status',
     ];
 
     protected $casts = [
         'estimated_salvage_value' => 'decimal:2',
-        'estimated_cost' => 'decimal:2',
-        'actual_cost' => 'decimal:2',
-        'asp_approval_at' => 'datetime',
-        'kd_approval_at' => 'datetime',
-        'completed_at' => 'datetime',
+        'estimated_cost'          => 'decimal:2',
+        'actual_cost'             => 'decimal:2',
+        'asp_approval_at'         => 'datetime',
+        'kd_approval_at'          => 'datetime',
+        'completed_at'            => 'datetime',
+        // SLO casts
+        'submitted_at'            => 'datetime',
+        'kd_decision_at'          => 'datetime',
+        'slo_deadline_at'         => 'datetime',
+        'slo_paused_at'           => 'datetime',
+        'slo_target_hours'        => 'integer',
+        'slo_paused_minutes'      => 'integer',
     ];
 
     public function unit(): BelongsTo { return $this->belongsTo(Unit::class, 'unit_id'); }

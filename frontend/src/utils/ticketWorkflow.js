@@ -83,7 +83,10 @@ export function canDeleteTicket(ticket, user) {
   }
 
   if (role === 'kd_sarpras') {
-    return true;
+    // KD Sarpras adalah pejabat penyetuju (Approver).
+    // Tiket yang diajukan oleh pemohon tidak dapat dihapus, melainkan harus diputuskan via Setujui, Tolak, atau Minta Revisi.
+    const isCreator = Number(ticket.user_id) === Number(user.id);
+    return isCreator && ['submitted_to_kd', 'submitted_to_asp'].includes(ticket.status) && ticket.kd_approval_status === 'pending';
   }
 
   return false;

@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia';
 import api from '@/services/api';
 
+const notifyRefresh = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('siparas:refresh-notifications'));
+  }
+};
+
 export const useTicketStore = defineStore('ticket', {
   state: () => ({
     tickets: [],
@@ -46,6 +52,7 @@ export const useTicketStore = defineStore('ticket', {
       this.isLoading = true;
       try {
         const response = await api.post('/tickets', payload);
+        notifyRefresh();
         return response;
       } finally {
         this.isLoading = false;
@@ -55,6 +62,7 @@ export const useTicketStore = defineStore('ticket', {
       this.isLoading = true;
       try {
         const response = await api.post(`/tickets/${id}/review-asp`, payload);
+        notifyRefresh();
         return response;
       } finally {
         this.isLoading = false;
@@ -64,6 +72,17 @@ export const useTicketStore = defineStore('ticket', {
       this.isLoading = true;
       try {
         const response = await api.post(`/tickets/${id}/approval-kd`, payload);
+        notifyRefresh();
+        return response;
+      } finally {
+        this.isLoading = false;
+      }
+    },
+    async submitRevision(id, payload) {
+      this.isLoading = true;
+      try {
+        const response = await api.put(`/tickets/${id}/revision`, payload);
+        notifyRefresh();
         return response;
       } finally {
         this.isLoading = false;
@@ -77,6 +96,7 @@ export const useTicketStore = defineStore('ticket', {
           this.currentTicket = null;
         }
         this.tickets = this.tickets.filter((t) => t.id !== Number(id));
+        notifyRefresh();
         return response;
       } finally {
         this.isLoading = false;

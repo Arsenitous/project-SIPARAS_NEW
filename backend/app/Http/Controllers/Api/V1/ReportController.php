@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exports\TicketsReportExport;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\AuditLog;
 use App\Models\Ticket;
-use App\Models\Unit;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ReportController extends Controller
 {
@@ -34,12 +36,17 @@ class ReportController extends Controller
     public function recap(Request $request)
     {
         // ── Filter ────────────────────────────────────────────────
+        $user  = $request->user();
         $year  = $request->get('year',  now()->year);
         $month = $request->get('month', null); // optional
 
         $base = Ticket::query()
             ->whereYear('created_at', $year)
             ->when($month, fn($q) => $q->whereMonth('created_at', $month));
+
+        if ($user && $user->role === 'koordinator_ski') {
+            $base->whereHas('unit', fn($q) => $q->where('category', 'persekolahan'));
+        }
 
         // ── Global summary ─────────────────────────────────────────
         $total     = (clone $base)->count();
@@ -64,9 +71,11 @@ class ReportController extends Controller
             ->get();
 
         // ── By month (trend for selected year) ────────────────────
-        $byMonth = Ticket::query()
-            ->whereYear('created_at', $year)
-            ->select(
+        $byMonthQuery = Ticket::query()->whereYear('created_at', $year);
+        if ($user && $user->role === 'koordinator_ski') {
+            $byMonthQuery->whereHas('unit', fn($q) => $q->where('category', 'persekolahan'));
+        }
+        $byMonth = $byMonthQuery->select(
                 DB::raw('MONTH(created_at) as month'),
                 DB::raw('count(*) as total'),
                 DB::raw('SUM(CASE WHEN status IN ("approved","completed","signed_archived") THEN 1 ELSE 0 END) as approved'),
@@ -97,11 +106,80 @@ class ReportController extends Controller
 
     public function exportExcel(Request $request)
     {
-        return response()->json(['success' => false, 'message' => 'Fitur ekspor Excel akan segera tersedia.']);
+        $filters = $this->extractExportFilters($request);
+        $filename = $this->buildExportFilename($filters, 'xlsx');
+
+        return Excel::download(new TicketsReportExport($filters, null, $request->user()), $filename);
     }
 
     public function exportPdf(Request $request)
     {
-        return response()->json(['success' => false, 'message' => 'Fitur ekspor PDF akan segera tersedia.']);
+        $filters = $this->extractExportFilters($request);
+        $tickets = TicketsReportExport::buildFilteredQuery($filters, $request->user())->get();
+
+        $summary = [
+            'total'           => $tickets->count(),
+            'approved'        => $tickets->whereIn('status', ['approved', 'completed', 'signed_archived'])->count(),
+            'pending'         => $tickets->whereIn('status', ['submitted_to_asp', 'submitted_to_kd', 'revision_required', 'in_progress'])->count(),
+            'rejected'        => $tickets->where('status', 'rejected')->count(),
+            'total_estimated' => (float) $tickets->sum('estimated_cost'),
+            'total_actual'    => (float) $tickets->sum('actual_cost'),
+        ];
+
+        $periodLabel = $this->buildPeriodLabel($filters);
+        $printedBy   = $request->user()?->name ?? 'Administrator';
+
+        $pdf = Pdf::loadView('pdf.tickets_report_pdf', compact('tickets', 'summary', 'periodLabel', 'printedBy'))
+            ->setPaper('a4', 'landscape')
+            ->setOption('defaultFont', 'DejaVu Sans')
+            ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('isPhpEnabled', true);
+
+        return $pdf->download($this->buildExportFilename($filters, 'pdf'));
+    }
+
+    private function extractExportFilters(Request $request): array
+    {
+        return $request->only([
+            'year', 'month', 'unit_id', 'procedure_type', 'status', 'start_date', 'end_date',
+        ]);
+    }
+
+    private function buildExportFilename(array $filters, string $ext): string
+    {
+        $parts = ['Laporan-Rekap-SIPARAS'];
+        if (!empty($filters['year'])) {
+            $parts[] = $filters['year'];
+        }
+        if (!empty($filters['month'])) {
+            $parts[] = 'Bln' . str_pad((string) $filters['month'], 2, '0', STR_PAD_LEFT);
+        }
+        $parts[] = now()->format('Ymd');
+
+        return implode('-', $parts) . '.' . $ext;
+    }
+
+    private function buildPeriodLabel(array $filters): string
+    {
+        $monthNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        if (!empty($filters['start_date']) || !empty($filters['end_date'])) {
+            return ($filters['start_date'] ?? 'Awal') . ' s/d ' . ($filters['end_date'] ?? 'Sekarang');
+        }
+
+        if (!empty($filters['month']) && !empty($filters['year'])) {
+            $mName = $monthNames[(int) $filters['month']] ?? $filters['month'];
+            return "{$mName} {$filters['year']}";
+        }
+
+        if (!empty($filters['year'])) {
+            return "Tahun {$filters['year']}";
+        }
+
+        return 'Semua Periode';
     }
 }

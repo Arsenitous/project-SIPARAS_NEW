@@ -4,7 +4,13 @@ import api from '@/services/api';
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     token: localStorage.getItem('access_token') || null,
-    user: null,
+    user: (() => {
+      try {
+        return JSON.parse(localStorage.getItem('auth_user') || 'null');
+      } catch {
+        return null;
+      }
+    })(),
   }),
   getters: {
     isAuthenticated: (state) => !!state.token,
@@ -22,6 +28,7 @@ export const useAuthStore = defineStore('auth', {
       this.token = response.data.access_token;
       this.user = response.data.user;
       localStorage.setItem('access_token', this.token);
+      localStorage.setItem('auth_user', JSON.stringify(this.user));
       return response;
     },
     async fetchUserProfile() {
@@ -29,6 +36,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const response = await api.get('/auth/me');
         this.user = response.data;
+        localStorage.setItem('auth_user', JSON.stringify(this.user));
       } catch (error) {
         this.logout();
       }
@@ -40,6 +48,7 @@ export const useAuthStore = defineStore('auth', {
         this.token = null;
         this.user = null;
         localStorage.removeItem('access_token');
+        localStorage.removeItem('auth_user');
       }
     }
   }

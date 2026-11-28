@@ -5,34 +5,339 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\PreventiveSchedule;
+use App\Models\Ticket;
+use App\Services\ApprovalRoutingService;
+use App\Services\AuditLogService;
+use App\Services\SloCalculationService;
+use Carbon\Carbon;
 
 class PreventiveScheduleController extends Controller
 {
+    public function __construct(
+        protected ApprovalRoutingService $routing,
+        protected AuditLogService $audit,
+        protected SloCalculationService $slo,
+    ) {}
+
     public function index(Request $request)
     {
-        $query = PreventiveSchedule::with(['unit', 'room']);
-        $schedules = $query->get();
+        $user  = $request->user();
+        $query = PreventiveSchedule::with(['unit', 'defaultVendor']);
+
+        // Role-based data isolation
+        match ($user->role) {
+            'kepsek', 'dept_ygpkb' => $query->where('unit_id', $user->unit_id),
+            'asp_wilayah'          => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski'      => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
+            default                => null,
+        };
+
+        if ($request->filled('unit_id') && $request->unit_id !== 'semua') {
+            $query->where('unit_id', $request->unit_id);
+        }
+
+        if ($request->filled('q')) {
+            $q = trim($request->q);
+            $query->where(function($sub) use ($q) {
+                $sub->where('facility_name', 'like', "%{$q}%")
+                    ->orWhere('location_name', 'like', "%{$q}%")
+                    ->orWhere('inventory_code', 'like', "%{$q}%");
+            });
+        }
+
+        $allSchedules = $query->orderBy('next_due_date', 'asc')->get();
+
+        $today = Carbon::today();
+
+        // Active ongoing tickets linked to preventive schedules
+        $activeTickets = Ticket::whereNotNull('preventive_schedule_id')
+            ->whereNotIn('status', ['completed', 'signed_archived', 'rejected'])
+            ->get()
+            ->keyBy('preventive_schedule_id');
+
+        $safeCount    = 0;
+        $dueCount     = 0;
+        $overdueCount = 0;
+
+        $processed = $allSchedules->map(function ($s) use ($today, $activeTickets, &$safeCount, &$dueCount, &$overdueCount) {
+            $dueDate = Carbon::parse($s->next_due_date);
+            $diffDays = (int) $today->diffInDays($dueDate, false);
+
+            if ($diffDays < 0) {
+                $statusIndicator = 'overdue';
+                $overdueCount++;
+            } elseif ($diffDays <= 30) {
+                $statusIndicator = 'due';
+                $dueCount++;
+            } else {
+                $statusIndicator = 'safe';
+                $safeCount++;
+            }
+
+            $activeTicket = $activeTickets->get($s->id);
+
+            return [
+                'id'                => $s->id,
+                'unit_id'           => $s->unit_id,
+                'unit'              => $s->unit,
+                'location_name'     => $s->location_name,
+                'facility_name'     => $s->facility_name,
+                'quantity'          => $s->quantity ?? 1,
+                'unit_metric'       => $s->unit_metric ?? 'Unit',
+                'estimated_cost'    => (float) ($s->estimated_cost ?? 0),
+                'service_scope'     => $s->service_scope,
+                'inventory_code'    => $s->inventory_code,
+                'frequency_months'  => $s->frequency_months,
+                'last_service_date' => $s->last_service_date ? $s->last_service_date->format('Y-m-d') : null,
+                'next_due_date'     => $s->next_due_date ? $s->next_due_date->format('Y-m-d') : null,
+                'default_vendor_id' => $s->default_vendor_id,
+                'default_vendor'    => $s->defaultVendor,
+                'is_active'         => $s->is_active,
+                'days_remaining'    => $diffDays,
+                'status_indicator'  => $statusIndicator,
+                'active_ticket'     => $activeTicket ? [
+                    'id'     => $activeTicket->id,
+                    'status' => $activeTicket->status,
+                    'title'  => $activeTicket->title,
+                ] : null,
+            ];
+        });
+
+        // Filter status jika dipilih
+        if ($request->filled('status') && in_array($request->status, ['safe', 'due', 'overdue'])) {
+            $filtered = $processed->where('status_indicator', $request->status)->values();
+        } else {
+            $filtered = $processed->values();
+        }
+
+        $totalProjectedCost = (float) $allSchedules->sum('estimated_cost');
+
         return response()->json([
             'success' => true,
-            'data' => $schedules
+            'data'    => $filtered,
+            'summary' => [
+                'total'                => $allSchedules->count(),
+                'safe'                 => $safeCount,
+                'due'                  => $dueCount,
+                'overdue'              => $overdueCount,
+                'total_projected_cost' => $totalProjectedCost,
+            ]
         ]);
     }
 
     public function store(Request $request)
     {
+        $user = $request->user();
+
+        $request->validate([
+            'unit_id'           => 'required|exists:units,id',
+            'facility_name'     => 'required|string|max:150',
+            'location_name'     => 'required|string|max:150',
+            'quantity'          => 'required|integer|min:1',
+            'unit_metric'       => 'nullable|string|max:30',
+            'estimated_cost'    => 'nullable|numeric|min:0',
+            'service_scope'     => 'nullable|string|max:1000',
+            'inventory_code'    => 'nullable|string|max:80',
+            'frequency_months'  => 'required|integer|min:1|max:36',
+            'last_service_date' => 'required|date',
+            'default_vendor_id' => 'nullable|exists:vendors,id',
+        ]);
+
+        if ($user->role === 'asp_wilayah') {
+            $targetUnit = \App\Models\Unit::findOrFail($request->unit_id);
+            if ($targetUnit->asp_territory !== $user->asp_territory) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Anda hanya dapat menambahkan jadwal untuk unit di wilayah kerja Anda.'
+                ], 403);
+            }
+        }
+
+        $schedule = PreventiveSchedule::create([
+            'unit_id'           => $request->unit_id,
+            'location_name'     => $request->location_name,
+            'facility_name'     => $request->facility_name,
+            'quantity'          => max(1, (int) $request->input('quantity', 1)),
+            'unit_metric'       => $request->input('unit_metric', 'Unit') ?: 'Unit',
+            'estimated_cost'    => max(0, (float) $request->input('estimated_cost', 0)),
+            'service_scope'     => $request->input('service_scope'),
+            'inventory_code'    => $request->inventory_code ?: '-',
+            'frequency_months'  => $request->frequency_months,
+            'last_service_date' => $request->last_service_date,
+            'default_vendor_id' => $request->default_vendor_id ?: null,
+            'is_active'         => true,
+        ]);
+
+        $this->audit->log([
+            'module'      => 'pemeliharaan',
+            'record_id'   => $schedule->id,
+            'user_id'     => $user->id,
+            'role'        => $user->role,
+            'action'      => 'CREATE_PREVENTIVE',
+            'description' => "{$user->name} mendaftarkan jadwal preventif: {$schedule->facility_name} di {$schedule->location_name}.",
+            'new_values'  => $schedule->toArray(),
+        ], $request);
+
         return response()->json([
             'success' => true,
-            'message' => 'Jadwal servis rutin didaftarkan',
-            'data' => []
+            'message' => 'Jadwal servis preventif berhasil didaftarkan.',
+            'data'    => $schedule->fresh(['unit', 'defaultVendor']),
         ], 201);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user     = $request->user();
+        $schedule = PreventiveSchedule::findOrFail($id);
+
+        $request->validate([
+            'facility_name'     => 'required|string|max:150',
+            'location_name'     => 'required|string|max:150',
+            'quantity'          => 'required|integer|min:1',
+            'unit_metric'       => 'nullable|string|max:30',
+            'estimated_cost'    => 'nullable|numeric|min:0',
+            'service_scope'     => 'nullable|string|max:1000',
+            'inventory_code'    => 'nullable|string|max:80',
+            'frequency_months'  => 'required|integer|min:1|max:36',
+            'last_service_date' => 'required|date',
+            'default_vendor_id' => 'nullable|exists:vendors,id',
+        ]);
+
+        if ($user->role === 'asp_wilayah') {
+            $targetUnit = \App\Models\Unit::findOrFail($schedule->unit_id);
+            if ($targetUnit->asp_territory !== $user->asp_territory) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Jadwal ini di luar wilayah kerja Anda.'
+                ], 403);
+            }
+        }
+
+        $old = $schedule->toArray();
+        $schedule->update([
+            'facility_name'     => $request->facility_name,
+            'location_name'     => $request->location_name,
+            'quantity'          => max(1, (int) $request->input('quantity', 1)),
+            'unit_metric'       => $request->input('unit_metric', 'Unit') ?: 'Unit',
+            'estimated_cost'    => max(0, (float) $request->input('estimated_cost', 0)),
+            'service_scope'     => $request->input('service_scope'),
+            'inventory_code'    => $request->inventory_code ?: '-',
+            'frequency_months'  => $request->frequency_months,
+            'last_service_date' => $request->last_service_date,
+            'default_vendor_id' => $request->default_vendor_id ?: null,
+            'is_active'         => $request->boolean('is_active', true),
+        ]);
+
+        $this->audit->log([
+            'module'      => 'pemeliharaan',
+            'record_id'   => $schedule->id,
+            'user_id'     => $user->id,
+            'role'        => $user->role,
+            'action'      => 'UPDATE_PREVENTIVE',
+            'description' => "{$user->name} memperbarui jadwal preventif: {$schedule->facility_name}.",
+            'old_values'  => $old,
+            'new_values'  => $schedule->toArray(),
+        ], $request);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jadwal servis preventif berhasil diperbarui.',
+            'data'    => $schedule->fresh(['unit', 'defaultVendor']),
+        ]);
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $user     = $request->user();
+        $schedule = PreventiveSchedule::findOrFail($id);
+
+        if ($user->role === 'asp_wilayah') {
+            $targetUnit = \App\Models\Unit::findOrFail($schedule->unit_id);
+            if ($targetUnit->asp_territory !== $user->asp_territory) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Jadwal ini di luar wilayah kerja Anda.'
+                ], 403);
+            }
+        }
+
+        $schedule->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jadwal servis preventif berhasil dihapus.',
+        ]);
     }
 
     public function triggerService(Request $request, $id)
     {
-        return response()->json([
-            'success' => true,
-            'message' => 'Tiket pemeliharaan terjadwal berhasil dibuat',
-            'data' => []
+        $user     = $request->user();
+        $schedule = PreventiveSchedule::with('unit')->findOrFail($id);
+
+        if ($user->role === 'koordinator_ski' && $schedule->unit?->category !== 'persekolahan') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Koordinator SKI hanya berwenang untuk 12 unit persekolahan.',
+            ], 403);
+        }
+
+        // Cek jika sudah ada tiket servis yang sedang berjalan
+        $activeTicket = Ticket::where('preventive_schedule_id', $schedule->id)
+            ->whereNotIn('status', ['completed', 'signed_archived', 'rejected'])
+            ->first();
+
+        if ($activeTicket) {
+            return response()->json([
+                'success' => false,
+                'message' => "Fasilitas ini sudah memiliki tiket servis yang sedang aktif (#{$activeTicket->id}: {$activeTicket->title}).",
+                'ticket_id' => $activeTicket->id,
+            ], 422);
+        }
+
+        $routing = $this->routing->determine($user->role, 'pemeliharaan');
+        $isOverdue = $schedule->next_due_date && Carbon::parse($schedule->next_due_date)->isPast();
+        $qtyLabel = ($schedule->quantity && $schedule->quantity > 0) ? " ({$schedule->quantity} {$schedule->unit_metric})" : "";
+        $actionPlan = $schedule->service_scope ?: "Pembersihan menyeluruh, pengecekan fungsi kerja komponen utama, dan servis perawatan berkala.";
+        $estimatedCost = (float) ($schedule->estimated_cost ?? 0);
+
+        $ticket = Ticket::create([
+            'user_id'                => $user->id,
+            'unit_id'                => $schedule->unit_id,
+            'preventive_schedule_id' => $schedule->id,
+            'location_name'          => $schedule->location_name,
+            'specific_location'      => $schedule->location_name,
+            'procedure_type'         => 'pemeliharaan',
+            'routing_path'           => $routing['routing_path'],
+            'status'                 => $routing['status'],
+            'asp_approval_status'    => $routing['asp_approval_status'],
+            'kd_approval_status'     => $routing['kd_approval_status'],
+            'item_name'              => $schedule->facility_name,
+            'inventory_code'         => $schedule->inventory_code ?: '-',
+            'title'                  => "Servis Rutin Berkala — {$schedule->facility_name}{$qtyLabel}",
+            'urgency_level'          => $isOverdue ? 'tinggi_darurat' : 'sedang',
+            'problem_cause'          => "Jadwal servis preventif rutin ({$schedule->frequency_months} bulanan) telah jatuh tempo pada tanggal " . ($schedule->next_due_date ? Carbon::parse($schedule->next_due_date)->format('d M Y') : 'hari ini') . ". Perlu perawatan berkala untuk menjaga performa fasilitas.",
+            'action_plan'            => $actionPlan,
+            'estimated_cost'         => $estimatedCost,
         ]);
+
+        // Inisialisasi target SLO
+        $this->slo->initializeSlo($ticket);
+
+        $this->audit->log([
+            'module'      => 'pemeliharaan',
+            'record_id'   => $ticket->id,
+            'user_id'     => $user->id,
+            'role'        => $user->role,
+            'action'      => 'TRIGGER_PREVENTIVE',
+            'description' => "{$user->name} menerbitkan tiket servis preventif #{$ticket->id} untuk fasilitas {$schedule->facility_name}.",
+            'new_values'  => $ticket->toArray(),
+        ], $request);
+
+        return response()->json([
+            'success'   => true,
+            'message'   => "Tiket servis preventif #{$ticket->id} berhasil diterbitkan dan masuk antrean proses.",
+            'ticket_id' => $ticket->id,
+            'data'      => $ticket,
+        ], 201);
     }
 }

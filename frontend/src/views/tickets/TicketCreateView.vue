@@ -49,6 +49,8 @@
           </div>
           <SmartCascadingLocation
             v-model:unitId="form.unit_id"
+            v-model:roomId="form.room_id"
+            v-model:isCustomLocation="form.is_custom_location"
             v-model:locationName="form.location_name"
             v-model:specificLoc="form.specific_location"
           />
@@ -95,11 +97,14 @@
               </div>
               <div>
                 <label class="form-label">Tingkat Urgensi <span class="req">*</span></label>
-                <select v-model="form.urgency_level" class="form-input">
-                  <option value="rendah">🟢 Rendah — Tidak mengganggu operasional</option>
-                  <option value="sedang">🟡 Sedang — Mengganggu namun masih bisa dipakai</option>
-                  <option value="tinggi_darurat">🔴 Darurat — Harus segera ditangani</option>
-                </select>
+                <SearchableSelect
+                  v-model="form.urgency_level"
+                  :options="urgencyDetailedOptions"
+                  :clearable="false"
+                  required
+                  placeholder="Pilih tingkat urgensi..."
+                  no-data-text="Urgensi tidak ditemukan"
+                />
               </div>
               <div>
                 <label class="form-label">Estimasi Biaya Perbaikan (Rp)</label>
@@ -133,11 +138,14 @@
               </div>
               <div>
                 <label class="form-label">Tingkat Urgensi <span class="req">*</span></label>
-                <select v-model="form.urgency_level" class="form-input">
-                  <option value="rendah">🟢 Rendah</option>
-                  <option value="sedang">🟡 Sedang</option>
-                  <option value="tinggi_darurat">🔴 Darurat / Prioritas Tinggi</option>
-                </select>
+                <SearchableSelect
+                  v-model="form.urgency_level"
+                  :options="urgencyProcurementOptions"
+                  :clearable="false"
+                  required
+                  placeholder="Pilih tingkat urgensi..."
+                  no-data-text="Urgensi tidak ditemukan"
+                />
               </div>
               <div>
                 <label class="form-label">Ruangan Tujuan Penerimaan Barang</label>
@@ -174,9 +182,16 @@
                     <td><input v-model="item.item_description" type="text" class="table-input" placeholder="Nama barang & spek" required /></td>
                     <td><input v-model.number="item.quantity" type="number" min="1" class="table-input" @input="calcSubtotal(idx)" /></td>
                     <td>
-                      <select v-model="item.unit_metric" class="table-input">
-                        <option>Unit</option><option>Pcs</option><option>Set</option><option>Buah</option><option>Meter</option><option>Kg</option><option>Rim</option><option>Pak</option>
-                      </select>
+                      <SearchableSelect
+                        v-model="item.unit_metric"
+                        :options="itemMetricOptions"
+                        size="table"
+                        :clearable="false"
+                        :show-error-message="false"
+                        menu-min-width="150px"
+                        placeholder="Satuan..."
+                        required
+                      />
                     </td>
                     <td><input v-model.number="item.estimated_unit_price" type="number" min="0" step="1000" class="table-input" @input="calcSubtotal(idx)" placeholder="0" /></td>
                     <td class="subtotal-cell">{{ formatRp(item.estimated_subtotal) }}</td>
@@ -212,53 +227,63 @@
               <span class="form-section-num">2</span>
               <div><h3 class="form-section-title">Lokasi Asal & Tujuan Pemindahan</h3></div>
             </div>
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">Unit Asal <span class="req">*</span></label>
-                <!-- Kepsek: unit terkunci (read-only) -->
-                <div v-if="isUnitLocked" class="mutasi-unit-locked">
-                  <span>🏢</span>
-                  <span class="mutasi-unit-name">{{ units.find(u => u.id == form.unit_id)?.name || '...' }}</span>
-                  <span title="Unit dikunci sesuai akun Anda">🔒</span>
+            <div class="mutasi-pair-grid">
+              <div class="mutasi-pair-box">
+                <div class="mutasi-pair-title">📤 Lokasi Asal Aset</div>
+                <div>
+                  <label class="form-label">Unit Asal <span class="req">*</span></label>
+                  <!-- Kepsek: unit terkunci (read-only) -->
+                  <div v-if="isUnitLocked" class="mutasi-unit-locked">
+                    <span>🏢</span>
+                    <span class="mutasi-unit-name">{{ units.find(u => u.id == form.unit_id)?.name || '...' }}</span>
+                    <span title="Unit dikunci sesuai akun Anda">🔒</span>
+                  </div>
+                  <!-- Role lain: dropdown (ASP terbatas pada wilayah kerjanya) -->
+                  <SearchableSelect
+                    v-else
+                    v-model="form.unit_id"
+                    :options="sourceUnitOptions"
+                    placeholder="-- Ketik atau pilih Unit Asal --"
+                    no-data-text="Unit asal tidak ditemukan"
+                    required
+                    @change="onSourceUnitChange"
+                  />
                 </div>
-                <!-- Role lain: dropdown (ASP terbatas pada wilayah kerjanya) -->
-                <select v-else v-model="form.unit_id" class="form-input" @change="form.location_name = ''">
-                  <option value="">-- Pilih Unit Asal --</option>
-                  <option v-for="u in sourceUnits" :key="u.id" :value="u.id">{{ u.name }}</option>
-                </select>
-              </div>
-              <div>
-                <label class="form-label">Ruangan / Lokasi Asal <span class="req">*</span></label>
-                <div class="mutasi-loc-wrap" :class="{ 'disabled-wrap': !form.unit_id }">
-                  <span class="mutasi-loc-icon">📍</span>
-                  <input
-                    v-model="form.location_name"
-                    type="text"
-                    class="form-input mutasi-loc-input"
-                    :placeholder="form.unit_id ? 'Cth: Lab Komputer Lt.2, Ruang Guru...' : 'Pilih unit asal dahulu'"
-                    maxlength="150"
-                    :disabled="!form.unit_id"
+                <div>
+                  <RoomSelectorField
+                    :unit-id="form.unit_id"
+                    v-model:room-id="form.room_id"
+                    v-model:is-custom-location="form.is_custom_location"
+                    v-model:location-name="form.location_name"
+                    label="Ruangan / Lokasi Asal"
+                    placeholder-custom="Cth: Gudang Luar Asal, Halaman Barat..."
+                    compact
                   />
                 </div>
               </div>
-              <div>
-                <label class="form-label">Unit Tujuan <span class="req">*</span></label>
-                <select v-model="form.target_unit_id" class="form-input">
-                  <option value="">-- Pilih Unit Tujuan --</option>
-                  <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
-                </select>
-              </div>
-              <div>
-                <label class="form-label">Ruangan / Lokasi Tujuan <span class="req">*</span></label>
-                <div class="mutasi-loc-wrap" :class="{ 'disabled-wrap': !form.target_unit_id }">
-                  <span class="mutasi-loc-icon">🎯</span>
-                  <input
-                    v-model="form.target_location_name"
-                    type="text"
-                    class="form-input mutasi-loc-input"
-                    :placeholder="form.target_unit_id ? 'Cth: Aula Utama, Ruang Kelas B3...' : 'Pilih unit tujuan dahulu'"
-                    maxlength="150"
-                    :disabled="!form.target_unit_id"
+
+              <div class="mutasi-pair-box">
+                <div class="mutasi-pair-title">📥 Lokasi Tujuan Pemindahan</div>
+                <div>
+                  <label class="form-label">Unit Tujuan <span class="req">*</span></label>
+                  <SearchableSelect
+                    v-model="form.target_unit_id"
+                    :options="targetUnitOptions"
+                    placeholder="-- Ketik atau pilih Unit Tujuan --"
+                    no-data-text="Unit tujuan tidak ditemukan"
+                    required
+                    @change="onTargetUnitChange"
+                  />
+                </div>
+                <div>
+                  <RoomSelectorField
+                    :unit-id="form.target_unit_id"
+                    v-model:room-id="form.target_room_id"
+                    v-model:is-custom-location="form.is_custom_target_location"
+                    v-model:location-name="form.target_location_name"
+                    label="Ruangan / Lokasi Tujuan"
+                    placeholder-custom="Cth: Area Penempatan Sementara..."
+                    compact
                   />
                 </div>
               </div>
@@ -281,11 +306,13 @@
               </div>
               <div>
                 <label class="form-label">Tingkat Urgensi</label>
-                <select v-model="form.urgency_level" class="form-input">
-                  <option value="rendah">🟢 Rendah</option>
-                  <option value="sedang">🟡 Sedang</option>
-                  <option value="tinggi_darurat">🔴 Segera / Mendesak</option>
-                </select>
+                <SearchableSelect
+                  v-model="form.urgency_level"
+                  :options="urgencyMutationOptions"
+                  :clearable="false"
+                  placeholder="Pilih tingkat urgensi..."
+                  no-data-text="Urgensi tidak ditemukan"
+                />
               </div>
             </div>
           </section>
@@ -318,10 +345,16 @@
                     <td><input v-model="item.item_description" type="text" class="table-input" placeholder="Nama barang" required /></td>
                     <td><input v-model.number="item.quantity" type="number" min="1" class="table-input" /></td>
                     <td>
-                      <select v-model="item.condition_status" class="table-input">
-                        <option value="baik">✅ Baik</option>
-                        <option value="rusak_ringan">⚠️ Rusak Ringan</option>
-                      </select>
+                      <SearchableSelect
+                        v-model="item.condition_status"
+                        :options="conditionStatusOptions"
+                        size="table"
+                        :clearable="false"
+                        :show-error-message="false"
+                        menu-min-width="175px"
+                        placeholder="Kondisi..."
+                        required
+                      />
                     </td>
                     <td><input v-model="item.item_notes" type="text" class="table-input" placeholder="Opsional" /></td>
                     <td>
@@ -359,11 +392,14 @@
               </div>
               <div :class="form.disposal_action === 'dijual' ? '' : 'col-span-2'">
                 <label class="form-label">Tindakan yang Diusulkan <span class="req">*</span></label>
-                <select v-model="form.disposal_action" class="form-input">
-                  <option value="dimusnahkan">🗑️ Dimusnahkan</option>
-                  <option value="dijual">💰 Dijual / Dilelang</option>
-                  <option value="dialihkan_disumbangkan">🤝 Dialihkan / Disumbangkan</option>
-                </select>
+                <SearchableSelect
+                  v-model="form.disposal_action"
+                  :options="disposalActionOptions"
+                  :clearable="false"
+                  required
+                  placeholder="Pilih tindakan yang diusulkan..."
+                  no-data-text="Tindakan tidak ditemukan"
+                />
               </div>
               <div v-if="form.disposal_action === 'dijual'">
                 <label class="form-label">Estimasi Nilai Sisa / Nilai Lelang (Rp) <span class="req">*</span></label>
@@ -417,8 +453,51 @@ import { useTicketStore } from '@/stores/ticket';
 import { useToast } from '@/composables/useToast';
 import { useAuthStore } from '@/stores/auth';
 import SmartCascadingLocation from '@/components/SmartCascadingLocation.vue';
+import RoomSelectorField from '@/components/RoomSelectorField.vue';
 import ImageCompressorUploader from '@/components/ImageCompressorUploader.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import api from '@/services/api';
+
+const urgencyDetailedOptions = [
+  { value: 'rendah', label: '🟢 Rendah — Tidak mengganggu operasional', keywords: 'rendah hijau' },
+  { value: 'sedang', label: '🟡 Sedang — Mengganggu namun masih bisa dipakai', keywords: 'sedang kuning' },
+  { value: 'tinggi_darurat', label: '🔴 Darurat — Harus segera ditangani', keywords: 'tinggi darurat merah' },
+];
+const urgencyProcurementOptions = [
+  { value: 'rendah', label: '🟢 Rendah', keywords: 'rendah hijau' },
+  { value: 'sedang', label: '🟡 Sedang', keywords: 'sedang kuning' },
+  { value: 'tinggi_darurat', label: '🔴 Darurat / Prioritas Tinggi', keywords: 'tinggi darurat merah' },
+];
+const urgencyMutationOptions = [
+  { value: 'rendah', label: '🟢 Rendah', keywords: 'rendah hijau' },
+  { value: 'sedang', label: '🟡 Sedang', keywords: 'sedang kuning' },
+  { value: 'tinggi_darurat', label: '🔴 Segera / Mendesak', keywords: 'tinggi darurat merah' },
+];
+const itemMetricOptions = ['Unit', 'Pcs', 'Set', 'Buah', 'Meter', 'Kg', 'Rim', 'Pak'];
+const conditionStatusOptions = [
+  { value: 'baik', label: '✅ Baik' },
+  { value: 'rusak_ringan', label: '⚠️ Rusak Ringan' },
+];
+const disposalActionOptions = [
+  { value: 'dimusnahkan', label: '🗑️ Dimusnahkan', keywords: 'musnah buang' },
+  { value: 'dijual', label: '💰 Dijual / Dilelang', keywords: 'jual lelang' },
+  { value: 'dialihkan_disumbangkan', label: '🤝 Dialihkan / Disumbangkan', keywords: 'alih sumbang' },
+];
+
+const sourceUnitOptions = computed(() =>
+  sourceUnits.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  }))
+);
+const targetUnitOptions = computed(() =>
+  units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  }))
+);
 
 const router = useRouter();
 const ticketStore = useTicketStore();
@@ -441,9 +520,9 @@ const procedures = [
 const form = ref({
   procedure_type: 'perbaikan',
   // Lokasi
-  unit_id: '', location_name: '', specific_location: '',
+  unit_id: '', room_id: null, is_custom_location: false, location_name: '', specific_location: '',
   // Mutasi: Tujuan
-  target_unit_id: '', target_location_name: '',
+  target_unit_id: '', target_room_id: null, is_custom_target_location: false, target_location_name: '',
   // Umum
   title: '', urgency_level: 'sedang', problem_cause: '', action_plan: '',
   target_object_category: 'fasilitas_ruangan',
@@ -466,6 +545,20 @@ const sourceUnits = computed(() => {
   return units.value;
 });
 const isSubmitting = ref(false);
+
+const onSourceUnitChange = () => {
+  form.value.room_id = null;
+  if (!form.value.is_custom_location) {
+    form.value.location_name = '';
+  }
+};
+
+const onTargetUnitChange = () => {
+  form.value.target_room_id = null;
+  if (!form.value.is_custom_target_location) {
+    form.value.target_location_name = '';
+  }
+};
 
 function defaultItem() {
   return { inventory_code: '-', item_description: '', quantity: 1, unit_metric: 'Unit', estimated_unit_price: 0, estimated_subtotal: 0, condition_status: 'baik', item_notes: '' };
@@ -549,6 +642,34 @@ const disposalDestinationPlaceholder = computed(() => {
 });
 
 const submitTicket = async () => {
+  // Validasi unit & ruangan/lokasi
+  if (!form.value.unit_id) {
+    toast.error('Unit kerja wajib dipilih.', 'Validasi Gagal');
+    return;
+  }
+  if (!form.value.is_custom_location && !form.value.room_id) {
+    toast.error('Silakan pilih Ruangan Terdaftar atau klik Di Luar Terdaftar (Lain-lain).', 'Validasi Gagal');
+    return;
+  }
+  if (form.value.is_custom_location && !form.value.location_name?.trim()) {
+    toast.error('Nama ruangan/lokasi wajib diisi pada mode Di Luar Terdaftar (Lain-lain).', 'Validasi Gagal');
+    return;
+  }
+  if (form.value.procedure_type === 'mutasi') {
+    if (!form.value.target_unit_id) {
+      toast.error('Unit tujuan mutasi wajib dipilih.', 'Validasi Gagal');
+      return;
+    }
+    if (!form.value.is_custom_target_location && !form.value.target_room_id) {
+      toast.error('Silakan pilih Ruangan Tujuan Terdaftar atau klik Di Luar Terdaftar (Lain-lain).', 'Validasi Gagal');
+      return;
+    }
+    if (form.value.is_custom_target_location && !form.value.target_location_name?.trim()) {
+      toast.error('Nama ruangan/lokasi tujuan wajib diisi.', 'Validasi Gagal');
+      return;
+    }
+  }
+
   // Simple validation
   if (!form.value.title.trim()) {
     toast.error('Judul tiket wajib diisi.', 'Validasi Gagal');
@@ -575,6 +696,12 @@ const submitTicket = async () => {
     // Core fields
     const fields = ['procedure_type', 'unit_id', 'location_name', 'specific_location', 'title', 'urgency_level', 'problem_cause', 'action_plan', 'estimated_cost', 'target_object_category', 'item_name', 'inventory_code', 'target_unit_id', 'target_location_name', 'disposal_action', 'disposal_destination_or_notes', 'estimated_salvage_value', 'preventive_schedule_id'];
     fields.forEach(k => { if (form.value[k] !== undefined && form.value[k] !== null) payload.append(k, form.value[k]); });
+    payload.append('is_custom_location', form.value.is_custom_location ? 1 : 0);
+    if (form.value.room_id) payload.append('room_id', form.value.room_id);
+    if (form.value.procedure_type === 'mutasi') {
+      payload.append('is_custom_target_location', form.value.is_custom_target_location ? 1 : 0);
+      if (form.value.target_room_id) payload.append('target_room_id', form.value.target_room_id);
+    }
 
     // Items
     form.value.items.forEach((item, i) => {
@@ -706,9 +833,13 @@ const submitTicket = async () => {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+  flex-wrap: wrap;
   padding-top: 1.5rem;
   border-top: 1px solid var(--border-color);
   margin-top: 0;
+}
+@media (max-width: 600px) {
+  .form-actions > .btn { width: 100%; justify-content: center; }
 }
 .spinner {
   width: 16px; height: 16px;
@@ -718,6 +849,33 @@ const submitTicket = async () => {
   animation: spin 0.7s linear infinite;
   display: inline-block;
 }
+/* ── MUTASI PAIR CARDS ── */
+.mutasi-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+  align-items: start;
+}
+.mutasi-pair-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg, 12px);
+}
+.mutasi-pair-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+}
+@media (max-width: 760px) {
+  .mutasi-pair-grid { grid-template-columns: 1fr; }
+}
+
 /* ── MUTASI LOCATION INPUT ── */
 .mutasi-loc-wrap {
   display: flex;

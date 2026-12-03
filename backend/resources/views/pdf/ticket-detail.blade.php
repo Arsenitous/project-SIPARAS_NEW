@@ -426,8 +426,13 @@
     <td class="info-label">Ruangan / Lokasi</td>
     <td class="info-value">
       {{ $ticket->location_name ?? '—' }}
+      @if($ticket->room)
+        ({{ $ticket->room->area_category === 'area_luar' ? 'Area Luar' : 'Ruangan' }}{{ $ticket->room->floor_level ? ' · ' . $ticket->room->floor_level : '' }})
+      @elseif($ticket->is_custom_location)
+        (Lokasi Lain-lain)
+      @endif
       @if($ticket->specific_location && $ticket->specific_location !== $ticket->location_name)
-        ({{ $ticket->specific_location }})
+        · {{ $ticket->specific_location }}
       @endif
     </td>
   </tr>

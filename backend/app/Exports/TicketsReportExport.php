@@ -34,7 +34,7 @@ class TicketsReportExport implements FromQuery, WithHeadings, WithMapping, Shoul
     public static function buildFilteredQuery(array $filters, $user = null): EloquentBuilder
     {
         return Ticket::query()
-            ->with(['unit', 'user', 'purchaseOrders'])
+            ->with(['unit', 'room', 'user', 'purchaseOrders'])
             ->when($user && $user->role === 'koordinator_ski', fn ($q) => $q->whereHas('unit', fn ($sub) => $sub->where('category', 'persekolahan')))
             ->when($filters['year'] ?? null, fn ($q, $year) => $q->whereYear('created_at', (int) $year))
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->whereMonth('created_at', (int) $month))

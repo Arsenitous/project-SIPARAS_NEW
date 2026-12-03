@@ -67,7 +67,7 @@
           class="status-chip"
           :class="{ 'status-chip--active chip-slo': activeStatusChip === 'slo_alert' }"
           @click="selectStatusChip('slo_alert')"
-          title="Tiket aktif menunggu verifikasi yang mendekati atau melewati target deadline SLO"
+          title="Tiket aktif (antrean/revisi) yang melewati batas target SLO"
         >
           ⏱️ Batas SLO
           <span class="status-chip-badge badge-slo">{{ statusChipCounts.slo_alert }}</span>
@@ -137,48 +137,63 @@
           </div>
         </div>
         <div v-else class="toolbar-filter-item">
-          <select v-model="filterUnit" class="form-input toolbar-select" @change="currentPage = 1">
-            <option value="">{{ isAsp ? 'Semua Unit Wilayah' : (isKoorSki ? 'Semua Unit SKI (12 Sekolah)' : 'Semua Unit (14 Unit)') }}</option>
-            <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-          </select>
+          <SearchableSelect
+            v-model="filterUnit"
+            :options="unitFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="190px"
+            placeholder="Ketik atau pilih unit..."
+            no-data-text="Unit tidak ditemukan"
+            @change="currentPage = 1"
+          />
         </div>
 
         <!-- Filter Urgensi -->
         <div class="toolbar-filter-item">
-          <select v-model="filterUrgency" class="form-input toolbar-select" @change="currentPage = 1">
-            <option value="">Semua Urgensi</option>
-            <option value="rendah">🟢 Rendah</option>
-            <option value="sedang">🟡 Sedang</option>
-            <option value="tinggi_darurat">🔴 Darurat</option>
-          </select>
+          <SearchableSelect
+            v-model="filterUrgency"
+            :options="urgencyFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="170px"
+            placeholder="Ketik / pilih urgensi..."
+            no-data-text="Urgensi tidak ditemukan"
+            @change="currentPage = 1"
+          />
         </div>
 
         <!-- Filter Status -->
         <div class="toolbar-filter-item">
-          <select v-model="filterStatus" class="form-input toolbar-select" @change="currentPage = 1">
-            <option value="">Semua Status</option>
-            <option value="submitted_to_asp">Menunggu Review ASP</option>
-            <option value="submitted_to_kd">Menunggu Approval KD</option>
-            <option value="revision_required">Perlu Revisi</option>
-            <option value="approved">Disetujui</option>
-            <option value="in_progress">Diproses</option>
-            <option value="completed">Selesai</option>
-            <option value="signed_archived">Arsip BAST</option>
-            <option value="rejected">Ditolak</option>
-          </select>
+          <SearchableSelect
+            v-model="filterStatus"
+            :options="statusFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="195px"
+            placeholder="Ketik / pilih status..."
+            no-data-text="Status tidak ditemukan"
+            @change="currentPage = 1"
+          />
         </div>
 
         <!-- Shortcut Sort -->
         <div class="toolbar-filter-item">
-          <select v-model="sortPreset" class="form-input toolbar-select" @change="onSortPresetChange">
-            <option value="created_at_desc">📅 Tanggal Terbaru</option>
-            <option value="created_at_asc">📅 Tanggal Terlama</option>
-            <option value="title_asc">🔤 Judul A — Z</option>
-            <option value="title_desc">🔤 Judul Z — A</option>
-            <option value="id_asc">🔢 ID Terkecil</option>
-            <option value="id_desc">🔢 ID Terbesar</option>
-            <option value="urgency_desc">⚡ Urgensi Tertinggi</option>
-          </select>
+          <SearchableSelect
+            v-model="sortPreset"
+            :options="sortPresetOptions"
+            size="sm"
+            :clearable="false"
+            :clear-model-on-invalid="false"
+            :show-error-message="false"
+            menu-min-width="195px"
+            placeholder="Urutkan..."
+            no-data-text="Opsi urutan tidak ada"
+            @change="onSortPresetChange"
+          />
         </div>
 
         <!-- Reset Button -->
@@ -268,7 +283,7 @@
                   {{ sortBy === 'created_at' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
                 </span>
               </th>
-              <th style="text-align:center;width:82px;">Aksi</th>
+              <th style="text-align:center;min-width:96px;">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -318,18 +333,18 @@
               <td style="text-align:center;" @click.stop>
                 <div style="display:inline-flex;align-items:center;gap:0.375rem;justify-content:center;">
                   <button
-                    class="btn btn-outline btn-xs"
+                    class="btn btn-primary btn-sm"
                     @click="$router.push(`/tickets/${ticket.id}`)"
                     title="Lihat Detail"
                   >Buka</button>
                   <button
                     v-if="canDeleteTicket(ticket, authStore.user)"
-                    class="btn btn-outline btn-xs"
+                    class="btn btn-outline btn-sm"
                     @click="handleDeleteTicket(ticket)"
                     title="Hapus Tiket"
-                    style="color:var(--color-error);border-color:var(--color-error-border);"
+                    style="color:var(--color-error);border-color:var(--color-error-border);padding:0.375rem 0.5rem;"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;margin-right:0;">
                       <polyline points="3 6 5 6 21 6"/>
                       <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
                     </svg>
@@ -349,12 +364,17 @@
         <div class="pagination-controls">
           <div class="per-page-wrap">
             <span style="font-size:0.78rem;color:var(--text-muted);">Tampilkan:</span>
-            <select v-model="perPageOption" class="form-input per-page-select" @change="currentPage = 1">
-              <option :value="10">10</option>
-              <option :value="25">25</option>
-              <option :value="50">50</option>
-              <option :value="100">100</option>
-            </select>
+            <SearchableSelect
+              v-model="perPageOption"
+              :options="perPageSelectOptions"
+              size="compact"
+              :clearable="false"
+              :clear-model-on-invalid="false"
+              :show-error-message="false"
+              menu-min-width="140px"
+              style="width:76px;"
+              @change="currentPage = 1"
+            />
           </div>
           <div v-if="totalPages > 1" class="page-nav">
             <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">‹ Sebelumnya</button>
@@ -376,13 +396,54 @@ import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
 import { canDeleteTicket } from '@/utils/ticketWorkflow';
 import { computeSloMeta } from '@/utils/sloFormat';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import api from '@/services/api';
 import { downloadApiFile } from '@/utils/downloadFile';
 
+const perPageSelectOptions = [10, 25, 50, 100].map((v) => ({ value: v, label: String(v) }));
+const urgencyFilterOptions = [
+  { value: '', label: 'Semua Urgensi' },
+  { value: 'rendah', label: '🟢 Rendah', keywords: 'rendah hijau' },
+  { value: 'sedang', label: '🟡 Sedang', keywords: 'sedang kuning' },
+  { value: 'tinggi_darurat', label: '🔴 Darurat', keywords: 'tinggi darurat merah' },
+];
+const statusFilterOptions = [
+  { value: '', label: 'Semua Status' },
+  { value: 'submitted_to_asp', label: 'Menunggu Review ASP' },
+  { value: 'submitted_to_kd', label: 'Menunggu Approval KD' },
+  { value: 'revision_required', label: 'Perlu Revisi' },
+  { value: 'approved', label: 'Disetujui' },
+  { value: 'in_progress', label: 'Diproses' },
+  { value: 'completed', label: 'Selesai' },
+  { value: 'signed_archived', label: 'Arsip BAST' },
+  { value: 'rejected', label: 'Ditolak' },
+];
+const sortPresetOptions = [
+  { value: 'created_at_desc', label: '📅 Tanggal Terbaru', keywords: 'terbaru desc' },
+  { value: 'created_at_asc', label: '📅 Tanggal Terlama', keywords: 'terlama asc' },
+  { value: 'title_asc', label: '🔤 Judul A — Z', keywords: 'judul az ascending' },
+  { value: 'title_desc', label: '🔤 Judul Z — A', keywords: 'judul za descending' },
+  { value: 'id_asc', label: '🔢 ID Terkecil', keywords: 'id kecil' },
+  { value: 'id_desc', label: '🔢 ID Terbesar', keywords: 'id besar' },
+  { value: 'urgency_desc', label: '⚡ Urgensi Tertinggi', keywords: 'urgensi darurat' },
+];
+
+const unitFilterOptions = computed(() => [
+  {
+    value: '',
+    label: isAsp.value ? 'Semua Unit Wilayah' : (isKoorSki.value ? 'Semua Unit SKI (12 Sekolah)' : 'Semua Unit (14 Unit)'),
+  },
+  ...units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  })),
+]);
+
 const getSloMeta = (ticket) => computeSloMeta(ticket);
 const isSloAlertTicket = (t) =>
-  ['submitted_to_asp', 'submitted_to_kd'].includes(t.status) &&
-  ['breached', 'warning'].includes(computeSloMeta(t).state);
+  ['submitted_to_asp', 'submitted_to_kd', 'revision_required'].includes(t.status) &&
+  computeSloMeta(t).state === 'breached';
 
 const authStore = useAuthStore();
 const ticketStore = useTicketStore();
@@ -1039,9 +1100,28 @@ const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'num
   font-size: 0.7rem; font-weight: 700; white-space: nowrap;
 }
 .slo-ok       { background: #dcfce7; color: #15803d; }
-.slo-warning  { background: #fef3c7; color: #92400e; }
 .slo-breached { background: #fee2e2; color: #991b1b; }
-.slo-paused   { background: #f3e8ff; color: #7e22ce; }
+.slo-revision { background: #ede9fe; color: #6d28d9; }
 .slo-met      { background: #dbeafe; color: #1e40af; }
 .slo-none     { background: #f1f5f9; color: #94a3b8; }
+
+@media (max-width: 640px) {
+  .table-toolbar {
+    padding: 0.75rem 1rem;
+  }
+  .toolbar-search {
+    min-width: 100%;
+  }
+  .toolbar-filter-item {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .reset-filter-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .table-pagination {
+    padding: 0.75rem 1rem;
+  }
+}
 </style>

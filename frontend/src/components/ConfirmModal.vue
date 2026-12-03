@@ -1,8 +1,9 @@
 <template>
   <teleport to="body">
     <transition name="modal">
-      <div v-if="confirmState.isOpen" class="modal-overlay" @click.self="onCancel">
+      <div v-if="confirmState.isOpen" class="modal-overlay">
         <div class="modal-card" role="dialog" aria-modal="true" :aria-labelledby="`modal-title`">
+          <button type="button" class="modal-close-x" @click="onCancel" aria-label="Tutup" title="Tutup">✕</button>
           <!-- Icon -->
           <div class="modal-icon-wrap" :class="`modal-icon-${confirmState.type}`">
             <svg v-if="confirmState.type === 'danger'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -52,6 +53,7 @@ const { confirmState, onConfirm, onCancel } = useConfirm();
 }
 
 .modal-card {
+  position: relative;
   background: var(--bg-card, #fff);
   border-radius: 20px;
   padding: 2rem;
@@ -63,6 +65,30 @@ const { confirmState, onConfirm, onCancel } = useConfirm();
   flex-direction: column;
   align-items: center;
   gap: 0;
+}
+
+.modal-close-x {
+  position: absolute;
+  top: 0.875rem;
+  right: 0.875rem;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-page, #f1f5f9);
+  color: var(--text-muted, #64748b);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.modal-close-x:hover {
+  background: var(--border-color, #e2e8f0);
+  color: var(--text-primary, #0f172a);
 }
 
 .modal-icon-wrap {

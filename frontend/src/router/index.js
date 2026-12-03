@@ -20,6 +20,11 @@ const routes = [
         component: () => import('@/views/DashboardDispatcher.vue')
       },
       {
+        path: 'notifications',
+        name: 'notifications-inbox',
+        component: () => import('@/views/notifications/NotificationsView.vue')
+      },
+      {
         path: 'tickets',
         name: 'all-tickets',
         component: () => import('@/views/tickets/AllTicketsView.vue'),
@@ -77,6 +82,12 @@ const routes = [
         path: 'master-data/units',
         name: 'master-units',
         component: () => import('@/views/master/MasterUnitView.vue'),
+        meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras'] }
+      },
+      {
+        path: 'master-data/rooms',
+        name: 'master-rooms',
+        component: () => import('@/views/master/MasterRoomView.vue'),
         meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras'] }
       },
       {

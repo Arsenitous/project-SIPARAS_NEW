@@ -377,7 +377,7 @@ class DocumentExportTest extends TestCase
         ]);
         $this->ticket->update(['preventive_schedule_id' => $schedule->id]);
 
-        // 1. Generate BAST
+        // 1. Generate BAST (tiket ini punya PO di setUp -> memakai vendor PO)
         $gen = $this->actingAs($this->adminUser)->postJson('/api/v1/bast-documents/generate', [
             'ticket_id'     => $this->ticket->id,
             'handover_date' => '2026-11-11',
@@ -385,10 +385,11 @@ class DocumentExportTest extends TestCase
         ]);
         $gen->assertStatus(201)->assertJsonPath('success', true);
         $this->assertDatabaseHas('bast_documents', [
-            'ticket_id'   => $this->ticket->id,
-            'bast_type'   => 'perbaikan',
-            'status'      => 'pending_signature',
-            'actual_cost' => 750000,
+            'ticket_id'               => $this->ticket->id,
+            'bast_type'               => 'perbaikan',
+            'status'                  => 'pending_signature',
+            'executor_or_vendor_name' => $this->vendor->name,
+            'actual_cost'             => 750000,
         ]);
 
         // 2. Download BAST PDF
@@ -687,6 +688,73 @@ class DocumentExportTest extends TestCase
         $listRes->assertStatus(200);
         $ids = collect($listRes->json('data'))->pluck('id');
         $this->assertTrue($ids->contains($this->ticket->id));
+    }
+
+    public function test_bast_uses_po_vendor_only_when_po_exists_and_reverts_when_draft_po_deleted(): void
+    {
+        $schedule = PreventiveSchedule::create([
+            'unit_id'           => $this->unitA->id,
+            'location_name'     => 'Ruang Guru',
+            'facility_name'     => 'AC Split Panasonic 2 PK',
+            'frequency_months'  => 3,
+            'last_service_date' => '2026-01-01',
+            'default_vendor_id' => $this->vendor->id,
+        ]);
+
+        $prevTicket = Ticket::create([
+            'unit_id'                => $this->unitA->id,
+            'location_name'          => 'Ruang Guru',
+            'user_id'                => $this->kepsekA->id,
+            'preventive_schedule_id' => $schedule->id,
+            'procedure_type'         => 'pemeliharaan',
+            'routing_path'           => 'jalur_3_temuan_asp',
+            'title'                  => 'Servis Rutin AC Split',
+            'urgency_level'          => 'sedang',
+            'estimated_cost'         => 650000,
+            'asp_approval_status'    => 'bypass',
+            'kd_approval_status'     => 'approved',
+            'kd_approval_by'         => $this->kdUser->id,
+            'status'                 => 'approved',
+        ]);
+
+        // Simulasikan BAST yang sempat menyimpan defaultVendor usang saat belum ada PO: downloadPdf wajib memulihkan ke Tim Internal Sarpras
+        $bast = BastDocument::create([
+            'ticket_id'               => $prevTicket->id,
+            'bast_type'               => 'pemeliharaan',
+            'handover_date'           => '2026-12-02',
+            'executor_or_vendor_name' => $this->vendor->name,
+            'actual_cost'             => 650000,
+            'status'                  => 'pending_signature',
+            'created_by'              => $this->kdUser->id,
+        ]);
+
+        $this->actingAs($this->kdUser)->get("/api/v1/bast-documents/{$prevTicket->id}/pdf")->assertStatus(200);
+        $this->assertSame('Tim Internal Sarpras', $bast->fresh()->executor_or_vendor_name);
+
+        // Buat draf PO -> pastikan saat draf PO dihapus, BAST kembali ke Tim Internal Sarpras
+        $po = PurchaseOrder::create([
+            'ticket_id'            => $prevTicket->id,
+            'unit_id'              => $this->unitA->id,
+            'year'                 => now()->year,
+            'vendor_name_snapshot' => 'CV. Mitra Servis AC',
+            'is_incidental_vendor' => true,
+            'subtotal'             => 600000,
+            'discount_amount'      => 0,
+            'grand_total'          => 600000,
+            'terbilang_text'       => '(Enam Ratus Ribu Rupiah)',
+            'po_status'            => 'draft',
+            'created_by'           => $this->kdUser->id,
+        ]);
+
+        // Generate ulang saat ada PO aktif -> mengikuti vendor PO
+        $this->actingAs($this->kdUser)->postJson('/api/v1/bast-documents/generate', [
+            'ticket_id' => $prevTicket->id,
+        ])->assertStatus(201);
+        $this->assertSame('CV. Mitra Servis AC', $bast->fresh()->executor_or_vendor_name);
+
+        // Hapus draf PO -> BAST otomatis kembali ke Tim Internal Sarpras
+        $this->actingAs($this->kdUser)->deleteJson("/api/v1/purchase-orders/{$po->id}")->assertStatus(200);
+        $this->assertSame('Tim Internal Sarpras', $bast->fresh()->executor_or_vendor_name);
     }
 }
 

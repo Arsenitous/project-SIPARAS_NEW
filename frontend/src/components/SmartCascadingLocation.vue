@@ -1,66 +1,62 @@
 <template>
   <div class="scloc-wrapper">
-    <!-- Unit Selector -->
+    <!-- Step A: Unit Operasional -->
     <div class="scloc-field">
       <label class="scloc-label">
         Unit Kerja <span class="scloc-req">*</span>
       </label>
-      <div class="scloc-select-wrap" :class="{ focused: unitFocused, locked: isUnitLocked }">
-        <span class="scloc-icon">🏢</span>
-
-        <!-- Jika unit terkunci (kepsek / dept_ygpkb) → tampilkan read-only -->
-        <template v-if="isUnitLocked">
-          <span class="scloc-locked-text">{{ lockedUnitName }}</span>
-          <span class="scloc-lock-badge" title="Unit dikunci sesuai akun Anda">🔒</span>
-          <input type="hidden" :value="selectedUnit" />
-        </template>
-
-        <!-- Jika bebas → tampilkan dropdown -->
-        <template v-else>
-          <select
-            v-model="selectedUnit"
-            @change="handleUnitChange"
-            @focus="unitFocused = true"
-            @blur="unitFocused = false"
-            class="scloc-select"
-            required
-          >
-            <option value="" disabled>— Pilih Unit Kerja —</option>
-            <option v-for="unit in units" :key="unit.id" :value="unit.id">
-              {{ unit.name }}
-            </option>
-          </select>
-          <span class="scloc-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-          <span v-if="isLoadingUnits" class="scloc-loader"></span>
-        </template>
+      <!-- Jika unit terkunci (kepsek / dept_ygpkb) → tampilkan read-only -->
+      <div v-if="isUnitLocked" class="scloc-select-wrap locked">
+        <span class="scloc-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l8-4v18" />
+            <path d="M19 21V11l-6-4" />
+            <path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01" />
+          </svg>
+        </span>
+        <span class="scloc-locked-text">{{ lockedUnitName }}</span>
+        <span class="scloc-lock-badge" title="Unit dikunci sesuai akun Anda">🔒</span>
+        <input type="hidden" :value="selectedUnit" />
       </div>
-      <p v-if="isUnitLocked" class="scloc-hint">Unit terkunci sesuai akun yang login.</p>
+
+      <!-- Jika bebas → dropdown ketik-able -->
+      <template v-else>
+        <SearchableSelect
+          v-model="selectedUnit"
+          :options="unitOptions"
+          :disabled="isLoadingUnits"
+          :placeholder="isLoadingUnits ? 'Memuat daftar unit...' : '— Ketik atau pilih Unit Kerja —'"
+          no-data-text="Unit kerja tidak ditemukan"
+          required
+          @change="handleUnitChange"
+        >
+          <template #prefix>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;">
+              <path d="M3 21h18" />
+              <path d="M5 21V7l8-4v18" />
+              <path d="M19 21V11l-6-4" />
+              <path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01" />
+            </svg>
+          </template>
+        </SearchableSelect>
+      </template>
+      <p v-if="isUnitLocked" class="scloc-hint">🔒 Unit kerja terkunci otomatis sesuai akun Anda.</p>
       <p v-else-if="isAspWilayah" class="scloc-hint">📍 Terbatas pada unit di wilayah kerja ASP Anda.</p>
     </div>
 
-    <!-- Lokasi / Ruangan (FREE TEXT) -->
+    <!-- Step B: Pemilih Ruangan 2-Mode (Terdaftar vs Di Luar Terdaftar / Lain-lain) -->
     <div class="scloc-field">
-      <label class="scloc-label">
-        Ruangan / Lokasi <span class="scloc-req">*</span>
-      </label>
-      <div class="scloc-input-wrap" :class="{ focused: locationFocused, disabled: !selectedUnit }">
-        <span class="scloc-icon">📍</span>
-        <input
-          type="text"
-          v-model="locationName"
-          @input="emitChanges"
-          @focus="locationFocused = true"
-          @blur="locationFocused = false"
-          class="scloc-input"
-          :placeholder="selectedUnit ? 'Cth: Lab Komputer Lt.2, Ruang Guru, Aula Utama...' : 'Pilih unit kerja dahulu'"
-          :disabled="!selectedUnit"
-          maxlength="150"
-        />
-        <span v-if="locationName" class="scloc-char-count">{{ locationName.length }}/150</span>
-      </div>
-      <p class="scloc-hint">Ketik nama ruangan atau titik lokasi secara bebas.</p>
+      <RoomSelectorField
+        :unit-id="selectedUnit"
+        :room-id="roomId"
+        :is-custom-location="isCustomLocation"
+        :location-name="locationName"
+        label="Ruangan / Area Lokasi"
+        @update:roomId="val => emit('update:roomId', val)"
+        @update:isCustomLocation="val => emit('update:isCustomLocation', val)"
+        @update:locationName="val => { emit('update:locationName', val); emit('update:specificLoc', val); }"
+      />
     </div>
   </div>
 </template>
@@ -69,24 +65,38 @@
 import { ref, computed, onMounted } from 'vue';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
+import RoomSelectorField from '@/components/RoomSelectorField.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 
 const props = defineProps({
   unitId: [Number, String],
+  roomId: { type: [Number, String], default: null },
+  isCustomLocation: { type: Boolean, default: false },
   locationName: String,
   specificLoc: String,
 });
 
-const emit = defineEmits(['update:unitId', 'update:locationName', 'update:specificLoc']);
+const emit = defineEmits([
+  'update:unitId',
+  'update:roomId',
+  'update:isCustomLocation',
+  'update:locationName',
+  'update:specificLoc',
+]);
 
 const authStore = useAuthStore();
 const units = ref([]);
 const selectedUnit = ref('');
-const locationName = ref(props.locationName || '');
 const isLoadingUnits = ref(false);
-const unitFocused = ref(false);
-const locationFocused = ref(false);
 
-// ── Unit terkunci jika role kepsek atau dept_ygpkb ─────────────────
+const unitOptions = computed(() =>
+  units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  }))
+);
+
 const isUnitLocked = computed(() => {
   const role = authStore.user?.role;
   return (role === 'kepsek' || role === 'dept_ygpkb') && !!authStore.user?.unit_id;
@@ -118,22 +128,20 @@ const fetchUnits = async () => {
 };
 
 const handleUnitChange = () => {
-  emitChanges();
-};
-
-const emitChanges = () => {
   emit('update:unitId', selectedUnit.value);
-  emit('update:locationName', locationName.value);
-  emit('update:specificLoc', locationName.value);
+  emit('update:roomId', null);
+  if (!props.isCustomLocation) {
+    emit('update:locationName', '');
+    emit('update:specificLoc', '');
+  }
 };
 
 onMounted(async () => {
   await fetchUnits();
 
-  // Set unit sesuai login user (untuk kepsek & dept_ygpkb)
   if (isUnitLocked.value) {
     selectedUnit.value = authStore.user.unit_id;
-    emitChanges();
+    emit('update:unitId', selectedUnit.value);
   } else if (props.unitId) {
     selectedUnit.value = props.unitId;
   }
@@ -142,19 +150,15 @@ onMounted(async () => {
 
 <style scoped>
 .scloc-wrapper {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.25rem;
-}
-
-@media (max-width: 600px) {
-  .scloc-wrapper { grid-template-columns: 1fr; }
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
 }
 
 .scloc-field {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 0.42rem;
 }
 
 .scloc-label {
@@ -169,7 +173,6 @@ onMounted(async () => {
   margin-left: 2px;
 }
 
-/* ── Select / Locked Wrapper ── */
 .scloc-select-wrap {
   position: relative;
   display: flex;
@@ -194,16 +197,23 @@ onMounted(async () => {
 }
 
 .scloc-icon {
-  font-size: 1rem;
-  padding: 0 0.125rem 0 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.2rem 0 0.875rem;
+  color: var(--text-muted);
   flex-shrink: 0;
-  user-select: none;
 }
 
-/* Teks saat unit terkunci */
+.scloc-icon svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
 .scloc-locked-text {
   flex: 1;
-  padding: 0.75rem 0.5rem;
+  padding: 0.72rem 0.5rem;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-primary, #1a202c);
@@ -215,7 +225,6 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 
-/* Dropdown */
 .scloc-select {
   flex: 1;
   appearance: none;
@@ -223,7 +232,7 @@ onMounted(async () => {
   background: transparent;
   border: none;
   outline: none;
-  padding: 0.75rem 2.5rem 0.75rem 0.5rem;
+  padding: 0.72rem 2.5rem 0.72rem 0.5rem;
   font-size: 0.9rem;
   font-family: inherit;
   color: var(--text-primary, #1a202c);
@@ -231,9 +240,9 @@ onMounted(async () => {
   width: 100%;
 }
 
-.scloc-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.scloc-select option {
+  color: var(--text-primary, #1a202c);
+  background: var(--bg-card, #ffffff);
 }
 
 .scloc-chevron {
@@ -260,56 +269,6 @@ onMounted(async () => {
   border-top-color: var(--color-primary, #1a3a6b);
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
-}
-
-/* ── Input Wrapper ── */
-.scloc-input-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  background: var(--bg-input, #fff);
-  border: 1.5px solid var(--border-input, #e2e8f0);
-  border-radius: var(--radius-md, 10px);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.scloc-input-wrap.focused {
-  border-color: var(--color-primary, #1a3a6b);
-  box-shadow: 0 0 0 3px rgba(26, 58, 107, 0.12);
-}
-
-.scloc-input-wrap.disabled {
-  background: var(--bg-page, #f7f8fc);
-  opacity: 0.6;
-}
-
-.scloc-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  padding: 0.75rem 0.5rem;
-  font-size: 0.9rem;
-  font-family: inherit;
-  color: var(--text-primary, #1a202c);
-  width: 100%;
-}
-
-.scloc-input::placeholder {
-  color: var(--text-muted, #a0aec0);
-  font-style: italic;
-}
-
-.scloc-input:disabled {
-  cursor: not-allowed;
-}
-
-.scloc-char-count {
-  font-size: 0.7rem;
-  color: var(--text-muted, #a0aec0);
-  padding-right: 0.75rem;
-  flex-shrink: 0;
-  white-space: nowrap;
 }
 
 .scloc-hint {

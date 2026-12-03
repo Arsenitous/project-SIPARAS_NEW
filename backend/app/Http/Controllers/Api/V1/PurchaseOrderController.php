@@ -396,9 +396,24 @@ class PurchaseOrderController extends Controller
      */
     public function uploadScan(Request $request, $id)
     {
-        $request->validate(['scan' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240']);
-        $po   = PurchaseOrder::findOrFail($id);
+        $po   = PurchaseOrder::with('unit')->findOrFail($id);
         $user = $request->user();
+
+        if (!$this->canAccessPo($po, $user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas mengunggah scan PO unit ini.',
+            ], 403);
+        }
+
+        if ($po->po_status === 'draft' || !$po->po_number) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Scan PO hanya dapat diunggah setelah nomor PO resmi diterbitkan.',
+            ], 422);
+        }
+
+        $request->validate(['scan' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240']);
 
         $path = $request->file('scan')->store('po-scans', 'public');
         $po->update(['scan_document_path' => $path, 'po_status' => 'signed_archived']);
@@ -414,5 +429,84 @@ class PurchaseOrderController extends Controller
         ], $request);
 
         return response()->json(['success' => true, 'message' => 'Scan PO berhasil diunggah.', 'data' => $po]);
+    }
+
+    /**
+     * DELETE /purchase-orders/{id} — Hapus Draf PO (khusus status draft & belum terbit nomor resmi)
+     */
+    public function destroy(Request $request, $id)
+    {
+        $po   = PurchaseOrder::with(['unit', 'items'])->findOrFail($id);
+        $user = $request->user();
+
+        if (!$this->canAccessPo($po, $user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas menghapus Draf PO unit ini.',
+            ], 403);
+        }
+
+        if ($po->po_status !== 'draft' || $po->po_number !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya Purchase Order berstatus Draf yang belum memiliki nomor resmi yang dapat dihapus.',
+            ], 422);
+        }
+
+        $snapshot = [
+            'po_id'                => $po->id,
+            'ticket_id'            => $po->ticket_id,
+            'unit_id'              => $po->unit_id,
+            'vendor_name_snapshot' => $po->vendor_name_snapshot,
+            'po_status'            => $po->po_status,
+            'grand_total'          => $po->grand_total,
+        ];
+
+        DB::transaction(function () use ($po) {
+            $ticketId = $po->ticket_id;
+
+            $po->items()->delete();
+            $po->delete();
+
+            if ($ticketId) {
+                $ticket = Ticket::find($ticketId);
+                $remainingPo = PurchaseOrder::where('ticket_id', $ticketId)
+                    ->where('po_status', '!=', 'rejected')
+                    ->first();
+                $hasRemainingPo = PurchaseOrder::where('ticket_id', $ticketId)->exists();
+                $bast = BastDocument::where('ticket_id', $ticketId)->first();
+
+                if ($bast) {
+                    $bast->update([
+                        'executor_or_vendor_name' => $remainingPo?->vendor_name_snapshot ?: 'Tim Internal Sarpras',
+                    ]);
+                }
+
+                if (
+                    $ticket &&
+                    $ticket->status === 'in_progress' &&
+                    $ticket->slo_current_stage !== 'direct_kd' &&
+                    !$hasRemainingPo &&
+                    !$bast
+                ) {
+                    $ticket->update(['status' => 'approved']);
+                }
+            }
+        });
+
+        $this->audit->log([
+            'module'      => 'purchase_order',
+            'record_id'   => $snapshot['po_id'],
+            'user_id'     => $user->id,
+            'role'        => $user->role,
+            'action'      => 'DELETE_DRAFT_PO',
+            'description' => "{$user->name} menghapus Draf PO #{$snapshot['po_id']} ({$snapshot['vendor_name_snapshot']}).",
+            'old_values'  => $snapshot,
+        ], $request);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Draf PO #{$snapshot['po_id']} berhasil dihapus.",
+        ]);
     }
 }

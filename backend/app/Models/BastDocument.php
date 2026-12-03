@@ -36,4 +36,14 @@ class BastDocument extends Model
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
+    /**
+     * Tentukan apakah pelaksana BAST merupakan tim internal Sarpras (tanpa vendor eksternal / PO).
+     */
+    public static function isInternalExecutorName(?string $name): bool
+    {
+        return in_array(strtolower(trim((string) ($name ?? ''))), [
+            '', 'tim internal sarpras', 'internal', 'internal sarpras',
+        ], true);
+    }
 }

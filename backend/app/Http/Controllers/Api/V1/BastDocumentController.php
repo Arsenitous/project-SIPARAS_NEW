@@ -105,7 +105,7 @@ class BastDocumentController extends Controller
         ]);
 
         $user   = $request->user();
-        $ticket = Ticket::with(['unit', 'purchaseOrders', 'preventiveSchedule.defaultVendor'])->findOrFail($validated['ticket_id']);
+        $ticket = Ticket::with(['unit', 'purchaseOrders'])->findOrFail($validated['ticket_id']);
 
         if (!$this->canAccessTicket($ticket, $user)) {
             return response()->json([
@@ -123,15 +123,7 @@ class BastDocumentController extends Controller
 
         $bast = DB::transaction(function () use ($validated, $ticket, $user, $request) {
             $existing = BastDocument::where('ticket_id', $ticket->id)->first();
-            $poVendor = $ticket->purchaseOrders->first()?->vendor_name_snapshot;
-            $existingExecutor = $existing?->executor_or_vendor_name;
-
-            // Jika ada PO resmi, vendor rekanan PO selalu diprioritaskan dibanding fallback internal lama
-            $executor = $validated['executor_or_vendor_name']
-                ?? $poVendor
-                ?? ($existingExecutor && $existingExecutor !== 'Tim Internal Sarpras' ? $existingExecutor : null)
-                ?? $ticket->preventiveSchedule?->defaultVendor?->name
-                ?? 'Tim Internal Sarpras';
+            $executor = $this->resolveBastExecutor($ticket, $validated['executor_or_vendor_name'] ?? null);
 
             $actualCost = array_key_exists('actual_cost', $validated) && $validated['actual_cost'] !== null
                 ? (float) $validated['actual_cost']
@@ -199,7 +191,6 @@ class BastDocumentController extends Controller
         $ticket = Ticket::with([
             'unit', 'targetUnit', 'user', 'items', 'photos',
             'purchaseOrders', 'aspApprovalBy', 'kdApprovalBy', 'bastDocument',
-            'preventiveSchedule.defaultVendor',
         ])->findOrFail($ticket_id);
 
         if (!$this->canAccessTicket($ticket, $request->user())) {
@@ -210,7 +201,7 @@ class BastDocumentController extends Controller
         }
 
         $bast = $ticket->bastDocument;
-        $poVendor = $ticket->purchaseOrders->first()?->vendor_name_snapshot;
+        $expectedExecutor = $this->resolveBastExecutor($ticket);
 
         if (!$bast) {
             if (!in_array($ticket->status, ['approved', 'in_progress', 'completed', 'signed_archived'])) {
@@ -224,15 +215,15 @@ class BastDocumentController extends Controller
                 'ticket_id'               => $ticket->id,
                 'bast_type'               => $ticket->procedure_type,
                 'handover_date'           => $ticket->completed_at?->toDateString() ?? now()->toDateString(),
-                'executor_or_vendor_name' => $poVendor ?? ($ticket->preventiveSchedule?->defaultVendor?->name ?? 'Tim Internal Sarpras'),
+                'executor_or_vendor_name' => $expectedExecutor,
                 'actual_cost'             => $ticket->actual_cost ?? ($ticket->purchaseOrders->sum('grand_total') ?: $ticket->estimated_cost),
                 'general_notes'           => $ticket->action_plan,
                 'status'                  => 'draft',
             ]);
         } else {
-            // Jika tiket memiliki PO rekanan vendor, pastikan BAST yang sudah ada otomatis sinkron dengan nama rekanan PO
-            if ($poVendor && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name) || $bast->executor_or_vendor_name !== $poVendor)) {
-                $bast->executor_or_vendor_name = $poVendor;
+            // Pastikan pelaksana BAST selalu sinkron dengan status PO tiket (atau Tim Internal Sarpras jika belum ada PO)
+            if ($bast->executor_or_vendor_name !== $expectedExecutor) {
+                $bast->executor_or_vendor_name = $expectedExecutor;
                 if ($bast->exists) {
                     $bast->save();
                 }
@@ -242,9 +233,10 @@ class BastDocumentController extends Controller
         $bastType = $bast->bast_type ?? $ticket->procedure_type;
         $bastTitle = $this->getBastTitle($bastType, $ticket);
         $signatories = $this->buildSignatories($ticket, $bast);
+        $isInternalExecutor = BastDocument::isInternalExecutorName($bast->executor_or_vendor_name);
 
         $pdf = Pdf::loadView('pdf.bast_document_pdf', array_merge(
-            compact('ticket', 'bast', 'bastTitle'),
+            compact('ticket', 'bast', 'bastTitle', 'isInternalExecutor'),
             $signatories
         ))
             ->setPaper('a4', 'portrait')
@@ -293,13 +285,7 @@ class BastDocumentController extends Controller
                 ?? $existing?->handover_date?->toDateString()
                 ?? now()->toDateString();
 
-            $poVendor = $ticket->purchaseOrders->first()?->vendor_name_snapshot;
-            $existingExecutor = $existing?->executor_or_vendor_name;
-
-            $executor = $validated['executor_or_vendor_name']
-                ?? $poVendor
-                ?? ($existingExecutor && $existingExecutor !== 'Tim Internal Sarpras' ? $existingExecutor : null)
-                ?? 'Tim Internal Sarpras';
+            $executor = $this->resolveBastExecutor($ticket, $validated['executor_or_vendor_name'] ?? null);
 
             $bast = BastDocument::updateOrCreate(
                 ['ticket_id' => $ticket->id],
@@ -581,9 +567,7 @@ class BastDocumentController extends Controller
         }
 
         // 4. PERBAIKAN & PEMELIHARAAN
-        $isInternal = in_array(strtolower(trim($bast->executor_or_vendor_name ?? '')), [
-            '', 'tim internal sarpras', 'internal', 'internal sarpras'
-        ]);
+        $isInternal = BastDocument::isInternalExecutorName($bast->executor_or_vendor_name);
 
         if ($isInternal) {
             // Jika pekerjaan dilaksanakan secara internal oleh Sarpras
@@ -612,5 +596,24 @@ class BastDocumentController extends Controller
             'signatoryRightName'   => $kdName,
             'signatoryRightRole'   => $kdRole,
         ];
+    }
+
+    /**
+     * Tentukan nama pelaksana BAST secara konsisten:
+     * hanya memakai vendor eksternal jika ada override eksplisit atau PO aktif pada tiket;
+     * selain itu selalu memakai 'Tim Internal Sarpras'.
+     */
+    private function resolveBastExecutor(Ticket $ticket, ?string $override = null): string
+    {
+        $trimmedOverride = is_string($override) ? trim($override) : '';
+        if ($trimmedOverride !== '') {
+            return $trimmedOverride;
+        }
+
+        $activePo = $ticket->purchaseOrders
+            ->first(fn ($po) => $po->po_status !== 'rejected');
+
+        $poVendor = trim((string) ($activePo?->vendor_name_snapshot ?? ''));
+        return $poVendor !== '' ? $poVendor : 'Tim Internal Sarpras';
     }
 }

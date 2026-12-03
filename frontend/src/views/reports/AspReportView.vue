@@ -13,7 +13,7 @@
       </div>
     </div>
 
-    <!-- 2. Top Summary Cards (4 Cards Rekapitulasi) -->
+    <!-- 2. Top Summary Cards (3 Cards Rekapitulasi) -->
     <div class="summary-grid">
       <div class="summary-card summary-card--blue">
         <span class="summary-icon">📋</span>
@@ -43,22 +43,6 @@
             <span v-if="isLoadingSummary" class="spinner-sm"></span>
             <span v-else>{{ previewData?.summary?.aktif ?? 0 }}</span>
           </p>
-          <p v-if="!isLoadingSummary && (previewData?.summary?.biaya_komitmen_po || 0) > 0" class="summary-sub">
-            Komitmen PO/Draf: {{ formatRupiah(previewData.summary.biaya_komitmen_po) }}
-          </p>
-        </div>
-      </div>
-      <div class="summary-card summary-card--accent">
-        <span class="summary-icon">💰</span>
-        <div class="summary-content">
-          <p class="summary-label">Biaya Terserap (Riil)</p>
-          <p class="summary-value summary-value--money">
-            <span v-if="isLoadingSummary" class="spinner-sm"></span>
-            <span v-else>{{ formatRupiah(previewData?.summary?.biaya_total) }}</span>
-          </p>
-          <p v-if="!isLoadingSummary && (previewData?.summary?.biaya_estimasi || 0) > 0" class="summary-sub">
-            Total Est: {{ formatRupiah(previewData.summary.biaya_estimasi) }}
-          </p>
         </div>
       </div>
     </div>
@@ -85,10 +69,14 @@
               <span>1 Tahun Penuh</span>
             </label>
           </div>
-          <select v-model="filterMonth" class="form-input" :disabled="isYearly">
-            <option value="">Semua Bulan (1 Tahun Penuh)</option>
-            <option v-for="(label, idx) in monthLabels" :key="idx" :value="idx + 1">{{ label }}</option>
-          </select>
+          <SearchableSelect
+            v-model="filterMonth"
+            :options="monthSelectOptions"
+            :disabled="isYearly"
+            empty-reset-value=""
+            placeholder="Ketik atau pilih bulan..."
+            no-data-text="Bulan tidak ditemukan"
+          />
           <p v-if="isYearly" class="filter-hint">
             📅 Menampilkan rekapitulasi 1 tahun penuh (Januari – Desember {{ filterYear }}).
           </p>
@@ -97,9 +85,14 @@
         <!-- Periode Tahun -->
         <div class="form-group">
           <label class="form-label">Periode Tahun</label>
-          <select v-model="filterYear" class="form-input">
-            <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}</option>
-          </select>
+          <SearchableSelect
+            v-model="filterYear"
+            :options="yearSelectOptions"
+            :clearable="false"
+            :clear-model-on-invalid="false"
+            placeholder="Pilih tahun..."
+            no-data-text="Tahun tidak ditemukan"
+          />
         </div>
 
         <!-- Unit Sekolah (Role Scoped) -->
@@ -116,10 +109,13 @@
             <p class="filter-hint">🔒 Terkunci khusus untuk unit Anda</p>
           </template>
           <template v-else>
-            <select v-model="filterUnit" class="form-input">
-              <option value="">{{ isAsp ? 'Semua Unit Wilayah' : (role === 'koordinator_ski' ? 'Semua Unit SKI (12 Sekolah)' : 'Semua Unit YGPKB') }}</option>
-              <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-            </select>
+            <SearchableSelect
+              v-model="filterUnit"
+              :options="unitSelectOptions"
+              empty-reset-value=""
+              placeholder="Ketik atau pilih unit..."
+              no-data-text="Unit sekolah tidak ditemukan"
+            />
             <p v-if="isAsp" class="filter-hint">📍 Terbatas pada unit di {{ territoryLabel }}</p>
           </template>
         </div>
@@ -127,14 +123,13 @@
         <!-- Tipe Prosedur -->
         <div class="form-group">
           <label class="form-label">Tipe Prosedur</label>
-          <select v-model="filterProcedure" class="form-input">
-            <option value="">Semua Prosedur</option>
-            <option value="perbaikan">Perbaikan</option>
-            <option value="pengadaan">Pengadaan</option>
-            <option value="mutasi">Mutasi</option>
-            <option value="pemeliharaan">Pemeliharaan</option>
-            <option value="pemutihan">Pemutihan</option>
-          </select>
+          <SearchableSelect
+            v-model="filterProcedure"
+            :options="procedureSelectOptions"
+            empty-reset-value=""
+            placeholder="Ketik atau pilih prosedur..."
+            no-data-text="Prosedur tidak ditemukan"
+          />
         </div>
       </div>
 
@@ -374,12 +369,17 @@
           <div class="pagination-controls">
             <div class="per-page-wrap">
               <span class="per-page-label">Tampilkan:</span>
-              <select v-model="perPageOption" class="form-input per-page-select" @change="currentPage = 1">
-                <option :value="10">10</option>
-                <option :value="25">25</option>
-                <option :value="50">50</option>
-                <option :value="100">100</option>
-              </select>
+              <SearchableSelect
+                v-model="perPageOption"
+                :options="perPageSelectOptions"
+                size="compact"
+                :clearable="false"
+                :clear-model-on-invalid="false"
+                :show-error-message="false"
+                menu-min-width="140px"
+                style="width:76px;"
+                @change="currentPage = 1"
+              />
             </div>
 
             <div v-if="totalPages > 1" class="page-nav">
@@ -410,7 +410,39 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import apiClient from '@/services/api';
+
+const perPageSelectOptions = [10, 25, 50, 100].map((v) => ({ value: v, label: String(v) }));
+const procedureSelectOptions = [
+  { value: '', label: 'Semua Prosedur' },
+  { value: 'perbaikan', label: 'Perbaikan' },
+  { value: 'pengadaan', label: 'Pengadaan' },
+  { value: 'mutasi', label: 'Mutasi' },
+  { value: 'pemeliharaan', label: 'Pemeliharaan' },
+  { value: 'pemutihan', label: 'Pemutihan' },
+];
+
+const monthSelectOptions = computed(() => [
+  { value: '', label: 'Semua Bulan (1 Tahun Penuh)', keywords: 'semua tahun' },
+  ...monthLabels.map((label, idx) => ({ value: idx + 1, label })),
+]);
+
+const yearSelectOptions = computed(() =>
+  yearOptions.value.map((y) => ({ value: y, label: String(y) }))
+);
+
+const unitSelectOptions = computed(() => [
+  {
+    value: '',
+    label: isAsp.value ? 'Semua Unit Wilayah' : (role.value === 'koordinator_ski' ? 'Semua Unit SKI (12 Sekolah)' : 'Semua Unit YGPKB'),
+  },
+  ...units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  })),
+]);
 
 const authStore = useAuthStore();
 const toast = useToast();
@@ -875,7 +907,6 @@ const statusBadge = (s) => ({
 .summary-card--blue   { border-top: 4px solid #3b82f6; }
 .summary-card--green  { border-top: 4px solid #22c55e; }
 .summary-card--yellow { border-top: 4px solid #f59e0b; }
-.summary-card--accent { border-top: 4px solid var(--color-accent, #c8a84b); }
 
 .summary-icon {
   font-size: 2rem;
@@ -904,11 +935,6 @@ const statusBadge = (s) => ({
   color: var(--text-primary);
   line-height: 1.2;
   margin: 0.2rem 0 0;
-}
-
-.summary-value--money {
-  font-size: 1.2rem;
-  color: var(--color-primary);
 }
 
 /* ── 3. Filter Card (Full Width Horizontal) ── */
@@ -1142,12 +1168,6 @@ const statusBadge = (s) => ({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.summary-sub {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  margin-top: 2px;
 }
 
 .cost-ind {

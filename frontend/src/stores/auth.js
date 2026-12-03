@@ -38,17 +38,23 @@ export const useAuthStore = defineStore('auth', {
         this.user = response.data;
         localStorage.setItem('auth_user', JSON.stringify(this.user));
       } catch (error) {
-        this.logout();
+        await this.logout();
       }
     },
     async logout() {
+      const currentToken = this.token;
+      this.token = null;
+      this.user = null;
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('auth_user');
       try {
-        if (this.token) await api.post('/auth/logout');
-      } finally {
-        this.token = null;
-        this.user = null;
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('auth_user');
+        if (currentToken) {
+          await api.post('/auth/logout', {}, {
+            headers: { Authorization: `Bearer ${currentToken}` }
+          });
+        }
+      } catch {
+        // Abaikan error saat logout (mis. token sudah kedaluwarsa atau server restart)
       }
     }
   }

@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 
 class SloConfiguration extends Model
@@ -14,7 +14,9 @@ class SloConfiguration extends Model
         'procedure_type',
         'urgency_level',
         'target_hours',
-        'warning_threshold_pct',
+        'asp_target_hours',
+        'kd_target_hours',
+        'revision_target_hours',
         'description',
         'is_active',
         'created_by',
@@ -23,37 +25,36 @@ class SloConfiguration extends Model
 
     protected $casts = [
         'target_hours'          => 'integer',
-        'warning_threshold_pct' => 'integer',
+        'asp_target_hours'      => 'integer',
+        'kd_target_hours'       => 'integer',
+        'revision_target_hours' => 'integer',
         'is_active'             => 'boolean',
     ];
 
-    // Label tampilan prosedur
     public static array $procedureLabels = [
-        'perbaikan'   => 'Perbaikan',
-        'pengadaan'   => 'Pengadaan',
-        'mutasi'      => 'Mutasi',
-        'pemutihan'   => 'Pemutihan',
-        'pemeliharaan'=> 'Pemeliharaan',
+        'perbaikan'    => 'Perbaikan',
+        'pengadaan'    => 'Pengadaan',
+        'mutasi'       => 'Mutasi',
+        'pemutihan'    => 'Pemutihan',
+        'pemeliharaan' => 'Pemeliharaan',
     ];
 
-    // Label tampilan urgensi
     public static array $urgencyLabels = [
         'tinggi_darurat' => '🔴 Darurat',
         'sedang'         => '🟡 Sedang',
         'rendah'         => '🟢 Rendah',
     ];
 
-    // Scope hanya konfigurasi aktif
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
 
-    // Cache per-request agar pengecekan batch (Dashboard/Notifikasi/List) tidak memicu N+1 query
-    protected static ?array $thresholdCache = null;
-
-    // Helper: dapatkan target jam untuk kombinasi procedure + urgency
-    public static function getTargetHours(string $procedureType, string $urgencyLevel): ?int
+    /**
+     * Ambil target jam SLO untuk tangan/tahap tertentu berdasarkan konfigurasi aktif.
+     * stageKey: asp_review | kd_approval | applicant_revision | direct_kd
+     */
+    public static function getStageTargetHours(string $procedureType, string $urgencyLevel, string $stageKey): ?int
     {
         if (!Schema::hasTable('slo_configurations')) {
             return null;
@@ -64,43 +65,17 @@ class SloConfiguration extends Model
             ->where('urgency_level', $urgencyLevel)
             ->first();
 
-        return $config?->target_hours;
-    }
-
-    /**
-     * Ambil peta warning_threshold_pct seluruh konfigurasi [proc|urgency => pct].
-     */
-    public static function getWarningThresholdMap(): array
-    {
-        if (static::$thresholdCache === null) {
-            if (!Schema::hasTable('slo_configurations')) {
-                static::$thresholdCache = [];
-            } else {
-                static::$thresholdCache = static::query()
-                    ->get(['procedure_type', 'urgency_level', 'warning_threshold_pct'])
-                    ->mapWithKeys(fn ($c) => ["{$c->procedure_type}|{$c->urgency_level}" => (int) $c->warning_threshold_pct])
-                    ->all();
-            }
+        if (!$config) {
+            return null;
         }
 
-        return static::$thresholdCache;
-    }
-
-    /**
-     * Ambil warning_threshold_pct untuk kombinasi prosedur & urgensi (default 75).
-     */
-    public static function getWarningThreshold(string $procedureType, string $urgencyLevel): int
-    {
-        $map = static::getWarningThresholdMap();
-        return $map["{$procedureType}|{$urgencyLevel}"] ?? 75;
-    }
-
-    /**
-     * Reset cache internal setelah update master SLO.
-     */
-    public static function clearCache(): void
-    {
-        static::$thresholdCache = null;
+        return match ($stageKey) {
+            'asp_review'         => (int) $config->asp_target_hours,
+            'kd_approval'        => (int) $config->kd_target_hours,
+            'applicant_revision' => (int) $config->revision_target_hours,
+            'direct_kd'          => (int) $config->kd_target_hours,
+            default              => (int) $config->target_hours,
+        };
     }
 
     public function createdBy()

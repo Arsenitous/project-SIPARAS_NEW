@@ -39,16 +39,16 @@
 
       <!-- Right Panel — Form -->
       <div class="login-panel login-panel--form">
-        <div class="login-form-card">
-          <!-- Mobile logo -->
-          <div class="login-mobile-brand">
-            <img src="/logo-ygpkb.png" alt="YGPKB" class="login-mobile-logo" />
-            <div>
-              <h2 class="login-mobile-title">SIPARAS</h2>
-              <p class="login-mobile-sub">YGPKB</p>
-            </div>
+        <!-- Mobile logo (di luar card agar tidak pernah menutupi form input) -->
+        <div class="login-mobile-brand">
+          <img src="/logo-ygpkb.png" alt="YGPKB" class="login-mobile-logo" />
+          <div>
+            <h2 class="login-mobile-title">SIPARAS</h2>
+            <p class="login-mobile-sub">YGPKB</p>
           </div>
+        </div>
 
+        <div class="login-form-card">
           <div class="login-form-header">
             <h2 class="login-form-title">Selamat Datang 👋</h2>
             <p class="login-form-sub">Masuk ke akun SIPARAS Anda</p>
@@ -416,48 +416,43 @@ const handleLogin = async () => {
 
   .login-panel--brand { display: none; }
 
-  /* Panel form: relative → brand bisa di-absolutekan di atas area biru */
+  /* Panel form: stack brand header di atas card secara normal flow (anti-overlap) */
   .login-panel--form {
     flex: 1;
-    padding-top: 33vh;     /* ← Dorong card putih ke bawah, beri ruang brand */
-    padding-left: 0;
-    padding-right: 0;
-    padding-bottom: 0;
+    padding: 0;
     background: transparent;
     align-items: stretch;
     justify-content: flex-start;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    position: relative;    /* ← Konteks untuk brand absolut */
+    min-height: 100dvh;
+    position: relative;
   }
 
-  /* Brand: absolut di atas area biru, bukan di dalam card putih */
+  /* Brand: normal flow di atas area biru, tidak pernah menutup form */
   .login-mobile-brand {
     display: flex;
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 33vh;
-    min-height: 170px;
+    position: static;
+    width: 100%;
+    padding: 1.75rem 1.25rem 1.35rem;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    z-index: 2;
-    /* background transparan → gradient biru dari .login-page terlihat */
+    gap: 0.45rem;
+    flex-shrink: 0;
+    text-align: center;
   }
 
   .login-mobile-logo {
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
     object-fit: contain;
     filter: brightness(0) invert(1);  /* putih, cocok di atas biru */
   }
 
   .login-mobile-title {
-    font-size: 1.5rem;
+    font-size: 1.45rem;
     font-weight: 800;
     color: #fff;
     letter-spacing: 0.12em;
@@ -466,20 +461,20 @@ const handleLogin = async () => {
 
   .login-mobile-sub {
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.65);
+    color: rgba(255, 255, 255, 0.72);
   }
 
-  /* Card putih: mulai di bawah area brand, mengisi sisa 67vh */
+  /* Card putih: mulai tepat di bawah brand, mengisi sisa tinggi viewport */
   .login-form-card {
     max-width: 100%;
     width: 100%;
     flex: 1;
     background: #fff;
     border-radius: 24px 24px 0 0;
-    padding: 1.75rem 1.5rem 2.5rem;
+    padding: 1.75rem 1.25rem 2.25rem;
     box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.3);
     position: relative;
-    z-index: 3;
+    z-index: 2;
   }
 
   .login-form-header { margin-bottom: 1.25rem; }
@@ -498,9 +493,8 @@ const handleLogin = async () => {
 
 /* Layar sangat kecil (< 380px) */
 @media (max-width: 380px) {
-  .login-panel--form { padding-top: 30vh; }
-  .login-mobile-brand { height: 30vh; min-height: 150px; }
+  .login-mobile-brand { padding: 1.25rem 1rem 1rem; }
   .login-mobile-title { font-size: 1.25rem; }
-  .login-form-card { padding: 1.5rem 1.25rem 2rem; }
+  .login-form-card { padding: 1.5rem 1rem 1.75rem; }
 }
 </style>

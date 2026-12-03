@@ -41,21 +41,31 @@
           <span v-if="tickets.length" class="badge badge-warning">{{ tickets.length }}</span>
         </div>
         <!-- Filter & Search toolbar -->
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-          <select v-model="filterProcedure" class="form-input" style="height:36px;font-size:0.8rem;padding:0 1.5rem 0 0.5rem;width:auto;min-width:130px;">
-            <option value="">Semua Prosedur</option>
-            <option value="perbaikan">Perbaikan</option>
-            <option value="pengadaan">Pengadaan</option>
-            <option value="mutasi">Mutasi</option>
-            <option value="pemeliharaan">Pemeliharaan</option>
-            <option value="pemutihan">Pemutihan</option>
-          </select>
-          <select v-model="filterUrgency" class="form-input" style="height:36px;font-size:0.8rem;padding:0 1.5rem 0 0.5rem;width:auto;min-width:120px;">
-            <option value="">Semua Urgensi</option>
-            <option value="rendah">🟢 Rendah</option>
-            <option value="sedang">🟡 Sedang</option>
-            <option value="tinggi_darurat">🔴 Darurat</option>
-          </select>
+        <div class="asp-filter-bar">
+          <SearchableSelect
+            v-model="filterProcedure"
+            :options="procedureFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="175px"
+            class="asp-filter-select"
+            style="width:165px;"
+            placeholder="Semua Prosedur"
+            no-data-text="Prosedur tidak ditemukan"
+          />
+          <SearchableSelect
+            v-model="filterUrgency"
+            :options="urgencyFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="170px"
+            class="asp-filter-select"
+            style="width:150px;"
+            placeholder="Semua Urgensi"
+            no-data-text="Urgensi tidak ditemukan"
+          />
           <div class="asp-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="asp-search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input v-model="search" type="text" placeholder="Cari judul / unit / ID..." class="asp-search-input" />
@@ -180,12 +190,17 @@
           <div class="pagination-controls">
             <div class="per-page-wrap">
               <span class="per-page-label">Tampilkan:</span>
-              <select v-model="perPageOption" class="form-input per-page-select" @change="currentPage = 1">
-                <option :value="10">10</option>
-                <option :value="25">25</option>
-                <option :value="50">50</option>
-                <option :value="100">100</option>
-              </select>
+              <SearchableSelect
+                v-model="perPageOption"
+                :options="perPageSelectOptions"
+                size="compact"
+                :clearable="false"
+                :clear-model-on-invalid="false"
+                :show-error-message="false"
+                menu-min-width="140px"
+                style="width:76px;"
+                @change="currentPage = 1"
+              />
             </div>
             <div v-if="totalPages > 1" class="page-nav">
               <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">‹ Sebelumnya</button>
@@ -205,6 +220,23 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTicketStore } from '@/stores/ticket';
 import { computeSloMeta } from '@/utils/sloFormat';
+import SearchableSelect from '@/components/SearchableSelect.vue';
+
+const procedureFilterOptions = [
+  { value: '', label: 'Semua Prosedur' },
+  { value: 'perbaikan', label: 'Perbaikan' },
+  { value: 'pengadaan', label: 'Pengadaan' },
+  { value: 'mutasi', label: 'Mutasi' },
+  { value: 'pemeliharaan', label: 'Pemeliharaan' },
+  { value: 'pemutihan', label: 'Pemutihan' },
+];
+const urgencyFilterOptions = [
+  { value: '', label: 'Semua Urgensi' },
+  { value: 'rendah', label: '🟢 Rendah', keywords: 'rendah hijau' },
+  { value: 'sedang', label: '🟡 Sedang', keywords: 'sedang kuning' },
+  { value: 'tinggi_darurat', label: '🔴 Darurat', keywords: 'tinggi darurat merah' },
+];
+const perPageSelectOptions = [10, 25, 50, 100].map((v) => ({ value: v, label: String(v) }));
 
 const ticketStore = useTicketStore();
 const router = useRouter();
@@ -384,6 +416,12 @@ onMounted(() => loadTickets());
   color: var(--text-primary);
 }
 
+.asp-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
 .asp-card-icon { font-size: 1.125rem; }
 
 /* ── Search ── */
@@ -562,9 +600,34 @@ onMounted(() => loadTickets());
   font-size: 0.75rem; font-weight: 700; white-space: nowrap;
 }
 .slo-ok       { background: #dcfce7; color: #15803d; }
-.slo-warning  { background: #fef3c7; color: #92400e; }
 .slo-breached { background: #fee2e2; color: #991b1b; }
-.slo-paused   { background: #f3e8ff; color: #7e22ce; }
+.slo-revision { background: #ede9fe; color: #6d28d9; }
 .slo-met      { background: #dbeafe; color: #1e40af; }
 .slo-none     { background: #f1f5f9; color: #94a3b8; }
+
+@media (max-width: 640px) {
+  .asp-stats {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .asp-card-header {
+    padding: 0.875rem 1rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .asp-filter-bar {
+    width: 100%;
+  }
+  .asp-filter-select {
+    flex: 1 1 140px;
+    width: auto !important;
+  }
+  .asp-search-wrap,
+  .asp-search-input {
+    width: 100%;
+  }
+  .table-pagination {
+    padding: 0.75rem 1rem;
+  }
+}
 </style>

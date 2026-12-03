@@ -18,20 +18,32 @@
           <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input v-model="search" type="text" class="form-input" style="padding-left:2.5rem;" placeholder="Cari kode atau nama unit..." @input="onSearch" />
         </div>
-        <select v-model="filterCategory" class="filter-select" @change="onSearch">
-          <option value="">Semua Kategori</option>
-          <option value="persekolahan">Persekolahan</option>
-          <option value="yayasan">Yayasan</option>
-          <option value="perguruan_tinggi">Perguruan Tinggi</option>
-        </select>
-        <select v-model="filterTerritory" class="filter-select" @change="onSearch">
-          <option value="">Semua Wilayah</option>
-          <option value="kota">Kota</option>
-          <option value="regu">Regu</option>
-          <option value="kubu_raya">Kubu Raya</option>
-          <option value="ibc">IBC</option>
-          <option value="itbss">ITBSS</option>
-        </select>
+        <SearchableSelect
+          v-model="filterCategory"
+          :options="categoryFilterOptions"
+          size="sm"
+          empty-reset-value=""
+          :show-error-message="false"
+          menu-min-width="185px"
+          class="unit-filter-select"
+          style="width:175px;"
+          placeholder="Semua Kategori"
+          no-data-text="Kategori tidak ada"
+          @change="onSearch"
+        />
+        <SearchableSelect
+          v-model="filterTerritory"
+          :options="territoryFilterOptions"
+          size="sm"
+          empty-reset-value=""
+          :show-error-message="false"
+          menu-min-width="165px"
+          class="unit-filter-select"
+          style="width:160px;"
+          placeholder="Semua Wilayah"
+          no-data-text="Wilayah tidak ada"
+          @change="onSearch"
+        />
         <button class="btn btn-outline filter-refresh-btn" @click="reset">
           <span style="font-size:1rem;">↺</span> Refresh
         </button>
@@ -81,8 +93,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(unit, idx) in filtered" :key="unit.id">
-              <td class="row-num">{{ idx + 1 }}</td>
+            <tr v-for="(unit, idx) in paginatedUnits" :key="unit.id">
+              <td class="row-num">{{ pageStart + idx }}</td>
               <td><span class="unit-code-badge">{{ unit.unit_code }}</span></td>
               <td class="unit-name-cell">{{ unit.name }}</td>
               <td><span class="badge badge-info" style="font-size:0.72rem;">{{ unit.category }}</span></td>
@@ -104,15 +116,23 @@
           </tbody>
         </table>
       </div>
-      <!-- Footer count -->
-      <div v-if="!masterStore.isLoading && filtered.length > 0" class="table-footer">
-        Menampilkan {{ filtered.length }} dari {{ masterStore.units.length }} unit
-      </div>
+      <!-- Pagination -->
+      <TablePagination
+        v-if="!masterStore.isLoading && totalItems > 0"
+        v-model:current-page="currentPage"
+        v-model:per-page="perPage"
+        :total-items="totalItems"
+        :page-start="pageStart"
+        :page-end="pageEnd"
+        :total-pages="totalPages"
+        item-label="unit"
+        :extra-info="extraInfoText"
+      />
     </div>
 
     <!-- ── Modal Form ── -->
     <transition name="modal">
-      <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+      <div v-if="showModal" class="modal-overlay">
         <div class="modal-card-wide">
           <div class="modal-header">
             <h2>{{ isEditing ? 'Edit Unit' : 'Tambah Unit Baru' }}</h2>
@@ -132,23 +152,23 @@
               </div>
               <div>
                 <label class="form-label">Kategori <span class="req">*</span></label>
-                <select v-model="form.category" class="form-input" required>
-                  <option value="">— Pilih Kategori —</option>
-                  <option value="persekolahan">Persekolahan</option>
-                  <option value="yayasan">Yayasan</option>
-                  <option value="perguruan_tinggi">Perguruan Tinggi</option>
-                </select>
+                <SearchableSelect
+                  v-model="form.category"
+                  :options="categorySelectOptions"
+                  placeholder="— Ketik atau pilih Kategori —"
+                  no-data-text="Kategori tidak ditemukan"
+                  required
+                />
               </div>
               <div>
                 <label class="form-label">Wilayah ASP</label>
-                <select v-model="form.asp_territory" class="form-input">
-                  <option value="">— Tidak ada —</option>
-                  <option value="kota">Kota</option>
-                  <option value="regu">Regu</option>
-                  <option value="kubu_raya">Kubu Raya</option>
-                  <option value="ibc">IBC</option>
-                  <option value="itbss">ITBSS</option>
-                </select>
+                <SearchableSelect
+                  v-model="form.asp_territory"
+                  :options="territorySelectOptions"
+                  empty-reset-value=""
+                  placeholder="— Ketik atau pilih Wilayah —"
+                  no-data-text="Wilayah tidak ditemukan"
+                />
                 <p class="form-hint">Wilayah operasional ASP yang menangani unit ini</p>
               </div>
             </div>
@@ -173,6 +193,34 @@ import { useMasterStore } from '@/stores/master';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
+import { useTableControls } from '@/composables/useTableControls';
+import TablePagination from '@/components/TablePagination.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
+
+const categorySelectOptions = [
+  { value: 'persekolahan', label: 'Persekolahan' },
+  { value: 'yayasan', label: 'Yayasan' },
+  { value: 'perguruan_tinggi', label: 'Perguruan Tinggi' },
+];
+const categoryFilterOptions = [
+  { value: '', label: 'Semua Kategori' },
+  ...categorySelectOptions,
+];
+const territoryList = [
+  { value: 'kota', label: 'Kota' },
+  { value: 'regu', label: 'Regu' },
+  { value: 'kubu_raya', label: 'Kubu Raya' },
+  { value: 'ibc', label: 'IBC' },
+  { value: 'itbss', label: 'ITBSS' },
+];
+const territoryFilterOptions = [
+  { value: '', label: 'Semua Wilayah' },
+  ...territoryList,
+];
+const territorySelectOptions = [
+  { value: '', label: '— Tidak ada —', keywords: 'tidak ada kosong' },
+  ...territoryList,
+];
 
 const masterStore = useMasterStore();
 const authStore   = useAuthStore();
@@ -192,36 +240,39 @@ const form = ref({ ...FORM_DEFAULT });
 const canEdit   = computed(() => ['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role));
 const canDelete = computed(() => ['superadmin', 'admin_sarpras'].includes(authStore.user?.role));
 
-const sortBy = ref('name');
-const sortDir = ref('asc');
-
-function toggleSort(col) {
-  if (sortBy.value === col) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortBy.value = col;
-    sortDir.value = 'asc';
-  }
-}
-
 const filtered = computed(() => {
-  let list = masterStore.units.filter(u => {
-    const q = search.value.toLowerCase();
+  const q = search.value.toLowerCase();
+  return masterStore.units.filter(u => {
     const matchSearch = !q || u.name?.toLowerCase().includes(q) || u.unit_code?.toLowerCase().includes(q);
     const matchCat = !filterCategory.value || u.category === filterCategory.value;
     const matchTerr = !filterTerritory.value || u.asp_territory === filterTerritory.value;
     return matchSearch && matchCat && matchTerr;
   });
-
-  list.sort((a, b) => {
-    const valA = (a[sortBy.value] || '').toString();
-    const valB = (b[sortBy.value] || '').toString();
-    const cmp = valA.localeCompare(valB, 'id-ID', { numeric: true, sensitivity: 'base' });
-    return sortDir.value === 'asc' ? cmp : -cmp;
-  });
-
-  return list;
 });
+
+const {
+  sortBy,
+  sortDir,
+  currentPage,
+  perPage,
+  totalItems,
+  totalPages,
+  pageStart,
+  pageEnd,
+  paginatedItems: paginatedUnits,
+  toggleSort,
+} = useTableControls(filtered, {
+  defaultSortBy: 'name',
+  defaultSortDir: 'asc',
+  defaultPerPage: 25,
+  resetWatchers: [search, filterCategory, filterTerritory],
+});
+
+const extraInfoText = computed(() =>
+  filtered.value.length < masterStore.units.length
+    ? `(total ${masterStore.units.length} unit)`
+    : ''
+);
 
 function onSearch() { /* reactive */ }
 
@@ -290,7 +341,7 @@ onMounted(() => masterStore.fetchUnits());
 </script>
 
 <style scoped>
-.unit-filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: nowrap; }
+.unit-filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .filter-search-wrap { position: relative; flex: 1; min-width: 200px; }
 .filter-search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
 
@@ -346,4 +397,14 @@ onMounted(() => masterStore.fetchUnits());
 .modal-leave-active { animation: modal-out 0.18s ease forwards; }
 @keyframes modal-in  { from { opacity: 0; transform: scale(0.9) translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes modal-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.94); } }
+
+@media (max-width: 640px) {
+  .filter-search-wrap { min-width: 100%; }
+  .unit-filter-select { flex: 1 1 140px; width: auto !important; }
+  .filter-refresh-btn { width: 100%; justify-content: center; }
+  .modal-card-wide { padding: 1.25rem; }
+}
+@media (max-width: 520px) {
+  .form-grid-2 { grid-template-columns: 1fr; }
+}
 </style>

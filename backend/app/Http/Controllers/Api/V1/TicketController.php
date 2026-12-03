@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exports\TicketsReportExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTicketRequest;
+use App\Models\Room;
 use App\Models\Ticket;
 use App\Models\TicketItem;
 use App\Models\TicketPhoto;
 use App\Services\ApprovalRoutingService;
 use App\Services\AuditLogService;
+use App\Services\MovementNotificationService;
 use App\Services\SloCalculationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ class TicketController extends Controller
         protected ApprovalRoutingService $routing,
         protected AuditLogService $audit,
         protected SloCalculationService $slo,
+        protected MovementNotificationService $movementNotif,
     ) {}
 
     /**
@@ -31,7 +34,12 @@ class TicketController extends Controller
     public function index(Request $request)
     {
         $user  = $request->user();
-        $query = Ticket::with(['unit', 'user'])->withCount(['purchaseOrders', 'bastDocument']);
+        $query = Ticket::with([
+            'unit',
+            'room:id,unit_id,area_category,origin_location,is_custom_origin,name,floor_level',
+            'targetRoom:id,unit_id,area_category,origin_location,is_custom_origin,name,floor_level',
+            'user',
+        ])->withCount(['purchaseOrders', 'bastDocument']);
 
         // Role-based data isolation
         match ($user->role) {
@@ -65,6 +73,7 @@ class TicketController extends Controller
             $query->where(function ($q) use ($s, $cleanId) {
                 $q->where('title', 'like', "%{$s}%")
                   ->orWhere('location_name', 'like', "%{$s}%")
+                  ->orWhereHas('room', fn($rq) => $rq->where('name', 'like', "%{$s}%")->orWhere('origin_location', 'like', "%{$s}%"))
                   ->orWhereHas('unit', fn($uq) => $uq->where('name', 'like', "%{$s}%"));
                 if (is_numeric($cleanId) && (int)$cleanId > 0) {
                     $q->orWhere('id', (int) $cleanId);
@@ -117,7 +126,7 @@ class TicketController extends Controller
     public function exportExcel(Request $request)
     {
         $user  = $request->user();
-        $query = Ticket::with(['unit', 'user', 'purchaseOrders']);
+        $query = Ticket::with(['unit', 'room', 'targetRoom', 'user', 'purchaseOrders']);
 
         // Role-based data isolation
         match ($user->role) {
@@ -150,6 +159,7 @@ class TicketController extends Controller
             $query->where(function ($q) use ($s, $cleanId) {
                 $q->where('title', 'like', "%{$s}%")
                   ->orWhere('location_name', 'like', "%{$s}%")
+                  ->orWhereHas('room', fn($rq) => $rq->where('name', 'like', "%{$s}%")->orWhere('origin_location', 'like', "%{$s}%"))
                   ->orWhereHas('unit', fn($uq) => $uq->where('name', 'like', "%{$s}%"));
                 if (is_numeric($cleanId) && (int)$cleanId > 0) {
                     $q->orWhere('id', (int) $cleanId);
@@ -176,9 +186,10 @@ class TicketController extends Controller
     {
         $ticket = Ticket::with([
             'items', 'photos', 'purchaseOrders.vendor',
-            'bastDocument', 'unit',
-            'targetUnit',
+            'bastDocument', 'unit', 'room',
+            'targetUnit', 'targetRoom',
             'user', 'aspApprovalBy', 'kdApprovalBy',
+            'sloStages.holderUser:id,name,role',
         ])->findOrFail($id);
 
         if ($request->user() && $request->user()->role === 'koordinator_ski' && $ticket->unit?->category !== 'persekolahan') {
@@ -203,8 +214,8 @@ class TicketController extends Controller
     public function downloadPdf($id)
     {
         $ticket = Ticket::with([
-            'items', 'photos', 'unit',
-            'targetUnit',
+            'items', 'photos', 'unit', 'room',
+            'targetUnit', 'targetRoom',
             'user', 'aspApprovalBy', 'kdApprovalBy',
         ])->findOrFail($id);
 
@@ -244,6 +255,30 @@ class TicketController extends Controller
 
         $routing = $this->routing->determine($user->role, $request->procedure_type);
 
+        // Resolusi pilihan ruangan (Terdaftar vs Di Luar Ruangan Terdaftar / Lain-lain)
+        $locResolved = Room::resolveSelection(
+            (int) $request->unit_id,
+            $request->filled('room_id') ? (int) $request->room_id : null,
+            $request->boolean('is_custom_location'),
+            $request->input('location_name'),
+        );
+        $targetLocResolved = [
+            'room_id'            => null,
+            'is_custom_location' => false,
+            'location_name'      => null,
+        ];
+        if ($request->procedure_type === 'mutasi') {
+            $targetLocResolved = Room::resolveSelection(
+                (int) $request->target_unit_id,
+                $request->filled('target_room_id') ? (int) $request->target_room_id : null,
+                $request->boolean('is_custom_target_location'),
+                $request->input('target_location_name'),
+                'target_room_id',
+                'target_location_name',
+                'Ruangan / Lokasi Tujuan',
+            );
+        }
+
         DB::beginTransaction();
         try {
             // 1. Hitung estimated_cost dari items (pengadaan) atau paksa 0 untuk pemutihan & mutasi
@@ -256,18 +291,17 @@ class TicketController extends Controller
                 $estimatedCost = 0;
             }
 
-            // 2. Tentukan target SLO
-            $targetHours = $this->slo->resolveTargetHours($request->procedure_type, $request->urgency_level);
+            // 2. Buat tiket lalu mulai clock SLO tangan pertama (hand-off based)
             $submittedAt = now();
-            $sloDeadline = $targetHours ? $this->slo->calculateDeadline($submittedAt, $targetHours) : null;
             $isDirectKdApproved = ($routing['kd_approval_status'] ?? null) === 'approved';
 
-            // 2b. Buat tiket
             $ticket = Ticket::create([
                 'user_id'                       => $user->id,
                 'unit_id'                        => $request->unit_id,
+                'room_id'                        => $locResolved['room_id'],
+                'is_custom_location'             => $locResolved['is_custom_location'],
                 'preventive_schedule_id'         => $request->input('preventive_schedule_id') ?: null,
-                'location_name'                  => $request->input('location_name'),
+                'location_name'                  => $locResolved['location_name'],
                 'procedure_type'                 => $request->procedure_type,
                 'routing_path'                   => $routing['routing_path'],
                 'status'                         => $routing['status'],
@@ -278,7 +312,9 @@ class TicketController extends Controller
                 'item_name'                      => $request->input('item_name'),
                 'inventory_code'                 => $request->input('inventory_code', '-'),
                 'target_unit_id'                 => $request->input('target_unit_id') ?: null,
-                'target_location_name'           => $request->input('target_location_name'),
+                'target_room_id'                 => $targetLocResolved['room_id'],
+                'is_custom_target_location'      => $targetLocResolved['is_custom_location'],
+                'target_location_name'           => $targetLocResolved['location_name'],
                 'disposal_action'                => $request->input('disposal_action'),
                 'disposal_destination_or_notes'  => $request->input('disposal_destination_or_notes'),
                 'estimated_salvage_value'        => ($request->procedure_type === 'pemutihan' && $request->input('disposal_action') === 'dijual')
@@ -291,12 +327,18 @@ class TicketController extends Controller
                 'estimated_cost'                 => $estimatedCost,
                 'submitted_at'                   => $submittedAt,
                 'kd_decision_at'                 => $isDirectKdApproved ? $submittedAt : null,
-                'slo_target_hours'               => $targetHours,
-                'slo_deadline_at'                => $sloDeadline,
-                'slo_paused_minutes'             => 0,
-                'slo_paused_at'                  => null,
-                'slo_status'                     => $isDirectKdApproved ? 'met_sla' : 'on_track',
             ]);
+
+            if ($routing['routing_path'] === 'jalur_4_direct_kd') {
+                $initialStageKey = 'direct_kd';
+                $this->slo->startStage($ticket, 'direct_kd', $user->role, $user->id, $submittedAt);
+            } elseif ($routing['status'] === 'submitted_to_kd') {
+                $initialStageKey = 'kd_approval';
+                $this->slo->startStage($ticket, 'kd_approval', 'kd_sarpras', null, $submittedAt);
+            } else {
+                $initialStageKey = 'asp_review';
+                $this->slo->startStage($ticket, 'asp_review', 'asp_wilayah', null, $submittedAt);
+            }
 
             // 3. Simpan items (pengadaan / mutasi)
             if ($request->has('items') && in_array($request->procedure_type, ['pengadaan', 'mutasi'])) {
@@ -329,15 +371,27 @@ class TicketController extends Controller
                 }
             }
 
-            // 5. Catat ke audit_log
-            $this->audit->logTicketSubmit($ticket->id, $ticket->procedure_type, $user, $request);
+            // 5. Catat ke audit_log & kirim notifikasi perpindahan tangan
+            $this->audit->logTicketSubmit(
+                $ticket->id,
+                $ticket->procedure_type,
+                $user,
+                $request,
+                $ticket->status,
+                $initialStageKey,
+                $ticket->problem_cause
+            );
+            $this->movementNotif->notifySubmitted($ticket, $user);
 
             DB::commit();
+
+            $freshTicket = $ticket->fresh(['unit', 'room', 'targetUnit', 'targetRoom', 'items', 'photos', 'sloStages.holderUser:id,name,role']);
+            $this->slo->attachSloAttributes($freshTicket);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Tiket berhasil diajukan.',
-                'data'    => $ticket->load(['unit', 'items', 'photos']),
+                'data'    => $freshTicket,
             ], 201);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -530,6 +584,8 @@ class TicketController extends Controller
         $rules = [
             'title'                         => 'sometimes|string|max:200',
             'urgency_level'                 => 'sometimes|in:rendah,sedang,tinggi_darurat',
+            'room_id'                       => 'sometimes|nullable|integer|exists:rooms,id',
+            'is_custom_location'            => 'sometimes|boolean',
             'location_name'                 => 'sometimes|nullable|string|max:150',
             'specific_location'             => 'sometimes|nullable|string|max:255',
             'problem_cause'                 => 'sometimes|nullable|string|max:2000',
@@ -542,6 +598,8 @@ class TicketController extends Controller
             'disposal_destination_or_notes' => 'sometimes|nullable|string|max:1000',
             'estimated_salvage_value'       => 'sometimes|nullable|numeric|min:0',
             'target_unit_id'                => 'sometimes|nullable|exists:units,id',
+            'target_room_id'                => 'sometimes|nullable|integer|exists:rooms,id',
+            'is_custom_target_location'     => 'sometimes|boolean',
             'target_location_name'          => 'sometimes|nullable|string|max:150',
         ];
 
@@ -587,6 +645,56 @@ class TicketController extends Controller
                 if ($request->has($field)) {
                     $updates[$field] = $request->input($field);
                 }
+            }
+
+            // Sinkronisasi ruangan asal jika dikirim dalam payload revisi
+            if ($request->hasAny(['room_id', 'is_custom_location', 'location_name'])) {
+                $isCustomLoc = $request->has('is_custom_location')
+                    ? $request->boolean('is_custom_location')
+                    : (bool) $ticket->is_custom_location;
+                $roomIdInput = $request->has('room_id')
+                    ? ($request->filled('room_id') ? (int) $request->input('room_id') : null)
+                    : ($isCustomLoc ? null : $ticket->room_id);
+                $locNameInput = $request->has('location_name')
+                    ? $request->input('location_name')
+                    : $ticket->location_name;
+
+                $locRes = Room::resolveSelection(
+                    (int) $ticket->unit_id,
+                    $roomIdInput,
+                    $isCustomLoc,
+                    $locNameInput,
+                );
+                $updates['room_id']            = $locRes['room_id'];
+                $updates['is_custom_location'] = $locRes['is_custom_location'];
+                $updates['location_name']      = $locRes['location_name'];
+            }
+
+            // Sinkronisasi ruangan tujuan (khusus Mutasi) jika dikirim dalam revisi
+            if ($ticket->procedure_type === 'mutasi' && $request->hasAny(['target_unit_id', 'target_room_id', 'is_custom_target_location', 'target_location_name'])) {
+                $effectiveTargetUnit = (int) ($updates['target_unit_id'] ?? $ticket->target_unit_id);
+                $isCustomTargetLoc = $request->has('is_custom_target_location')
+                    ? $request->boolean('is_custom_target_location')
+                    : (bool) $ticket->is_custom_target_location;
+                $targetRoomIdInput = $request->has('target_room_id')
+                    ? ($request->filled('target_room_id') ? (int) $request->input('target_room_id') : null)
+                    : ($isCustomTargetLoc ? null : $ticket->target_room_id);
+                $targetLocNameInput = $request->has('target_location_name')
+                    ? $request->input('target_location_name')
+                    : $ticket->target_location_name;
+
+                $targetRes = Room::resolveSelection(
+                    $effectiveTargetUnit,
+                    $targetRoomIdInput,
+                    $isCustomTargetLoc,
+                    $targetLocNameInput,
+                    'target_room_id',
+                    'target_location_name',
+                    'Ruangan / Lokasi Tujuan',
+                );
+                $updates['target_room_id']            = $targetRes['room_id'];
+                $updates['is_custom_target_location'] = $targetRes['is_custom_location'];
+                $updates['target_location_name']      = $targetRes['location_name'];
             }
 
             // Aturan Pemutihan: Nilai sisa hanya relevan jika tindakan dijual/dilelang
@@ -646,9 +754,25 @@ class TicketController extends Controller
             }
 
             $ticket->update($updates);
+            $ticket->refresh();
 
-            // Resume SLO clock (clock terjeda saat revision_required)
-            $this->slo->resumeClock($ticket);
+            // Tutup clock revisi pemohon, lalu mulai clock baru untuk tangan penerima (ASP atau KD)
+            $revisionOutcome = $this->slo->closeCurrentStage($ticket, 'resubmitted', false);
+            if ($returnToKd) {
+                $this->slo->startStage($ticket, 'kd_approval', 'kd_sarpras');
+            } else {
+                $this->slo->startStage($ticket, 'asp_review', 'asp_wilayah');
+            }
+
+            $newAuditValues = array_merge(
+                $ticket->only(['title', 'problem_cause', 'estimated_cost', 'status', 'urgency_level']),
+                [
+                    'status_from'   => 'revision_required',
+                    'status_to'     => $updates['status'],
+                    'slo_outcome'   => $revisionOutcome,
+                    'slo_stage_key' => 'applicant_revision',
+                ]
+            );
 
             $this->audit->log([
                 'module'      => $ticket->procedure_type,
@@ -658,15 +782,20 @@ class TicketController extends Controller
                 'action'      => 'REVISE',
                 'description' => "{$user->name} mengirimkan revisi tiket #{$ticket->id}.",
                 'old_values'  => $old,
-                'new_values'  => $ticket->only(['title', 'problem_cause', 'estimated_cost', 'status', 'urgency_level']),
+                'new_values'  => $newAuditValues,
             ], $request);
 
+            $this->movementNotif->notifyRevisionResubmitted($ticket, $user, $returnToKd);
+
             DB::commit();
+
+            $freshTicket = $ticket->fresh(['unit', 'room', 'targetUnit', 'targetRoom', 'user', 'items', 'photos', 'aspApprovalBy', 'kdApprovalBy', 'sloStages.holderUser:id,name,role']);
+            $this->slo->attachSloAttributes($freshTicket);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Revisi tiket berhasil disimpan dan diajukan kembali.',
-                'data'    => $ticket->fresh(['unit', 'user', 'items', 'photos', 'aspApprovalBy', 'kdApprovalBy']),
+                'data'    => $freshTicket,
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -689,7 +818,7 @@ class TicketController extends Controller
             'notes.required_if' => 'Alasan / catatan wajib diisi saat meminta revisi atau menolak tiket.',
         ]);
 
-        $ticket    = Ticket::with('unit')->findOrFail($id);
+        $ticket    = Ticket::with(['unit', 'user'])->findOrFail($id);
         $user      = $request->user();
         $oldStatus = $ticket->status;
 
@@ -716,16 +845,36 @@ class TicketController extends Controller
             'status'              => $newStatus,
         ]);
 
-        // SLO: pause clock saat ASP minta revisi, finalisasi tanpa stempel KD saat ditolak ASP
-        if ($decision === 'revision_required') {
-            $this->slo->pauseClock($ticket);
+        // Perpindahan tangan SLO & notifikasi pergerakan
+        $aspStageOutcome = $this->slo->closeCurrentStage($ticket, $decision, $decision === 'rejected', false);
+        if ($decision === 'approved') {
+            $this->slo->startStage($ticket, 'kd_approval', 'kd_sarpras');
+            $this->movementNotif->notifyHandoffToKd($ticket, $user);
+        } elseif ($decision === 'revision_required') {
+            $holderRole = $ticket->user?->role ?? ($ticket->routing_path === 'jalur_2_kantor_pusat' ? 'dept_ygpkb' : 'kepsek');
+            $this->slo->startStage($ticket, 'applicant_revision', $holderRole, $ticket->user_id);
+            $this->movementNotif->notifyReturnedForRevision($ticket, $user, $request->notes, $oldStatus);
         } elseif ($decision === 'rejected') {
-            $this->slo->finalizeDecision($ticket, false);
+            $this->movementNotif->notifyFinalDecision($ticket, $user, 'rejected', $request->notes);
         }
 
-        $this->audit->logAspReview($ticket->id, $decision, $oldStatus, $newStatus, $user, $request, $ticket->procedure_type);
+        $this->audit->logAspReview(
+            $ticket->id,
+            $decision,
+            $oldStatus,
+            $newStatus,
+            $user,
+            $request,
+            $ticket->procedure_type,
+            $request->notes,
+            $aspStageOutcome,
+            'asp_review'
+        );
 
-        return response()->json(['success' => true, 'message' => 'Review ASP berhasil disimpan.', 'data' => $ticket->fresh(['unit', 'user', 'aspApprovalBy', 'kdApprovalBy'])]);
+        $freshTicket = $ticket->fresh(['unit', 'room', 'targetUnit', 'targetRoom', 'user', 'aspApprovalBy', 'kdApprovalBy', 'sloStages.holderUser:id,name,role']);
+        $this->slo->attachSloAttributes($freshTicket);
+
+        return response()->json(['success' => true, 'message' => 'Review ASP berhasil disimpan.', 'data' => $freshTicket]);
     }
 
     /**
@@ -740,7 +889,7 @@ class TicketController extends Controller
             'notes.required_if' => 'Alasan / catatan wajib diisi saat meminta revisi atau menolak tiket.',
         ]);
 
-        $ticket    = Ticket::findOrFail($id);
+        $ticket    = Ticket::with(['unit', 'user'])->findOrFail($id);
         $user      = $request->user();
         $oldStatus = $ticket->status;
 
@@ -763,16 +912,39 @@ class TicketController extends Controller
             'status'             => $newStatus,
         ]);
 
-        // SLO: pause clock saat minta revisi, finalisasi saat approved/rejected
+        // Perpindahan tangan SLO & notifikasi pergerakan
+        $isFinal = in_array($decision, ['approved', 'rejected'], true);
+        $kdStageOutcome = $this->slo->closeCurrentStage($ticket, $decision, $isFinal, $isFinal);
+
         if ($decision === 'revision_required') {
-            $this->slo->pauseClock($ticket);
-        } elseif (in_array($decision, ['approved', 'rejected'])) {
-            $this->slo->finalizeDecision($ticket);
+            $holderRole = $ticket->user?->role ?? match ($ticket->routing_path) {
+                'jalur_2_kantor_pusat' => 'dept_ygpkb',
+                'jalur_3_temuan_asp'   => 'asp_wilayah',
+                default                => 'kepsek',
+            };
+            $this->slo->startStage($ticket, 'applicant_revision', $holderRole, $ticket->user_id);
+            $this->movementNotif->notifyReturnedForRevision($ticket, $user, $request->notes, $oldStatus);
+        } elseif ($isFinal) {
+            $this->movementNotif->notifyFinalDecision($ticket, $user, $decision, $request->notes);
         }
 
-        $this->audit->logKdApproval($ticket->id, $decision, $oldStatus, $newStatus, $user, $request, $ticket->procedure_type);
+        $this->audit->logKdApproval(
+            $ticket->id,
+            $decision,
+            $oldStatus,
+            $newStatus,
+            $user,
+            $request,
+            $ticket->procedure_type,
+            $request->notes,
+            $kdStageOutcome,
+            'kd_approval'
+        );
 
-        return response()->json(['success' => true, 'message' => 'Approval KD berhasil disimpan.', 'data' => $ticket->fresh(['unit', 'user', 'aspApprovalBy', 'kdApprovalBy'])]);
+        $freshTicket = $ticket->fresh(['unit', 'room', 'targetUnit', 'targetRoom', 'user', 'aspApprovalBy', 'kdApprovalBy', 'sloStages.holderUser:id,name,role']);
+        $this->slo->attachSloAttributes($freshTicket);
+
+        return response()->json(['success' => true, 'message' => 'Approval KD berhasil disimpan.', 'data' => $freshTicket]);
     }
 
     /**

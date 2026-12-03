@@ -34,11 +34,18 @@
           <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input v-model="search" type="text" class="form-input" style="padding-left:2.5rem;" placeholder="Cari nama vendor atau PIC..." />
         </div>
-        <select v-model="filterStatus" class="filter-select">
-          <option value="">Semua Status</option>
-          <option value="1">✅ Aktif</option>
-          <option value="0">⛔ Nonaktif</option>
-        </select>
+        <SearchableSelect
+          v-model="filterStatus"
+          :options="vendorStatusFilterOptions"
+          size="sm"
+          empty-reset-value=""
+          :show-error-message="false"
+          menu-min-width="165px"
+          class="vendor-filter-select"
+          style="width:155px;"
+          placeholder="Semua Status"
+          no-data-text="Status tidak ada"
+        />
         <button class="btn btn-outline filter-refresh-btn" @click="reset">
           <span style="font-size:1rem;">↺</span> Refresh
         </button>
@@ -94,8 +101,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(vendor, idx) in filtered" :key="vendor.id">
-              <td class="row-num">{{ idx + 1 }}</td>
+            <tr v-for="(vendor, idx) in paginatedVendors" :key="vendor.id">
+              <td class="row-num">{{ pageStart + idx }}</td>
               <td>
                 <p class="vendor-name">{{ vendor.name }}</p>
                 <p v-if="vendor.address" class="vendor-address">{{ vendor.address }}</p>
@@ -126,14 +133,22 @@
           </tbody>
         </table>
       </div>
-      <div v-if="!masterStore.isLoading && filtered.length > 0" class="table-footer">
-        Menampilkan {{ filtered.length }} dari {{ masterStore.vendors.length }} vendor
-      </div>
+      <TablePagination
+        v-if="!masterStore.isLoading && totalItems > 0"
+        v-model:current-page="currentPage"
+        v-model:per-page="perPage"
+        :total-items="totalItems"
+        :page-start="pageStart"
+        :page-end="pageEnd"
+        :total-pages="totalPages"
+        item-label="vendor"
+        :extra-info="extraInfoText"
+      />
     </div>
 
     <!-- ── Modal Form ── -->
     <transition name="modal">
-      <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+      <div v-if="showModal" class="modal-overlay">
         <div class="modal-card-wide">
           <div class="modal-header">
             <h2>{{ isEditing ? 'Edit Vendor' : 'Tambah Vendor Baru' }}</h2>
@@ -199,6 +214,15 @@ import { useMasterStore } from '@/stores/master';
 import { useAuthStore }   from '@/stores/auth';
 import { useToast }       from '@/composables/useToast';
 import { useConfirm }     from '@/composables/useConfirm';
+import { useTableControls } from '@/composables/useTableControls';
+import TablePagination    from '@/components/TablePagination.vue';
+import SearchableSelect   from '@/components/SearchableSelect.vue';
+
+const vendorStatusFilterOptions = [
+  { value: '', label: 'Semua Status' },
+  { value: '1', label: '✅ Aktif', keywords: 'aktif ya' },
+  { value: '0', label: '⛔ Nonaktif', keywords: 'nonaktif tidak' },
+];
 
 const masterStore = useMasterStore();
 const authStore   = useAuthStore();
@@ -219,40 +243,41 @@ const canDelete = computed(() => ['superadmin', 'admin_sarpras'].includes(authSt
 const activeCount   = computed(() => masterStore.vendors.filter(v => v.is_active).length);
 const inactiveCount = computed(() => masterStore.vendors.filter(v => !v.is_active).length);
 
-const sortBy = ref('name');
-const sortDir = ref('asc');
-
-function toggleSort(col) {
-  if (sortBy.value === col) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortBy.value = col;
-    sortDir.value = 'asc';
-  }
-}
-
 const filtered = computed(() => {
-  let list = masterStore.vendors.filter(v => {
-    const q = search.value.toLowerCase();
+  const q = search.value.toLowerCase();
+  return masterStore.vendors.filter(v => {
     const matchSearch = !q || v.name?.toLowerCase().includes(q) || v.pic_name?.toLowerCase().includes(q) || v.specialty?.toLowerCase().includes(q);
     const matchStatus = filterStatus.value === '' || String(Number(v.is_active)) === filterStatus.value;
     return matchSearch && matchStatus;
   });
-
-  list.sort((a, b) => {
-    let cmp = 0;
-    if (sortBy.value === 'is_active') {
-      cmp = Number(b.is_active) - Number(a.is_active);
-    } else {
-      const valA = (a[sortBy.value] || '').toString();
-      const valB = (b[sortBy.value] || '').toString();
-      cmp = valA.localeCompare(valB, 'id-ID', { numeric: true, sensitivity: 'base' });
-    }
-    return sortDir.value === 'asc' ? cmp : -cmp;
-  });
-
-  return list;
 });
+
+const {
+  sortBy,
+  sortDir,
+  currentPage,
+  perPage,
+  totalItems,
+  totalPages,
+  pageStart,
+  pageEnd,
+  paginatedItems: paginatedVendors,
+  toggleSort,
+} = useTableControls(filtered, {
+  defaultSortBy: 'name',
+  defaultSortDir: 'asc',
+  defaultPerPage: 25,
+  resetWatchers: [search, filterStatus],
+  sorters: {
+    is_active: (a, b) => Number(b.is_active) - Number(a.is_active),
+  },
+});
+
+const extraInfoText = computed(() =>
+  filtered.value.length < masterStore.vendors.length
+    ? `(total ${masterStore.vendors.length} vendor)`
+    : ''
+);
 
 function reset() {
   search.value = '';
@@ -337,7 +362,7 @@ onMounted(() => masterStore.fetchVendors());
 .vstat-num    { font-size: 1.5rem; font-weight: 800; color: var(--text-primary); line-height: 1; }
 .vstat-label  { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
 
-.vendor-filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: nowrap; }
+.vendor-filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .filter-search-wrap { position: relative; flex: 1; min-width: 200px; }
 .filter-search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
 
@@ -396,4 +421,16 @@ onMounted(() => masterStore.fetchVendors());
 .modal-leave-active { animation: modal-out 0.18s ease forwards; }
 @keyframes modal-in  { from { opacity: 0; transform: scale(0.9) translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes modal-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.94); } }
+
+@media (max-width: 640px) {
+  .vendor-stats { grid-template-columns: 1fr; gap: 0.75rem; }
+  .filter-search-wrap { min-width: 100%; }
+  .vendor-filter-select { flex: 1 1 140px; width: auto !important; }
+  .filter-refresh-btn { flex: 1 1 110px; justify-content: center; }
+  .modal-card-wide { padding: 1.25rem; }
+}
+@media (max-width: 520px) {
+  .form-grid-2 { grid-template-columns: 1fr; }
+  .col-span-2 { grid-column: auto; }
+}
 </style>

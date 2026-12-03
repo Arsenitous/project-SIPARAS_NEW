@@ -34,8 +34,14 @@ Route::prefix('v1')->group(function () {
     // Rute yang membutuhkan otentikasi Sanctum
     Route::middleware('auth:sanctum')->group(function () {
 
-        // Notifikasi & Peringatan SLO Real-Time (Berbasis Role)
+        // Notifikasi Pergerakan Gaya Gmail (Hapus Permanen & Tandai Sudah Dilihat)
         Route::get('notifications', [NotificationController::class, 'index']);
+        Route::post('notifications/{id}/seen', [NotificationController::class, 'markSeen']);
+        Route::delete('notifications/{id}', [NotificationController::class, 'destroy']);
+        Route::delete('notifications', [NotificationController::class, 'destroyAll']);
+        // Alias kompatibilitas endpoint lama (aksi Hapus = delete)
+        Route::post('notifications/{id}/read', [NotificationController::class, 'destroy']);
+        Route::post('notifications/read-all', [NotificationController::class, 'destroyAll']);
 
         // 2. Modul Pengelolaan Master Data
         Route::prefix('master')->group(function () {
@@ -49,8 +55,20 @@ Route::prefix('v1')->group(function () {
                 ->middleware('role:superadmin,admin_sarpras');
 
             Route::get('units/{id}/rooms', [MasterDataController::class, 'getRoomsByUnit']);
+
+            // Rooms & Area Luar (Read semua user, CRUD khusus Admin Sarpras / KD Sarpras / Superadmin)
+            Route::get('rooms', [MasterDataController::class, 'getRooms']);
+            Route::get('room-origins', [MasterDataController::class, 'getRoomOrigins']);
             Route::post('rooms', [MasterDataController::class, 'addRoom'])
-                ->middleware('role:superadmin,admin_sarpras,asp_wilayah');
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
+            Route::post('rooms/batch', [MasterDataController::class, 'storeRoomBatch'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
+            Route::put('rooms/{id}', [MasterDataController::class, 'updateRoom'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
+            Route::post('rooms/{id}/toggle-active', [MasterDataController::class, 'toggleRoomActive'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
+            Route::delete('rooms/{id}', [MasterDataController::class, 'deleteRoom'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
 
             // Vendors
             Route::get('vendors', [MasterDataController::class, 'getVendors']);
@@ -122,7 +140,10 @@ Route::prefix('v1')->group(function () {
             Route::get('/{id}/pdf', [PurchaseOrderController::class, 'downloadPdf']);
             
             Route::post('/{id}/upload-scan', [PurchaseOrderController::class, 'uploadScan'])
-                ->middleware('role:superadmin,admin_sarpras');
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah');
+
+            Route::delete('/{id}', [PurchaseOrderController::class, 'destroy'])
+                ->middleware('role:superadmin,asp_wilayah,admin_sarpras,kd_sarpras');
         });
 
         // 6. Modul Mesin Berita Acara / BAST Engine
@@ -137,7 +158,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/{ticket_id}/scan', [BastDocumentController::class, 'downloadScan']);
             
             Route::post('/{ticket_id}/upload-scan', [BastDocumentController::class, 'uploadScan'])
-                ->middleware('role:superadmin,admin_sarpras,asp_wilayah');
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah');
         });
 
         // 7. Modul Pemeliharaan Preventif

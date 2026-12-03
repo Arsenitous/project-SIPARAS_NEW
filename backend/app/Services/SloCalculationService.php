@@ -4,67 +4,200 @@ namespace App\Services;
 
 use App\Models\SloConfiguration;
 use App\Models\Ticket;
+use App\Models\TicketSloStage;
 use Carbon\Carbon;
 
 class SloCalculationService
 {
+    public const STAGE_LABELS = [
+        'asp_review'         => 'Review ASP Wilayah',
+        'kd_approval'        => 'Approval KD Sarpras',
+        'applicant_revision' => 'Revisi Pemohon',
+        'direct_kd'          => 'Direct KD Sarpras',
+    ];
+
+    public const ACTIVE_TICKET_STATUSES = [
+        'submitted_to_asp',
+        'submitted_to_kd',
+        'revision_required',
+    ];
+
     /**
-     * Ambil target jam SLO dari konfigurasi aktif.
-     * Return null jika tidak ada konfigurasi aktif untuk kombinasi tsb.
+     * Ambil target jam SLO dari konfigurasi aktif berdasarkan tahap/tangan.
      */
-    public function resolveTargetHours(string $procedureType, string $urgencyLevel): ?int
+    public function resolveStageTargetHours(string $procedureType, string $urgencyLevel, string $stageKey): ?int
     {
-        return SloConfiguration::getTargetHours($procedureType, $urgencyLevel);
+        return SloConfiguration::getStageTargetHours($procedureType, $urgencyLevel, $stageKey);
     }
 
     /**
-     * Hitung deadline absolut (submitted_at + target_hours).
+     * Format durasi sisa/lewat waktu secara ringkas:
+     * - > 1 hari (> 1440 menit) -> XD (floor, mis. 25 jam = 1D, 48 jam = 2D)
+     * - <= 1 hari (> 60..1440 menit) -> XH (ceil, mis. 24 jam = 24H, 65 menit = 2H)
+     * - <= 1 jam (<= 60 menit) -> XM (mis. 60 menit = 60M, 35 menit = 35M)
      */
-    public function calculateDeadline(Carbon $submittedAt, int $targetHours): Carbon
+    public function formatDurationCompact(int $absMinutes): string
     {
-        return $submittedAt->copy()->addHours($targetHours);
+        if ($absMinutes <= 0) {
+            return '< 1M';
+        }
+        if ($absMinutes > 1440) {
+            $days = (int) floor($absMinutes / 1440);
+            return "{$days}D";
+        }
+        if ($absMinutes > 60) {
+            $hours = (int) ceil($absMinutes / 60);
+            return "{$hours}H";
+        }
+        return "{$absMinutes}M";
     }
 
     /**
-     * Hitung status SLO real-time (on_track / warning / breached).
-     * Mempertimbangkan waktu jeda (paused_minutes & active revision pause).
+     * Mulai clock SLO baru untuk tangan/tahap penerima.
      */
-    public function computeStatus(Ticket $ticket): string
-    {
-        // Jika sudah finalisasi, kembalikan status tersimpan
-        if (in_array($ticket->slo_status, ['met_sla', 'breached_sla'])) {
-            return $ticket->slo_status;
+    public function startStage(
+        Ticket $ticket,
+        string $stageKey,
+        string $holderRole,
+        ?int $holderUserId = null,
+        ?Carbon $startAt = null
+    ): ?TicketSloStage {
+        $now = $startAt ? $startAt->copy() : Carbon::now();
+
+        // Pastikan stage aktif sebelumnya ditutup terlebih dahulu jika masih terbuka
+        TicketSloStage::where('ticket_id', $ticket->id)
+            ->where('outcome', 'active')
+            ->get()
+            ->each(function (TicketSloStage $open) use ($now) {
+                $outcome = $now->gt($open->deadline_at) ? 'breached_sla' : 'met_sla';
+                $open->update([
+                    'completed_at' => $now,
+                    'action_taken' => $open->action_taken ?: 'handoff',
+                    'outcome'      => $outcome,
+                ]);
+            });
+
+        $targetHours = $this->resolveStageTargetHours($ticket->procedure_type, $ticket->urgency_level, $stageKey);
+
+        if ($targetHours === null) {
+            $ticket->update([
+                'submitted_at'      => $ticket->submitted_at ?? $now,
+                'kd_decision_at'    => $stageKey === 'direct_kd' ? $now : $ticket->kd_decision_at,
+                'slo_started_at'    => $now,
+                'slo_current_stage' => $stageKey,
+                'slo_target_hours'  => null,
+                'slo_deadline_at'   => null,
+                'slo_status'        => $stageKey === 'direct_kd' ? 'met_sla' : 'on_track',
+            ]);
+            return null;
         }
 
-        $snapshot = $this->getSloSnapshot($ticket);
+        $deadline = $now->copy()->addHours($targetHours);
 
-        return match ($snapshot['realtime_status']) {
-            'breached' => 'breached',
-            'warning'  => 'warning',
-            default    => 'on_track',
-        };
+        if ($stageKey === 'direct_kd') {
+            $stage = TicketSloStage::create([
+                'ticket_id'      => $ticket->id,
+                'stage_key'      => 'direct_kd',
+                'holder_role'    => $holderRole,
+                'holder_user_id' => $holderUserId,
+                'target_hours'   => $targetHours,
+                'started_at'     => $now,
+                'deadline_at'    => $deadline,
+                'completed_at'   => $now,
+                'action_taken'   => 'direct_approved',
+                'outcome'        => 'met_sla',
+            ]);
+
+            $ticket->update([
+                'submitted_at'      => $ticket->submitted_at ?? $now,
+                'kd_decision_at'    => $now,
+                'slo_started_at'    => $now,
+                'slo_current_stage' => 'direct_kd',
+                'slo_target_hours'  => $targetHours,
+                'slo_deadline_at'   => $deadline,
+                'slo_status'        => 'met_sla',
+            ]);
+
+            return $stage;
+        }
+
+        $stage = TicketSloStage::create([
+            'ticket_id'      => $ticket->id,
+            'stage_key'      => $stageKey,
+            'holder_role'    => $holderRole,
+            'holder_user_id' => $holderUserId,
+            'target_hours'   => $targetHours,
+            'started_at'     => $now,
+            'deadline_at'    => $deadline,
+            'outcome'        => 'active',
+        ]);
+
+        $ticket->update([
+            'submitted_at'      => $ticket->submitted_at ?? $now,
+            'slo_started_at'    => $now,
+            'slo_current_stage' => $stageKey,
+            'slo_target_hours'  => $targetHours,
+            'slo_deadline_at'   => $deadline,
+            'slo_status'        => 'on_track',
+        ]);
+
+        return $stage;
     }
 
     /**
-     * Hitung metadata lengkap SLO satu tiket secara konsisten (single source of truth).
+     * Tutup clock SLO tangan yang sedang aktif saat perpindahan tangan atau keputusan final.
+     */
+    public function closeCurrentStage(
+        Ticket $ticket,
+        string $actionTaken,
+        bool $markTicketFinal = false,
+        bool $setKdDecisionAt = false
+    ): string {
+        $now = Carbon::now();
+
+        $activeStage = TicketSloStage::where('ticket_id', $ticket->id)
+            ->where('outcome', 'active')
+            ->orderByDesc('id')
+            ->first();
+
+        $deadline = $activeStage?->deadline_at
+            ?? ($ticket->slo_deadline_at ? Carbon::parse($ticket->slo_deadline_at) : null);
+
+        $outcome = ($deadline && $now->gt($deadline)) ? 'breached_sla' : 'met_sla';
+
+        if ($activeStage) {
+            $activeStage->update([
+                'completed_at' => $now,
+                'action_taken' => $actionTaken,
+                'outcome'      => $outcome,
+            ]);
+        }
+
+        if ($markTicketFinal) {
+            $updates = ['slo_status' => $outcome];
+            if ($setKdDecisionAt) {
+                $updates['kd_decision_at'] = $now;
+            }
+            $ticket->update($updates);
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * Hitung metadata lengkap SLO tangan aktif satu tiket (single source of truth).
      */
     public function getSloSnapshot(Ticket $ticket): array
     {
-        $thresholdPct = ($ticket->procedure_type && $ticket->urgency_level)
-            ? SloConfiguration::getWarningThreshold($ticket->procedure_type, $ticket->urgency_level)
-            : 75;
+        $isActiveTicket = in_array($ticket->status, self::ACTIVE_TICKET_STATUSES, true);
 
-        // Status sudah final berdasarkan keputusan / status akhir tiket
-        if (
-            in_array($ticket->slo_status, ['met_sla', 'breached_sla']) ||
-            $ticket->kd_decision_at ||
-            in_array($ticket->status, ['approved', 'rejected', 'in_progress', 'completed', 'signed_archived'])
-        ) {
+        // Status sudah final (approved / rejected / in_progress / completed / signed_archived)
+        if (!$isActiveTicket || $ticket->kd_decision_at) {
             $final = $ticket->slo_status === 'breached_sla' ? 'breached_sla' : 'met_sla';
             return [
-                'warning_threshold_pct' => $thresholdPct,
-                'is_paused'             => false,
-                'paused_days'           => 0,
+                'current_stage'         => $ticket->slo_current_stage,
+                'current_stage_label'   => self::STAGE_LABELS[$ticket->slo_current_stage] ?? null,
+                'started_at'            => $ticket->slo_started_at?->toISOString(),
                 'effective_deadline_at' => $ticket->slo_deadline_at?->toISOString(),
                 'remaining_minutes'     => null,
                 'used_pct'              => 100,
@@ -73,11 +206,11 @@ class SloCalculationService
             ];
         }
 
-        if (!$ticket->submitted_at || !$ticket->slo_deadline_at || !$ticket->slo_target_hours) {
+        if (!$ticket->slo_deadline_at || !$ticket->slo_target_hours) {
             return [
-                'warning_threshold_pct' => $thresholdPct,
-                'is_paused'             => $ticket->status === 'revision_required',
-                'paused_days'           => 0,
+                'current_stage'         => $ticket->slo_current_stage,
+                'current_stage_label'   => self::STAGE_LABELS[$ticket->slo_current_stage] ?? null,
+                'started_at'            => $ticket->slo_started_at?->toISOString(),
                 'effective_deadline_at' => null,
                 'remaining_minutes'     => null,
                 'used_pct'              => 0,
@@ -87,56 +220,45 @@ class SloCalculationService
         }
 
         $now = Carbon::now();
+        $startedAt = $ticket->slo_started_at
+            ? ($ticket->slo_started_at instanceof Carbon ? $ticket->slo_started_at : Carbon::parse($ticket->slo_started_at))
+            : ($ticket->submitted_at
+                ? ($ticket->submitted_at instanceof Carbon ? $ticket->submitted_at : Carbon::parse($ticket->submitted_at))
+                : Carbon::parse($ticket->created_at));
+
         $deadline = $ticket->slo_deadline_at instanceof Carbon
             ? $ticket->slo_deadline_at->copy()
             : Carbon::parse($ticket->slo_deadline_at);
 
-        $pausedMinutes = (int) ($ticket->slo_paused_minutes ?? 0);
-        $isPaused = $ticket->status === 'revision_required';
-        $activePauseMinutes = 0;
+        $diffSeconds = $now->diffInSeconds($deadline, false);
+        $isBreached = $diffSeconds < 0;
 
-        if ($isPaused && $ticket->slo_paused_at) {
-            $pausedAt = $ticket->slo_paused_at instanceof Carbon
-                ? $ticket->slo_paused_at
-                : Carbon::parse($ticket->slo_paused_at);
-            $activePauseMinutes = max(0, (int) $pausedAt->diffInMinutes($now, false));
-        }
+        $absMinutes = $diffSeconds >= 0
+            ? (int) ceil($diffSeconds / 60)
+            : (int) floor(abs($diffSeconds) / 60);
 
-        $effectiveDeadline = $deadline->copy()->addMinutes($pausedMinutes + $activePauseMinutes);
-        $remainingMinutes = (int) $now->diffInMinutes($effectiveDeadline, false);
+        $remainingMinutes = $isBreached ? -$absMinutes : $absMinutes;
 
-        $submittedAt = $ticket->submitted_at instanceof Carbon
-            ? $ticket->submitted_at
-            : Carbon::parse($ticket->submitted_at);
+        $totalSeconds = max(1, (int) $ticket->slo_target_hours * 3600);
+        $elapsedSeconds = max(0, $startedAt->diffInSeconds($now, false));
+        $usedPct = (int) min(100, max(0, round(($elapsedSeconds / $totalSeconds) * 100)));
 
-        $totalMinutes = max(1, (int) $ticket->slo_target_hours * 60);
-        $elapsedMinutes = max(0, (int) $submittedAt->diffInMinutes($now, false) - $pausedMinutes - $activePauseMinutes);
-        $usedPct = (int) min(100, max(0, round(($elapsedMinutes / $totalMinutes) * 100)));
+        $realtimeStatus = $isBreached ? 'breached' : 'on_track';
+        $compact = $this->formatDurationCompact($absMinutes);
 
-        $realtimeStatus = 'on_track';
-        if ($isPaused) {
-            $realtimeStatus = 'paused';
-        } elseif ($remainingMinutes < 0) {
-            $realtimeStatus = 'breached';
-        } elseif ($usedPct >= $thresholdPct) {
-            $realtimeStatus = 'warning';
-        }
-
-        $absHours = (int) abs(round($remainingMinutes / 60));
-        $compact = $this->formatDurationDh($absHours);
-        if ($isPaused) {
-            $compactLabel = '⏸️ Dijeda';
-        } elseif ($remainingMinutes < 0) {
+        if ($isBreached) {
             $compactLabel = "⚠ Lewat {$compact}";
+        } elseif ($ticket->status === 'revision_required') {
+            $compactLabel = "Revisi • {$compact}";
         } else {
             $compactLabel = $compact;
         }
 
         return [
-            'warning_threshold_pct' => $thresholdPct,
-            'is_paused'             => $isPaused,
-            'paused_days'           => $isPaused ? (int) floor($activePauseMinutes / 1440) : 0,
-            'effective_deadline_at' => $effectiveDeadline->toISOString(),
+            'current_stage'         => $ticket->slo_current_stage,
+            'current_stage_label'   => self::STAGE_LABELS[$ticket->slo_current_stage] ?? null,
+            'started_at'            => $startedAt->toISOString(),
+            'effective_deadline_at' => $deadline->toISOString(),
             'remaining_minutes'     => $remainingMinutes,
             'used_pct'              => $usedPct,
             'realtime_status'       => $realtimeStatus,
@@ -145,22 +267,12 @@ class SloCalculationService
     }
 
     /**
-     * Format total jam menjadi notasi ringkas d & h (misal: 5d 3h, 1d 6h, 7h, < 1h).
+     * Hitung status SLO real-time (on_track / breached / final).
      */
-    public function formatDurationDh(int $totalHours): string
+    public function computeStatus(Ticket $ticket): string
     {
-        if ($totalHours <= 0) {
-            return '< 1h';
-        }
-        $d = intdiv($totalHours, 24);
-        $h = $totalHours % 24;
-        if ($d > 0 && $h > 0) {
-            return "{$d}d {$h}h";
-        }
-        if ($d > 0) {
-            return "{$d}d";
-        }
-        return "{$h}h";
+        $snapshot = $this->getSloSnapshot($ticket);
+        return $snapshot['realtime_status'];
     }
 
     /**
@@ -169,120 +281,22 @@ class SloCalculationService
     public function attachSloAttributes(Ticket $ticket): Ticket
     {
         $snapshot = $this->getSloSnapshot($ticket);
-        $ticket->setAttribute('slo_warning_threshold_pct', $snapshot['warning_threshold_pct']);
-        $ticket->setAttribute('slo_is_paused', $snapshot['is_paused']);
         $ticket->setAttribute('slo_realtime_status', $snapshot['realtime_status']);
+        $ticket->setAttribute('slo_current_stage_label', $snapshot['current_stage_label']);
         return $ticket;
     }
 
     /**
-     * Set SLO pada tiket baru yang baru diajukan.
-     * Dipanggil di TicketController::store() setelah Ticket::create().
-     */
-    public function initializeSlo(Ticket $ticket): void
-    {
-        $targetHours = $this->resolveTargetHours($ticket->procedure_type, $ticket->urgency_level);
-
-        if ($targetHours === null) {
-            // Tidak ada konfigurasi SLO aktif — lewati
-            return;
-        }
-
-        $submittedAt = Carbon::now();
-        $deadline    = $this->calculateDeadline($submittedAt, $targetHours);
-        $isDirectKdApproved = ($ticket->kd_approval_status ?? null) === 'approved';
-
-        $ticket->update([
-            'submitted_at'       => $submittedAt,
-            'kd_decision_at'     => $isDirectKdApproved ? $submittedAt : null,
-            'slo_target_hours'   => $targetHours,
-            'slo_deadline_at'    => $deadline,
-            'slo_paused_minutes' => 0,
-            'slo_paused_at'      => null,
-            'slo_status'         => $isDirectKdApproved ? 'met_sla' : 'on_track',
-        ]);
-    }
-
-    /**
-     * Jeda SLO clock — dipanggil saat status berubah ke revision_required.
-     * Mencatat waktu mulai jeda untuk dihitung saat resume.
-     */
-    public function pauseClock(Ticket $ticket): void
-    {
-        if ($ticket->slo_paused_at) {
-            // Sudah dalam keadaan dijeda — jangan timpa waktu jeda
-            return;
-        }
-
-        $ticket->update([
-            'slo_paused_at' => Carbon::now(),
-        ]);
-    }
-
-    /**
-     * Lanjutkan SLO clock — dipanggil saat pemohon submit revisi.
-     * Akumulasi menit jeda ke slo_paused_minutes dan reset slo_paused_at.
-     */
-    public function resumeClock(Ticket $ticket): void
-    {
-        if (!$ticket->slo_paused_at) {
-            // Tidak sedang dijeda — tidak ada yang dilakukan
-            return;
-        }
-
-        $pausedAt = $ticket->slo_paused_at instanceof Carbon
-            ? $ticket->slo_paused_at
-            : Carbon::parse($ticket->slo_paused_at);
-
-        $additionalPausedMinutes = max(0, (int) $pausedAt->diffInMinutes(Carbon::now(), false));
-
-        $ticket->update([
-            'slo_paused_minutes' => ($ticket->slo_paused_minutes ?? 0) + $additionalPausedMinutes,
-            'slo_paused_at'      => null,
-        ]);
-    }
-
-    /**
-     * Finalisasi SLO — dipanggil saat keputusan final (approved / rejected oleh KD atau rejected oleh ASP).
-     * Sets kd_decision_at (jika keputusan KD) dan menentukan met_sla / breached_sla.
-     */
-    public function finalizeDecision(Ticket $ticket, bool $setKdDecisionAt = true): void
-    {
-        $now = Carbon::now();
-
-        // Hentikan jeda jika masih aktif (seharusnya tidak, tapi sebagai safety net)
-        if ($ticket->slo_paused_at) {
-            $this->resumeClock($ticket);
-            $ticket->refresh();
-        }
-
-        // Tentukan status akhir
-        $realtimeStatus = $this->computeStatus($ticket);
-        $finalSloStatus = ($realtimeStatus === 'breached') ? 'breached_sla' : 'met_sla';
-
-        $data = [
-            'slo_status' => $finalSloStatus,
-        ];
-        if ($setKdDecisionAt) {
-            $data['kd_decision_at'] = $now;
-        }
-
-        $ticket->update($data);
-    }
-
-    /**
      * Perbarui slo_status real-time di DB (untuk job/scheduler).
-     * Tidak mengubah met_sla / breached_sla yang sudah final.
      */
     public function refreshStatus(Ticket $ticket): void
     {
-        if (in_array($ticket->slo_status, ['met_sla', 'breached_sla'])) {
+        if (!in_array($ticket->status, self::ACTIVE_TICKET_STATUSES, true)) {
             return;
         }
 
         $newStatus = $this->computeStatus($ticket);
-
-        if ($newStatus !== $ticket->slo_status) {
+        if (in_array($newStatus, ['on_track', 'breached'], true) && $newStatus !== $ticket->slo_status) {
             $ticket->update(['slo_status' => $newStatus]);
         }
     }

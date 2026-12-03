@@ -28,15 +28,32 @@
             @input="debouncedFetch"
           />
         </div>
-        <select v-model="filters.role" class="form-select filter-select" @change="fetchUsers">
-          <option value="">Semua Role</option>
-          <option v-for="(label, value) in allRoles" :key="value" :value="value">{{ label }}</option>
-        </select>
-        <select v-model="filters.is_active" class="form-select filter-select" @change="fetchUsers">
-          <option value="">Semua Status</option>
-          <option value="1">✅ Aktif</option>
-          <option value="0">⛔ Nonaktif</option>
-        </select>
+        <SearchableSelect
+          v-model="filters.role"
+          :options="roleFilterOptions"
+          size="sm"
+          empty-reset-value=""
+          :show-error-message="false"
+          menu-min-width="195px"
+          class="um-filter-select"
+          style="width:180px;"
+          placeholder="Semua Role"
+          no-data-text="Role tidak ada"
+          @change="fetchUsers(1)"
+        />
+        <SearchableSelect
+          v-model="filters.is_active"
+          :options="userStatusFilterOptions"
+          size="sm"
+          empty-reset-value=""
+          :show-error-message="false"
+          menu-min-width="165px"
+          class="um-filter-select"
+          style="width:155px;"
+          placeholder="Semua Status"
+          no-data-text="Status tidak ada"
+          @change="fetchUsers(1)"
+        />
         <button class="btn btn-outline filter-refresh-btn" @click="resetFilters">
           <span style="font-size:1rem;">↺</span> Refresh
         </button>
@@ -149,7 +166,7 @@
     <!-- ══════ MODAL: BUAT / EDIT USER ══════ -->
     <teleport to="body">
       <transition name="modal">
-        <div v-if="showUserModal" class="modal-overlay" @click.self="closeUserModal">
+        <div v-if="showUserModal" class="modal-overlay">
           <div class="modal-card-wide" role="dialog">
             <div class="modal-header">
               <h2>{{ editingUser ? 'Edit Pengguna' : 'Tambah Pengguna Baru' }}</h2>
@@ -185,27 +202,36 @@
               </div>
               <div>
                 <label class="form-label">Role <span style="color:var(--color-error);">*</span></label>
-                <select v-model="userForm.role" class="form-input" required @change="onRoleChange">
-                  <option value="">-- Pilih Role --</option>
-                  <option v-for="(label, val) in availableRoles" :key="val" :value="val">{{ label }}</option>
-                </select>
+                <SearchableSelect
+                  v-model="userForm.role"
+                  :options="availableRoleOptions"
+                  placeholder="-- Ketik atau pilih Role --"
+                  no-data-text="Role tidak ditemukan"
+                  required
+                  @change="onRoleChange"
+                />
               </div>
               <div>
                 <label class="form-label">Unit</label>
-                <select v-model="userForm.unit_id" class="form-input" :disabled="!needsUnit">
-                  <option value="">-- Tanpa Unit (Lintas Unit) --</option>
-                  <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
-                </select>
+                <SearchableSelect
+                  v-model="userForm.unit_id"
+                  :options="userUnitOptions"
+                  :disabled="!needsUnit"
+                  empty-reset-value=""
+                  placeholder="-- Tanpa Unit (Lintas Unit) --"
+                  no-data-text="Unit kerja tidak ditemukan"
+                />
               </div>
               <div v-if="userForm.role === 'asp_wilayah'">
                 <label class="form-label">Wilayah ASP <span style="color:var(--color-error);">*</span></label>
-                <select v-model="userForm.asp_territory" class="form-input">
-                  <option value="kubu_raya">Kubu Raya</option>
-                  <option value="regu">Regu</option>
-                  <option value="ibc">IBC</option>
-                  <option value="kota">Kota</option>
-                  <option value="itbss">ITBSS</option>
-                </select>
+                <SearchableSelect
+                  v-model="userForm.asp_territory"
+                  :options="aspTerritoryOptions"
+                  :clearable="false"
+                  placeholder="Pilih wilayah ASP..."
+                  no-data-text="Wilayah ASP tidak ditemukan"
+                  required
+                />
               </div>
 
               <div class="col-span-2" style="display:flex;justify-content:flex-end;gap:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);margin-top:0.5rem;">
@@ -228,7 +254,7 @@
     <!-- ══════ MODAL: RESET PASSWORD ══════ -->
     <teleport to="body">
       <transition name="modal">
-        <div v-if="showPwModal" class="modal-overlay" @click.self="showPwModal = false">
+        <div v-if="showPwModal" class="modal-overlay">
           <div class="modal-card-wide" style="max-width:400px;" role="dialog">
             <div class="modal-header">
               <h2>Reset Password — {{ pwTarget?.name }}</h2>
@@ -268,6 +294,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
 import ConfirmModal from '@/components/ConfirmModal.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import api from '@/services/api';
 
 const authStore = useAuthStore();
@@ -304,6 +331,34 @@ const allRoles = {
   kd_sarpras: 'KD Sarpras', admin_sarpras: 'Admin Sarpras',
   koordinator_ski: 'Koordinator SKI', koordinator_utama: 'Koordinator Utama',
 };
+
+const roleFilterOptions = [
+  { value: '', label: 'Semua Role' },
+  ...Object.entries(allRoles).map(([value, label]) => ({ value, label })),
+];
+const userStatusFilterOptions = [
+  { value: '', label: 'Semua Status' },
+  { value: '1', label: '✅ Aktif', keywords: 'aktif ya' },
+  { value: '0', label: '⛔ Nonaktif', keywords: 'nonaktif tidak' },
+];
+const aspTerritoryOptions = [
+  { value: 'kubu_raya', label: 'Kubu Raya' },
+  { value: 'regu', label: 'Regu' },
+  { value: 'ibc', label: 'IBC' },
+  { value: 'kota', label: 'Kota' },
+  { value: 'itbss', label: 'ITBSS' },
+];
+const availableRoleOptions = computed(() =>
+  Object.entries(availableRoles.value || {}).map(([value, label]) => ({ value, label }))
+);
+const userUnitOptions = computed(() => [
+  { value: '', label: '-- Tanpa Unit (Lintas Unit) --', keywords: 'tanpa unit lintas' },
+  ...units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  })),
+]);
 
 // ── Sorting ──────────────────────────────────────────────────
 const sortBy = ref('name');
@@ -464,7 +519,7 @@ const roleBadgeClass = (role) => ({
 </script>
 
 <style scoped>
-.filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: nowrap; overflow: hidden; }
+.filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .filter-search-wrap { position: relative; flex: 1; min-width: 180px; }
 .filter-search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
 
@@ -540,6 +595,12 @@ const roleBadgeClass = (role) => ({
 
 .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 .col-span-2 { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .filter-search-wrap { min-width: 100%; }
+  .um-filter-select { flex: 1 1 140px; width: auto !important; }
+  .filter-refresh-btn { width: 100%; justify-content: center; }
+  .modal-card-wide { padding: 1.25rem; }
+}
 @media (max-width: 520px) { .form-grid-2 { grid-template-columns: 1fr; } .col-span-2 { grid-column: auto; } }
 
 .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }

@@ -3,6 +3,7 @@
     <!-- Sidebar -->
     <AppSidebar
       :pending-count="pendingCount"
+      :notif-new-count="unreadMovementCount"
       :is-dark="isDark"
       :is-mobile-open="isMobileOpen"
       @toggle-dark="toggleDark"
@@ -40,18 +41,42 @@
               </span>
             </button>
 
-            <!-- Notification Panel Dropdown -->
+            <!-- Gmail-Style Notification Popover (Opsi A) -->
             <transition name="notif-drop">
-              <div v-if="showNotifPanel" class="notif-panel" @click.stop>
+              <div v-if="showNotifPanel" class="notif-panel notif-panel--gmail" @click.stop>
                 <div class="notif-header">
                   <div>
-                    <h3>🔔 Notifikasi & SLO</h3>
-                    <p class="notif-sub" v-if="totalAlertsCount > 0">
-                      {{ totalAlertsCount }} pengingat aktif
+                    <div class="notif-header-title-row">
+                      <h3>🔔 Notifikasi Pergerakan</h3>
+                      <span class="notif-count-badge">
+                        {{ totalAlertsCount }} item ({{ unreadMovementCount }} baru)
+                      </span>
+                    </div>
+                    <p class="notif-sub">
+                      Klik baris untuk membuka tiket (ditandai dilihat) · Klik <strong>Hapus</strong> untuk membersihkan
                     </p>
                   </div>
-                  <div style="display:flex;align-items:center;gap:0.25rem;">
+                  <div class="notif-header-actions">
                     <button
+                      v-if="notifItems.length > 0"
+                      type="button"
+                      class="btn-notif-delete-all"
+                      :disabled="deletingAll"
+                      @click="deleteAllNotifs"
+                      title="Hapus seluruh notifikasi dari inbox"
+                    >
+                      {{ deletingAll ? 'Menghapus…' : '🗑️ Hapus Semua' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-notif-fullpage"
+                      @click="goToFullInbox"
+                      title="Buka halaman Inbox Notifikasi penuh (/notifications)"
+                    >
+                      Buka Inbox Penuh ↗
+                    </button>
+                    <button
+                      type="button"
                       class="btn btn-ghost btn-sm"
                       @click="fetchNotifications"
                       :disabled="notifLoading"
@@ -60,80 +85,27 @@
                     >
                       <span :class="{ 'notif-spin': notifLoading }">↺</span>
                     </button>
-                    <button class="btn btn-ghost btn-sm" @click="showNotifPanel = false" style="font-size:1rem;line-height:1;">✕</button>
+                    <button type="button" class="btn btn-ghost btn-sm" @click="showNotifPanel = false" style="font-size:1rem;line-height:1;">✕</button>
                   </div>
                 </div>
 
-                <!-- Summary Strip -->
-                <div v-if="hasSloOrRevSummary" class="notif-summary-strip">
-                  <span v-if="notifSummary.slo_breached_count > 0" class="notif-sum-pill notif-sum--danger">
-                    🔴 {{ notifSummary.slo_breached_count }} Lewat SLO
-                  </span>
-                  <span v-if="notifSummary.slo_warning_count > 0" class="notif-sum-pill notif-sum--warning">
-                    🟡 {{ notifSummary.slo_warning_count }} Waspada
-                  </span>
-                  <span v-if="notifSummary.revision_count > 0" class="notif-sum-pill notif-sum--purple">
-                    🔄 {{ notifSummary.revision_count }} Revisi
-                  </span>
-                  <span v-if="notifSummary.preventive_overdue_count > 0" class="notif-sum-pill notif-sum--danger">
-                    🛠️ {{ notifSummary.preventive_overdue_count }} Preventif
-                  </span>
+                <!-- Gmail Inbox List Body -->
+                <div class="notif-list">
+                  <GmailNotificationList
+                    :items="notifItems"
+                    :loading="notifLoading"
+                    :deleting-id="deletingNotifId"
+                    empty-title="Inbox notifikasi bersih!"
+                    empty-sub="Tidak ada notifikasi pergerakan tiket saat ini. Antrean kerja tetap muncul pada badge Sidebar."
+                    @open="openNotifTarget"
+                    @delete="deleteNotifItem"
+                  />
                 </div>
 
-                <!-- Quick Tabs -->
-                <div v-if="notifItems.length > 0" class="notif-tabs">
-                  <button
-                    type="button"
-                    class="notif-tab"
-                    :class="{ active: notifTab === 'all' }"
-                    @click="notifTab = 'all'"
-                  >
-                    Semua ({{ notifItems.length }})
-                  </button>
-                  <button
-                    type="button"
-                    class="notif-tab"
-                    :class="{ active: notifTab === 'slo' }"
-                    @click="notifTab = 'slo'"
-                  >
-                    SLO & Kritis ({{ sloNotifCount }})
-                  </button>
-                  <button
-                    type="button"
-                    class="notif-tab"
-                    :class="{ active: notifTab === 'other' }"
-                    @click="notifTab = 'other'"
-                  >
-                    Antrean & Lain ({{ otherNotifCount }})
-                  </button>
-                </div>
-
-                <!-- Empty State -->
-                <div v-if="!notifLoading && filteredNotifItems.length === 0" class="notif-empty">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:36px;height:36px;opacity:0.3"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
-                  <p>Semua aman, tidak ada notifikasi baru.</p>
-                </div>
-
-                <!-- Items -->
-                <div v-else class="notif-list">
-                  <div
-                    v-for="item in filteredNotifItems"
-                    :key="item.id"
-                    class="notif-item"
-                    @click="openNotifTarget(item)"
-                  >
-                    <div class="notif-dot" :class="`notif-dot--${item.severity}`"></div>
-                    <div class="notif-content">
-                      <div class="notif-item-top">
-                        <p class="notif-title">{{ item.title }}</p>
-                        <span v-if="item.slo_label" class="notif-slo-tag" :class="`notif-slo--${item.severity}`">
-                          {{ item.slo_label }}
-                        </span>
-                      </div>
-                      <p class="notif-text">{{ item.message }}</p>
-                      <p class="notif-time">{{ formatNotifTime(item.created_at) }}</p>
-                    </div>
-                  </div>
+                <!-- Footer -->
+                <div class="notif-footer">
+                  <span>Klik baris → buka tiket tanpa menghapus</span>
+                  <span>Riwayat log pada detail tiket tetap tersimpan permanen</span>
                 </div>
               </div>
             </transition>
@@ -178,6 +150,7 @@ import api from '@/services/api';
 import AppSidebar from '@/components/AppSidebar.vue';
 import ToastNotification from '@/components/ToastNotification.vue';
 import ConfirmModal from '@/components/ConfirmModal.vue';
+import GmailNotificationList from '@/components/GmailNotificationList.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -199,32 +172,29 @@ const isMobileOpen = ref(false);
 // Notification & Action Queue state
 const showNotifPanel = ref(false);
 const notifLoading = ref(false);
-const notifTab = ref('all');
+const deletingNotifId = ref(null);
+const deletingAll = ref(false);
 const notifItems = ref([]);
 const notifSummary = ref({
+  total_notifications: 0,
   total_alerts: 0,
+  new_count: 0,
+  unread_movement_count: 0,
   action_queue_count: 0,
   slo_breached_count: 0,
-  slo_warning_count: 0,
   revision_count: 0,
   preventive_overdue_count: 0,
 });
 
 const pendingCount = computed(() => Number(notifSummary.value.action_queue_count || 0));
-const totalAlertsCount = computed(() => Number(notifSummary.value.total_alerts || notifItems.value.length || 0));
-const hasSloOrRevSummary = computed(() => {
-  const s = notifSummary.value;
-  return (s.slo_breached_count + s.slo_warning_count + s.revision_count + s.preventive_overdue_count) > 0;
-});
+const unreadMovementCount = computed(() => Number(notifSummary.value.new_count ?? notifSummary.value.unread_movement_count ?? 0));
+const totalAlertsCount = computed(() => Number(notifSummary.value.total_notifications ?? notifSummary.value.total_alerts ?? 0));
 
-const isSloCriticalType = (type) => ['slo_breached', 'slo_warning', 'preventive_overdue'].includes(type);
-const sloNotifCount = computed(() => notifItems.value.filter(i => isSloCriticalType(i.type)).length);
-const otherNotifCount = computed(() => notifItems.value.filter(i => !isSloCriticalType(i.type)).length);
-const filteredNotifItems = computed(() => {
-  if (notifTab.value === 'slo') return notifItems.value.filter(i => isSloCriticalType(i.type));
-  if (notifTab.value === 'other') return notifItems.value.filter(i => !isSloCriticalType(i.type));
-  return notifItems.value;
-});
+const emitExternalSync = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('siparas:sync-notifications-view'));
+  }
+};
 
 const fetchNotifications = async () => {
   if (!authStore.token) return;
@@ -242,6 +212,50 @@ const fetchNotifications = async () => {
   }
 };
 
+const deleteNotifItem = async (item) => {
+  const notifId = item?.notification_id || item?.id;
+  if (!notifId) return;
+
+  deletingNotifId.value = notifId;
+  try {
+    await api.delete(`/notifications/${notifId}`);
+    notifItems.value = notifItems.value.filter(row => (row.notification_id || row.id) !== notifId);
+    if (notifSummary.value.total_notifications > 0) notifSummary.value.total_notifications--;
+    if (notifSummary.value.total_alerts > 0) notifSummary.value.total_alerts--;
+    if (!item.is_seen) {
+      if (notifSummary.value.new_count > 0) notifSummary.value.new_count--;
+      if (notifSummary.value.unread_movement_count > 0) notifSummary.value.unread_movement_count--;
+    }
+    emitExternalSync();
+  } catch {
+    // Abaikan
+  } finally {
+    deletingNotifId.value = null;
+  }
+};
+
+const deleteAllNotifs = async () => {
+  deletingAll.value = true;
+  try {
+    await api.delete('/notifications');
+    notifItems.value = [];
+    notifSummary.value.total_notifications = 0;
+    notifSummary.value.total_alerts = 0;
+    notifSummary.value.new_count = 0;
+    notifSummary.value.unread_movement_count = 0;
+    emitExternalSync();
+  } catch {
+    // Abaikan
+  } finally {
+    deletingAll.value = false;
+  }
+};
+
+const goToFullInbox = () => {
+  showNotifPanel.value = false;
+  router.push('/notifications');
+};
+
 const toggleNotifPanel = () => {
   showNotifPanel.value = !showNotifPanel.value;
   if (showNotifPanel.value) {
@@ -249,28 +263,28 @@ const toggleNotifPanel = () => {
   }
 };
 
-const openNotifTarget = (item) => {
+const openNotifTarget = async (item) => {
+  const notifId = item?.notification_id || item?.id;
+  if (notifId && !item.is_seen) {
+    item.is_seen = true;
+    item.is_unread = false;
+    if (notifSummary.value.new_count > 0) notifSummary.value.new_count--;
+    if (notifSummary.value.unread_movement_count > 0) notifSummary.value.unread_movement_count--;
+    api.post(`/notifications/${notifId}/seen`)
+      .then(() => emitExternalSync())
+      .catch(() => {});
+  }
   showNotifPanel.value = false;
   if (item?.route) {
     router.push(item.route);
   }
 };
 
-const formatNotifTime = (iso) => {
-  if (!iso) return 'Aktif';
-  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (diffMin < 1) return 'Baru saja';
-  if (diffMin < 60) return `${diffMin} menit lalu`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} jam lalu`;
-  const diffDay = Math.floor(diffHr / 24);
-  return `${diffDay} hari lalu`;
-};
-
 // Page title from route meta or name
 const pageTitle = computed(() => {
   const titles = {
     'dashboard': 'Dashboard',
+    'notifications-inbox': 'Inbox Notifikasi Pergerakan',
     'all-tickets': 'Daftar Semua Tiket',
     'ticket-create': 'Buat Tiket Baru',
     'ticket-detail': 'Detail Tiket',
@@ -279,6 +293,7 @@ const pageTitle = computed(() => {
     'po-management': 'Manajemen PO & BAST',
     'preventive-schedules': 'Jadwal Pemeliharaan Preventif',
     'master-units': 'Master Unit Operasional',
+    'master-rooms': 'Master Ruangan & Area Lokasi',
     'master-vendors': 'Master Mitra Vendor',
     'master-slo': 'Target SLO Tiket',
     'executive-reports': 'Laporan Eksekutif',
@@ -337,8 +352,11 @@ onUnmounted(() => {
 /* ── APP SHELL ── */
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   background: var(--bg-page);
+  overflow-x: clip;
+  max-width: 100%;
   transition: background var(--transition-base);
 }
 
@@ -349,8 +367,10 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   min-width: 0;
+  max-width: 100%;
 }
 .main-wrapper--collapsed {
   margin-left: var(--sidebar-collapsed, 68px);
@@ -375,11 +395,16 @@ onUnmounted(() => {
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topbar-left {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
 }
 
 /* Hamburger — hidden on desktop, shown on mobile via media query */
@@ -449,12 +474,12 @@ onUnmounted(() => {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 370px;
-  max-width: calc(100vw - 24px);
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 88px);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  box-shadow: 0 16px 48px rgba(0,0,0,0.18);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
   z-index: 300;
   overflow: hidden;
   display: flex;
@@ -462,129 +487,85 @@ onUnmounted(() => {
 }
 .notif-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 0.65rem;
   padding: 0.85rem 1rem;
   border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
-.notif-header h3 { font-size: 0.9rem; font-weight: 700; margin: 0; }
+.notif-header-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.notif-header h3 { font-size: 0.92rem; font-weight: 800; margin: 0; }
+.notif-count-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.12rem 0.52rem;
+  border-radius: 999px;
+  background: var(--color-info-bg);
+  color: var(--color-info);
+  border: 1px solid var(--color-info-border);
+}
 .notif-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+.notif-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.btn-notif-delete-all {
+  padding: 0.28rem 0.62rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-error-border, #fecaca);
+  background: var(--color-error-bg, #fef2f2);
+  color: var(--color-error, #dc2626);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.btn-notif-delete-all:hover:not(:disabled) { background: #fee2e2; color: #991b1b; }
+.btn-notif-delete-all:disabled { opacity: 0.55; cursor: wait; }
+.btn-notif-fullpage {
+  padding: 0.28rem 0.62rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-info-border, #bfdbfe);
+  background: var(--color-info-bg, #eff6ff);
+  color: var(--color-info, #2563eb);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.btn-notif-fullpage:hover { opacity: 0.88; }
 .notif-spin { display: inline-block; animation: spinNotif 0.8s linear infinite; }
 @keyframes spinNotif { to { transform: rotate(360deg); } }
 
-.notif-summary-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  padding: 0.5rem 1rem;
-  background: var(--bg-page);
-  border-bottom: 1px solid var(--border-color);
-}
-.notif-sum-pill {
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.14rem 0.5rem;
-  border-radius: 999px;
-}
-.notif-sum--danger  { background: #fee2e2; color: #b91c1c; }
-.notif-sum--warning { background: #fef3c7; color: #92400e; }
-.notif-sum--purple  { background: #f3e8ff; color: #7e22ce; }
-
-.notif-tabs {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.45rem 0.75rem;
-  border-bottom: 1px solid var(--border-color);
-}
-.notif-tab {
-  flex: 1;
-  border: none;
-  background: transparent;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding: 0.3rem 0.4rem;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.notif-tab.active {
-  background: rgba(26, 58, 107, 0.1);
-  color: var(--color-primary);
-}
-.notif-empty {
-  padding: 2rem 1.5rem;
-  text-align: center;
-  color: var(--text-muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.65rem;
-}
-.notif-empty p { font-size: 0.84rem; }
 .notif-list {
-  max-height: 360px;
+  flex: 1;
+  min-height: 0;
+  max-height: 440px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
 }
-.notif-item {
+.notif-footer {
   display: flex;
-  gap: 0.7rem;
-  padding: 0.78rem 1rem;
-  align-items: flex-start;
-  border-bottom: 1px solid var(--border-color);
-  cursor: pointer;
-  transition: background 0.14s;
-}
-.notif-item:last-child { border-bottom: none; }
-.notif-item:hover { background: var(--bg-page); }
-.notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); margin-top: 6px; flex-shrink: 0; }
-.notif-dot--danger  { background: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,0.16); }
-.notif-dot--warning { background: #d97706; box-shadow: 0 0 0 3px rgba(217,119,6,0.16); }
-.notif-dot--success { background: #16a34a; }
-.notif-dot--info    { background: #2563eb; }
-
-.notif-content { flex: 1; min-width: 0; }
-.notif-item-top {
-  display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.4rem;
-}
-.notif-title {
-  font-size: 0.79rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.notif-slo-tag {
-  font-size: 0.67rem;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 999px;
-  white-space: nowrap;
+  padding: 0.55rem 1rem;
+  background: var(--bg-page);
+  border-top: 1px solid var(--border-color);
+  font-size: 0.7rem;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
-.notif-slo--danger  { background: #fee2e2; color: #991b1b; }
-.notif-slo--warning { background: #fef3c7; color: #92400e; }
-.notif-slo--info    { background: #dbeafe; color: #1e40af; }
-.notif-slo--success { background: #dcfce7; color: #15803d; }
-
-.notif-text {
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
-  margin-top: 2px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.notif-time { font-size: 0.69rem; color: var(--text-muted); margin-top: 3px; }
 
 /* ── PAGE CONTENT ── */
 .page-content {
@@ -616,6 +597,28 @@ onUnmounted(() => {
   }
   .topbar {
     padding: 0 1rem;
+  }
+  .topbar-title {
+    font-size: 0.98rem;
+  }
+  .notif-panel {
+    position: fixed;
+    top: calc(var(--topbar-height, 64px) + 6px);
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-height: calc(100dvh - var(--topbar-height, 64px) - 18px);
+  }
+  .notif-header {
+    padding: 0.7rem 0.85rem;
+    gap: 0.45rem;
+  }
+  .notif-list {
+    max-height: none;
+  }
+  .notif-footer {
+    padding: 0.5rem 0.85rem;
+    font-size: 0.68rem;
   }
   .topbar-hamburger {
     display: flex;

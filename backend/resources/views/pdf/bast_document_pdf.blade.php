@@ -114,7 +114,7 @@ table { width: 100%; border-collapse: collapse; }
 <table style="font-size: 8.5pt;">
 <tr><td style="width: 25%; font-weight: bold;">Judul Kegiatan:</td><td style="width: 75%;"><strong>{{ $ticket->title }}</strong> ({{ strtoupper($bast->bast_type) }})</td></tr>
 <tr><td style="font-weight: bold;">Unit Kerja Pemohon:</td><td>{{ $ticket->unit?->name ?? '-' }}</td></tr>
-<tr><td style="font-weight: bold;">Lokasi / Ruangan:</td><td>{{ $ticket->location_name ?? 'Area Non-Permanen / Luar Ruangan' }}@if($ticket->specific_location) ({{ $ticket->specific_location }})@endif</td></tr>
+<tr><td style="font-weight: bold;">Lokasi / Ruangan:</td><td>{{ $ticket->location_name ?? 'Area Non-Permanen / Luar Ruangan' }}@if($ticket->room && $ticket->room->floor_level) ({{ $ticket->room->floor_level }})@endif @if($ticket->specific_location) — {{ $ticket->specific_location }}@endif</td></tr>
 @if($bast->bast_type === 'mutasi' && $ticket->targetUnit)
 <tr><td style="font-weight: bold;">Unit & Lokasi Tujuan:</td><td>{{ $ticket->targetUnit->name }}@if($ticket->target_location_name) — {{ $ticket->target_location_name }}@endif</td></tr>
 @endif
@@ -155,7 +155,10 @@ table { width: 100%; border-collapse: collapse; }
 @endif
 @endif
 @if($bast->bast_type !== 'pemutihan')
-<tr><td style="font-weight: bold;">Pelaksana / Vendor:</td><td>{{ $bast->executor_or_vendor_name ?: '-' }}</td></tr>
+@php
+    $isInternalExec = $isInternalExecutor ?? \App\Models\BastDocument::isInternalExecutorName($bast->executor_or_vendor_name);
+@endphp
+<tr><td style="font-weight: bold;">{{ $isInternalExec ? 'Pelaksana:' : 'Pelaksana / Vendor:' }}</td><td>{{ $bast->executor_or_vendor_name ?: 'Tim Internal Sarpras' }}</td></tr>
 @endif
 @if($bast->actual_cost > 0 && $bast->bast_type !== 'pemutihan')
 <tr><td style="font-weight: bold;">Realisasi Biaya Riil:</td><td><strong>Rp {{ number_format($bast->actual_cost, 0, ',', '.') }}</strong></td></tr>

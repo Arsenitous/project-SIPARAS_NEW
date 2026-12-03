@@ -1,5 +1,5 @@
 <template>
-  <div v-if="show" class="po-modal-overlay" @click.self="emitClose">
+  <div v-if="show" class="po-modal-overlay">
     <div class="po-modal-lg">
       <div class="po-modal-header">
         <div>
@@ -9,7 +9,7 @@
         <button type="button" class="po-modal-close" @click="emitClose">✕</button>
       </div>
 
-      <form @submit.prevent="handleSubmit(false)" class="po-modal-body">
+      <form ref="poFormRef" @submit.prevent="handleSubmit(false)" class="po-modal-body">
         <!-- 1. Sumber Tiket / Unit -->
         <div class="po-section">
           <div class="po-section-title">1. Rujukan Tiket & Unit Kerja</div>
@@ -26,13 +26,33 @@
 
           <!-- Jika modal dibuka umum (dari Manajemen PO) -->
           <div v-else>
-            <!-- Pilihan Sumber PO -->
+            <!-- Pilihan Sumber PO (2 Tombol + Penjelasan Singkat) -->
             <div style="margin-bottom: 0.85rem;">
               <label class="form-label">Sumber PO</label>
-              <select v-model="sourceMode" class="form-input" @change="onSourceModeChange">
-                <option value="ticket">Berdasarkan Tiket Approved / Diproses</option>
-                <option v-if="canDirectPo" value="direct">PO Langsung (Di Luar Tiket)</option>
-              </select>
+              <div class="vendor-mode-tabs">
+                <button
+                  type="button"
+                  :class="['vendor-mode-btn', { active: sourceMode === 'ticket' }]"
+                  @click="setSourceMode('ticket')"
+                >
+                  🎫 Berdasarkan Tiket Approved / Diproses
+                </button>
+                <button
+                  v-if="canDirectPo"
+                  type="button"
+                  :class="['vendor-mode-btn', { active: sourceMode === 'direct' }]"
+                  @click="setSourceMode('direct')"
+                >
+                  ⚡ PO Langsung (Di Luar Tiket)
+                </button>
+              </div>
+
+              <div class="vendor-mode-desc" style="margin-bottom: 0;" :class="`source-desc--${sourceMode}`">
+                <span class="vendor-mode-desc-icon">{{ sourceModeInfo.icon }}</span>
+                <div>
+                  <strong>{{ sourceModeInfo.title }}:</strong> {{ sourceModeInfo.desc }}
+                </div>
+              </div>
             </div>
 
             <!-- MODE 1: BERDASARKAN TIKET -->
@@ -76,21 +96,25 @@
                 <div class="po-grid-2" style="margin-bottom: 0.65rem;">
                   <div>
                     <label class="form-label" style="font-size: 0.78rem;">Filter Prosedur Tiket</label>
-                    <select v-model="ticketProcedureFilter" class="form-input form-input-sm">
-                      <option value="all">Semua Prosedur ({{ eligibleTickets.length }})</option>
-                      <option value="pengadaan">📦 Pengadaan ({{ countTicketsByProcedure('pengadaan') }})</option>
-                      <option value="perbaikan">🔧 Perbaikan ({{ countTicketsByProcedure('perbaikan') }})</option>
-                      <option value="pemeliharaan">🧹 Pemeliharaan ({{ countTicketsByProcedure('pemeliharaan') }})</option>
-                      <option value="mutasi">🚚 Mutasi ({{ countTicketsByProcedure('mutasi') }})</option>
-                      <option value="pemutihan">🗑️ Pemutihan ({{ countTicketsByProcedure('pemutihan') }})</option>
-                    </select>
+                    <SearchableSelect
+                      v-model="ticketProcedureFilter"
+                      :options="procedureFilterOptions"
+                      size="sm"
+                      empty-reset-value="all"
+                      placeholder="Ketik atau pilih prosedur..."
+                      no-data-text="Prosedur tidak ditemukan"
+                    />
                   </div>
                   <div>
                     <label class="form-label" style="font-size: 0.78rem;">Filter Unit Kerja</label>
-                    <select v-model="ticketUnitFilter" class="form-input form-input-sm">
-                      <option value="all">Semua Unit Kerja</option>
-                      <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
-                    </select>
+                    <SearchableSelect
+                      v-model="ticketUnitFilter"
+                      :options="unitFilterOptions"
+                      size="sm"
+                      empty-reset-value="all"
+                      placeholder="Ketik atau pilih unit..."
+                      no-data-text="Unit kerja tidak ditemukan"
+                    />
                   </div>
                 </div>
 
@@ -127,19 +151,15 @@
                     </span>
                   </div>
 
-                  <select
+                  <SearchableSelect
                     v-model="selectedTicketId"
-                    class="form-input"
+                    :options="ticketSelectOptions"
+                    :disabled="isLoadingRefs || eligibleTickets.length === 0"
+                    :placeholder="isLoadingRefs ? 'Memuat daftar tiket...' : (eligibleTickets.length === 0 ? 'Tidak ada tiket berstatus Approved' : '— Ketik ID (#87), unit, atau judul tiket —')"
+                    no-data-text="Tiket rujukan tidak ditemukan"
                     required
                     @change="onSelectTicket"
-                  >
-                    <option value="" disabled>
-                      {{ isLoadingRefs ? 'Memuat daftar tiket...' : (eligibleTickets.length === 0 ? 'Tidak ada tiket berstatus Approved' : (filteredEligibleTickets.length === 0 ? '— Tidak ada tiket yang cocok dengan filter / pencarian —' : '— Klik untuk memilih tiket yang sesuai —')) }}
-                    </option>
-                    <option v-for="t in filteredEligibleTickets" :key="t.id" :value="t.id">
-                      #{{ String(t.id).padStart(4, '0') }} · [{{ formatType(t.procedure_type) }}] {{ t.unit?.name || '-' }} — {{ t.title }}
-                    </option>
-                  </select>
+                  />
 
                   <div v-if="filteredEligibleTickets.length === 0 && (ticketSearchQuery || ticketProcedureFilter !== 'all' || ticketUnitFilter !== 'all')" style="margin-top: 0.4rem; display: flex; align-items: center; justify-content: space-between;">
                     <span style="font-size: 0.76rem; color: var(--color-warning);">
@@ -156,20 +176,15 @@
             <!-- MODE 2: PO LANGSUNG DI LUAR TIKET -->
             <div v-else>
               <label class="form-label">Unit Kerja Pemesan <span class="req">*</span></label>
-              <select v-model="selectedUnitId" class="form-input" required>
-                <option value="" disabled>
-                  {{ isLoadingRefs ? 'Memuat daftar unit...' : '— Pilih Unit Kerja —' }}
-                </option>
-                <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
-              </select>
+              <SearchableSelect
+                v-model="selectedUnitId"
+                :options="unitOptions"
+                :disabled="isLoadingRefs"
+                :placeholder="isLoadingRefs ? 'Memuat daftar unit...' : '— Ketik atau pilih Unit Kerja —'"
+                no-data-text="Unit kerja tidak ditemukan"
+                required
+              />
             </div>
-          </div>
-
-          <div v-if="!ticket && sourceMode === 'direct'" class="po-mode-hint">
-            <span class="po-mode-hint-icon">ℹ️</span>
-            <span>
-              <strong>PO Di Luar Tiket:</strong> Digunakan untuk pengadaan atau pekerjaan mendadak/operasional langsung tanpa rujukan tiket pengajuan. Pada dokumen PDF PO akan tercetak sebagai <em>Pengadaan Langsung (Di Luar Tiket)</em>.
-            </span>
           </div>
         </div>
 
@@ -210,12 +225,15 @@
 
           <div v-if="vendorMode === 'master'" style="margin-bottom:0.75rem;">
             <label class="form-label">Pilih Vendor Terdaftar <span class="req">*</span></label>
-            <select v-model="selectedVendorId" class="form-input" required @change="onSelectVendor">
-              <option value="" disabled>{{ isLoadingRefs ? 'Memuat vendor...' : '— Pilih Vendor Master —' }}</option>
-              <option v-for="v in activeVendors" :key="v.id" :value="v.id">
-                {{ v.name }} {{ v.specialty ? `(${v.specialty})` : '' }}
-              </option>
-            </select>
+            <SearchableSelect
+              v-model="selectedVendorId"
+              :options="vendorOptions"
+              :disabled="isLoadingRefs"
+              :placeholder="isLoadingRefs ? 'Memuat vendor...' : '— Ketik nama vendor / spesialisasi / PIC —'"
+              no-data-text="Vendor tidak ditemukan di Master"
+              required
+              @change="onSelectVendor"
+            />
           </div>
 
           <div class="po-grid-2">
@@ -275,18 +293,16 @@
                     <input v-model.number="item.order_quantity" type="number" min="1" class="table-input" required />
                   </td>
                   <td>
-                    <select v-model="item.unit_metric" class="table-input">
-                      <option>Unit</option>
-                      <option>Paket</option>
-                      <option>Lot</option>
-                      <option>Pcs</option>
-                      <option>Set</option>
-                      <option>Buah</option>
-                      <option>Meter</option>
-                      <option>Lembar</option>
-                      <option>Kaleng</option>
-                      <option>Box</option>
-                    </select>
+                    <SearchableSelect
+                      v-model="item.unit_metric"
+                      :options="poMetricOptions"
+                      size="table"
+                      :clearable="false"
+                      :show-error-message="false"
+                      menu-min-width="155px"
+                      placeholder="Satuan..."
+                      required
+                    />
                   </td>
                   <td>
                     <input v-model.number="item.unit_price" type="number" min="0" step="500" class="table-input" required />
@@ -324,12 +340,18 @@
             <div class="po-summary-row" style="background: rgba(var(--color-primary-rgb, 26, 58, 107), 0.04); border-radius: 6px; padding: 0.35rem 0.5rem; margin: 0.15rem 0;">
               <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                 <span style="font-weight:600;">Pajak (PPN)</span>
-                <select v-model="ppnRateOption" class="table-input" style="width:auto;padding:0.2rem 0.45rem;font-size:0.78rem;font-weight:600;" @change="onPpnOptionChange">
-                  <option value="0">Tanpa PPN (0%)</option>
-                  <option value="11">PPN 11%</option>
-                  <option value="12">PPN 12%</option>
-                  <option value="custom">Kustom (%)</option>
-                </select>
+                <SearchableSelect
+                  v-model="ppnRateOption"
+                  :options="ppnOptions"
+                  size="compact"
+                  :clearable="false"
+                  :clear-model-on-invalid="false"
+                  :show-error-message="false"
+                  menu-min-width="175px"
+                  style="width:145px;"
+                  placeholder="Pilih PPN..."
+                  @change="onPpnOptionChange"
+                />
                 <div v-if="ppnRateOption === 'custom'" style="display:inline-flex;align-items:center;gap:0.2rem;">
                   <input
                     v-model.number="form.ppn_percent"
@@ -434,6 +456,7 @@ import { ref, computed, watch } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { terbilangRupiah } from '@/utils/terbilang';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import api from '@/services/api';
 
 const props = defineProps({
@@ -446,6 +469,7 @@ const emit = defineEmits(['close', 'created']);
 const authStore = useAuthStore();
 const toast = useToast();
 
+const poFormRef = ref(null);
 const isLoadingRefs = ref(false);
 const isSubmitting = ref(false);
 const issueImmediately = ref(false);
@@ -462,6 +486,56 @@ const ppnRateOption = ref('0');
 const eligibleTickets = ref([]);
 const vendors = ref([]);
 const units = ref([]);
+
+const poMetricOptions = ['Unit', 'Paket', 'Lot', 'Pcs', 'Set', 'Buah', 'Meter', 'Lembar', 'Kaleng', 'Box'];
+const ppnOptions = [
+  { value: '0', label: 'Tanpa PPN (0%)', keywords: 'tanpa nol 0' },
+  { value: '11', label: 'PPN 11%', keywords: '11 persen' },
+  { value: '12', label: 'PPN 12%', keywords: '12 persen' },
+  { value: 'custom', label: 'Kustom (%)', keywords: 'custom manual persen' },
+];
+
+const procedureFilterOptions = computed(() => [
+  { value: 'all', label: `Semua Prosedur (${eligibleTickets.value.length})` },
+  { value: 'pengadaan', label: `📦 Pengadaan (${countTicketsByProcedure('pengadaan')})`, keywords: 'pengadaan barang' },
+  { value: 'perbaikan', label: `🔧 Perbaikan (${countTicketsByProcedure('perbaikan')})`, keywords: 'perbaikan servis' },
+  { value: 'pemeliharaan', label: `🧹 Pemeliharaan (${countTicketsByProcedure('pemeliharaan')})`, keywords: 'pemeliharaan preventif' },
+  { value: 'mutasi', label: `🚚 Mutasi (${countTicketsByProcedure('mutasi')})`, keywords: 'mutasi pindah' },
+  { value: 'pemutihan', label: `🗑️ Pemutihan (${countTicketsByProcedure('pemutihan')})`, keywords: 'pemutihan disposal' },
+]);
+
+const unitFilterOptions = computed(() => [
+  { value: 'all', label: 'Semua Unit Kerja' },
+  ...units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  })),
+]);
+
+const unitOptions = computed(() =>
+  units.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  }))
+);
+
+const ticketSelectOptions = computed(() =>
+  filteredEligibleTickets.value.map((t) => ({
+    value: t.id,
+    label: `#${String(t.id).padStart(4, '0')} · [${formatType(t.procedure_type)}] ${t.unit?.name || '-'} — ${t.title}`,
+    keywords: `#${t.id} ${String(t.id).padStart(4, '0')} ${t.procedure_type} ${t.unit?.name || ''} ${t.title}`,
+  }))
+);
+
+const vendorOptions = computed(() =>
+  activeVendors.value.map((v) => ({
+    value: v.id,
+    label: `${v.name}${v.specialty ? ` (${v.specialty})` : ''}`,
+    keywords: `${v.name} ${v.specialty || ''} ${v.pic_name || ''} ${v.phone || ''}`,
+  }))
+);
 
 function defaultForm() {
   return {
@@ -487,6 +561,22 @@ const canDirectPo = computed(() =>
 const canIssuePo = computed(() =>
   ['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role)
 );
+
+const sourceModeInfo = computed(() => {
+  const map = {
+    ticket: {
+      icon: '🎫',
+      title: 'Berdasarkan Tiket Approved / Diproses',
+      desc: 'Membuat PO dengan merujuk tiket pengajuan unit yang telah disetujui KD Sarpras atau sedang diproses. Rincian barang & unit terisi otomatis dari tiket.',
+    },
+    direct: {
+      icon: '⚡',
+      title: 'PO Langsung (Di Luar Tiket)',
+      desc: 'Digunakan untuk pengadaan atau pekerjaan mendadak/operasional langsung tanpa rujukan tiket pengajuan. Pada dokumen PDF PO akan tercetak sebagai Pengadaan Langsung (Di Luar Tiket).',
+    },
+  };
+  return map[sourceMode.value] || map.ticket;
+});
 
 const vendorModeInfo = computed(() => {
   const map = {
@@ -678,6 +768,12 @@ watch(() => props.show, (val) => {
   if (val) initModal();
 });
 
+function setSourceMode(mode) {
+  if (sourceMode.value === mode) return;
+  sourceMode.value = mode;
+  onSourceModeChange();
+}
+
 function onSourceModeChange() {
   selectedTicketId.value = '';
   selectedTicketObj.value = null;
@@ -724,7 +820,13 @@ function setVendorMode(mode) {
 
 function onSelectVendor() {
   const v = activeVendors.value.find(item => Number(item.id) === Number(selectedVendorId.value));
-  if (!v) return;
+  if (!v) {
+    form.value.vendor_name_snapshot = '';
+    form.value.vendor_pic_snapshot = '';
+    form.value.vendor_phone_snapshot = '';
+    form.value.vendor_address_snapshot = '';
+    return;
+  }
   form.value.vendor_name_snapshot = v.name || '';
   form.value.vendor_pic_snapshot = v.pic_name || '';
   form.value.vendor_phone_snapshot = v.phone || '';
@@ -756,11 +858,20 @@ function removeNoteRow(idx) {
 }
 
 async function handleSubmit(withIssueNumber = false) {
+  if (poFormRef.value && !poFormRef.value.reportValidity()) {
+    toast.warning('Periksa kembali pilihan yang bertanda merah / wajib diisi.');
+    return;
+  }
+
   const unitId = props.ticket ? props.ticket.unit_id : selectedUnitId.value;
   const ticketId = props.ticket ? props.ticket.id : (sourceMode.value === 'ticket' ? selectedTicketId.value : null);
 
   if (!unitId) {
     toast.warning('Pilih tiket sumber atau unit kerja terlebih dahulu.');
+    return;
+  }
+  if (vendorMode.value === 'master' && !selectedVendorId.value) {
+    toast.warning('Pilih vendor terdaftar yang valid dari daftar Master.');
     return;
   }
   if (!form.value.vendor_name_snapshot.trim()) {
@@ -881,6 +992,7 @@ const procedureBadge = (t) => ({
   border-radius: 50%;
   cursor: pointer;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 .po-modal-body {
   padding: 1.25rem 1.5rem;
@@ -920,7 +1032,15 @@ const procedureBadge = (t) => ({
   grid-template-columns: repeat(2, 1fr);
   gap: 0.75rem;
 }
-@media (max-width: 640px) { .po-grid-2 { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .po-modal-overlay { padding: 0.625rem; }
+  .po-modal-lg { max-height: 94dvh; border-radius: 14px; }
+  .po-modal-header { padding: 0.9rem 1rem; }
+  .po-modal-body { padding: 1rem; gap: 0.9rem; }
+  .po-section { padding: 0.85rem; }
+  .po-selected-ticket-card { flex-direction: column; }
+  .po-grid-2 { grid-template-columns: 1fr; }
+}
 .req { color: var(--color-error); }
 
 .vendor-mode-tabs {
@@ -1003,11 +1123,6 @@ const procedureBadge = (t) => ({
   flex-wrap: wrap;
   padding-top: 0.5rem;
 }
-.btn-success {
-  background: linear-gradient(135deg, #16a34a, #15803d);
-  color: #fff;
-}
-.btn-success:hover:not(:disabled) { background: linear-gradient(135deg, #15803d, #166534); }
 
 .po-mode-hint {
   display: flex;
@@ -1051,6 +1166,14 @@ const procedureBadge = (t) => ({
 .vendor-desc--incidental {
   border-left: 3px solid #d97706;
   background: rgba(217, 119, 6, 0.07);
+}
+.source-desc--ticket {
+  border-left: 3px solid var(--color-primary, #1a3a6b);
+  background: rgba(26, 58, 107, 0.05);
+}
+.source-desc--direct {
+  border-left: 3px solid #2563eb;
+  background: rgba(37, 99, 235, 0.06);
 }
 
 /* ── STYLING SELEKSI & FILTER TIKET PO ── */

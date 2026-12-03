@@ -8,7 +8,7 @@
           Target SLO Tiket
         </h1>
         <p class="page-subtitle">
-          Konfigurasi target waktu penyelesaian tiket per jenis prosedur & urgensi
+          Konfigurasi batas waktu per perpindahan tangan (Review ASP, Approval KD, &amp; Revisi Pemohon)
         </p>
       </div>
     </div>
@@ -16,7 +16,9 @@
     <!-- Info Banner -->
     <div class="info-banner">
       <span class="info-icon">ℹ️</span>
-      <span>SLO dihitung sejak tiket diajukan hingga KD Sarpras mengambil keputusan. Waktu <strong>Revisi</strong> (clock dijeda) tidak dihitung.</span>
+      <span>
+        SLO dihitung <strong>per perpindahan tangan</strong>: clock baru mulai saat masuk meja <strong>ASP Wilayah</strong>, di-reset baru saat berpindah ke meja <strong>KD Sarpras</strong>, dan clock aktif baru dimulai untuk <strong>Pemohon</strong> setiap kali tiket dikembalikan dengan status Revisi.
+      </span>
     </div>
 
     <!-- Loading -->
@@ -38,8 +40,9 @@
           <tr>
             <th>Prosedur</th>
             <th>Tingkat Urgensi</th>
-            <th>Target Waktu</th>
-            <th>Threshold Peringatan</th>
+            <th>Target ASP Wilayah</th>
+            <th>Target KD Sarpras</th>
+            <th>Target Revisi Pemohon</th>
             <th>Keterangan</th>
             <th>Status</th>
             <th class="col-action">Aksi</th>
@@ -58,14 +61,16 @@
                 </span>
               </td>
               <td class="target-cell">
-                <strong>{{ row.target_days }} Hari</strong>
-                <span class="sub-text">({{ row.target_hours }} jam)</span>
+                <strong>{{ formatHoursCompact(row.asp_target_hours) }}</strong>
+                <span class="sub-text">({{ row.asp_target_hours }} jam)</span>
               </td>
-              <td class="warn-cell">
-                <div class="warn-bar-wrap">
-                  <div class="warn-bar" :style="{ width: row.warning_threshold_pct + '%' }"></div>
-                </div>
-                <span class="warn-pct">{{ row.warning_threshold_pct }}%</span>
+              <td class="target-cell">
+                <strong>{{ formatHoursCompact(row.kd_target_hours) }}</strong>
+                <span class="sub-text">({{ row.kd_target_hours }} jam)</span>
+              </td>
+              <td class="target-cell target-rev">
+                <strong>{{ formatHoursCompact(row.revision_target_hours) }}</strong>
+                <span class="sub-text">({{ row.revision_target_hours }} jam)</span>
               </td>
               <td class="desc-cell">{{ row.description || '—' }}</td>
               <td>
@@ -91,10 +96,10 @@
     </div>
 
     <!-- Edit Modal -->
-    <div v-if="editModal.show" class="modal-overlay" @click.self="closeEdit">
+    <div v-if="editModal.show" class="modal-overlay">
       <div class="modal-box">
         <div class="modal-header">
-          <h3>✏️ Edit Target SLO</h3>
+          <h3>✏️ Edit Target SLO per Tangan</h3>
           <button class="modal-close" @click="closeEdit">✕</button>
         </div>
         <div class="modal-body">
@@ -104,32 +109,39 @@
           </div>
 
           <div class="form-group">
-            <label>Target Waktu (Hari)</label>
+            <label>Target Review ASP Wilayah (Jam)</label>
             <input
-              v-model.number="editModal.targetDays"
+              v-model.number="editModal.aspTargetHours"
               type="number"
               min="1"
-              max="365"
+              max="8760"
               class="form-input"
-              @input="syncHours"
             />
-            <span class="form-hint">= {{ editModal.targetHours }} jam</span>
+            <span class="form-hint">Tampilan ringkas: <strong>{{ formatHoursCompact(editModal.aspTargetHours) }}</strong> ({{ (editModal.aspTargetHours / 24).toFixed(1) }} hari)</span>
           </div>
 
           <div class="form-group">
-            <label>Threshold Peringatan (%)</label>
-            <div class="slider-row">
-              <input
-                v-model.number="editModal.warningPct"
-                type="range"
-                min="10"
-                max="99"
-                step="5"
-                class="form-range"
-              />
-              <span class="range-val">{{ editModal.warningPct }}%</span>
-            </div>
-            <span class="form-hint">Warning muncul saat {{ editModal.warningPct }}% dari target terpakai</span>
+            <label>Target Approval KD Sarpras (Jam)</label>
+            <input
+              v-model.number="editModal.kdTargetHours"
+              type="number"
+              min="1"
+              max="8760"
+              class="form-input"
+            />
+            <span class="form-hint">Tampilan ringkas: <strong>{{ formatHoursCompact(editModal.kdTargetHours) }}</strong> ({{ (editModal.kdTargetHours / 24).toFixed(1) }} hari)</span>
+          </div>
+
+          <div class="form-group">
+            <label>Target Revisi Pemohon (Jam)</label>
+            <input
+              v-model.number="editModal.revisionTargetHours"
+              type="number"
+              min="1"
+              max="8760"
+              class="form-input"
+            />
+            <span class="form-hint">Tampilan ringkas: <strong>{{ formatHoursCompact(editModal.revisionTargetHours) }}</strong> ({{ (editModal.revisionTargetHours / 24).toFixed(1) }} hari)</span>
           </div>
 
           <div class="form-group">
@@ -156,6 +168,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import api from '@/services/api'
+import { formatHoursCompact } from '@/utils/sloFormat'
 
 const loading = ref(true)
 const error   = ref(null)
@@ -181,13 +194,12 @@ const groupedByProc = computed(() => {
   return groups
 })
 
-// Edit Modal
 const editModal = ref({
   show: false,
   row: null,
-  targetDays: 1,
-  targetHours: 24,
-  warningPct: 75,
+  aspTargetHours: 24,
+  kdTargetHours: 48,
+  revisionTargetHours: 24,
   description: '',
 })
 
@@ -195,15 +207,11 @@ function openEdit(row) {
   editModal.value = {
     show: true,
     row,
-    targetDays: Math.round(row.target_hours / 24),
-    targetHours: row.target_hours,
-    warningPct: row.warning_threshold_pct,
+    aspTargetHours: row.asp_target_hours || 24,
+    kdTargetHours: row.kd_target_hours || 48,
+    revisionTargetHours: row.revision_target_hours || 24,
     description: row.description || '',
   }
-}
-
-function syncHours() {
-  editModal.value.targetHours = editModal.value.targetDays * 24
 }
 
 function closeEdit() {
@@ -230,21 +238,26 @@ async function fetchSlos() {
 
 async function saveEdit() {
   if (!editModal.value.row) return
-  if (editModal.value.targetDays < 1) {
-    showToast('Target minimal 1 hari.', 'error'); return
+  if (
+    editModal.value.aspTargetHours < 1 ||
+    editModal.value.kdTargetHours < 1 ||
+    editModal.value.revisionTargetHours < 1
+  ) {
+    showToast('Target masing-masing tahap minimal 1 jam.', 'error')
+    return
   }
   saving.value = true
   try {
     const res = await api.put(`/master/slos/${editModal.value.row.id}`, {
-      target_hours:          editModal.value.targetHours,
-      warning_threshold_pct: editModal.value.warningPct,
+      asp_target_hours:      editModal.value.aspTargetHours,
+      kd_target_hours:       editModal.value.kdTargetHours,
+      revision_target_hours: editModal.value.revisionTargetHours,
       description:           editModal.value.description,
     })
-    // Update local state
     const idx = slos.value.findIndex(s => s.id === editModal.value.row.id)
     if (idx !== -1 && res.data) slos.value[idx] = res.data
     closeEdit()
-    showToast('Konfigurasi SLO berhasil diperbarui.')
+    showToast('Konfigurasi SLO per tangan berhasil diperbarui.')
   } catch (e) {
     showToast('Gagal menyimpan: ' + (e.response?.data?.message || e.message || 'Terjadi kesalahan'), 'error')
   } finally {
@@ -267,7 +280,7 @@ onMounted(fetchSlos)
 </script>
 
 <style scoped>
-.master-slo-view { padding: 24px; max-width: 1100px; margin: 0 auto; }
+.master-slo-view { padding: 24px; max-width: 1150px; margin: 0 auto; }
 
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
 .page-title { font-size: 1.5rem; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px; margin: 0; }
@@ -277,7 +290,7 @@ onMounted(fetchSlos)
 .info-banner {
   background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
   padding: 10px 14px; margin-bottom: 20px; font-size: 0.85rem; color: #1e40af;
-  display: flex; gap: 8px; align-items: flex-start;
+  display: flex; gap: 8px; align-items: flex-start; line-height: 1.45;
 }
 .info-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
 
@@ -287,7 +300,13 @@ onMounted(fetchSlos)
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Table Card */
-.table-card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; }
+.table-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .slo-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .slo-table th { background: #1e3a5f; color: #fff; padding: 11px 14px; text-align: left; font-weight: 600; font-size: 0.8rem; letter-spacing: .3px; }
 .slo-table td { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
@@ -313,15 +332,11 @@ onMounted(fetchSlos)
 .urg-sedang         { background: #fef3c7; color: #92400e; }
 .urg-rendah         { background: #d1fae5; color: #065f46; }
 
-.target-cell strong { display: block; font-size: 0.95rem; color: #1e293b; }
+.target-cell strong { display: inline-block; font-size: 0.95rem; color: #1e293b; margin-right: 4px; }
+.target-rev strong { color: #6d28d9; }
 .sub-text { font-size: 0.75rem; color: #94a3b8; }
 
-.warn-cell { min-width: 140px; }
-.warn-bar-wrap { background: #e2e8f0; border-radius: 4px; height: 6px; overflow: hidden; margin-bottom: 4px; }
-.warn-bar { background: linear-gradient(90deg, #22c55e, #f59e0b); height: 100%; border-radius: 4px; }
-.warn-pct { font-size: 0.78rem; color: #475569; }
-
-.desc-cell { max-width: 220px; color: #475569; font-size: 0.82rem; }
+.desc-cell { max-width: 240px; color: #475569; font-size: 0.82rem; }
 
 .status-pill { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; }
 .status-pill.active   { background: #dcfce7; color: #15803d; }
@@ -343,9 +358,10 @@ onMounted(fetchSlos)
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,.45);
   display: flex; align-items: center; justify-content: center; z-index: 1000;
+  padding: 1rem;
 }
 .modal-box {
-  background: #fff; border-radius: 14px; width: 100%; max-width: 440px;
+  background: #fff; border-radius: 14px; width: 100%; max-width: 460px;
   box-shadow: 0 20px 60px rgba(0,0,0,.2); overflow: hidden;
 }
 .modal-header {
@@ -355,25 +371,21 @@ onMounted(fetchSlos)
 .modal-header h3 { margin: 0; font-size: 1.05rem; color: #1e293b; }
 .modal-close { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #94a3b8; }
 .modal-body { padding: 20px; }
-.modal-info-row { display: flex; gap: 8px; margin-bottom: 18px; }
+.modal-info-row { display: flex; gap: 8px; margin-bottom: 16px; }
 .modal-footer {
   display: flex; gap: 10px; justify-content: flex-end;
   padding: 14px 20px; border-top: 1px solid #e2e8f0;
 }
 
-.form-group { margin-bottom: 16px; }
-.form-group label { display: block; font-size: 0.82rem; font-weight: 600; color: #374151; margin-bottom: 6px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 0.82rem; font-weight: 600; color: #374151; margin-bottom: 5px; }
 .form-input {
   width: 100%; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 8px;
   font-size: 0.9rem; outline: none; box-sizing: border-box;
   transition: border-color .2s;
 }
 .form-input:focus { border-color: #3b82f6; }
-.form-hint { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; display: block; }
-
-.slider-row { display: flex; align-items: center; gap: 10px; }
-.form-range { flex: 1; accent-color: #3b82f6; }
-.range-val { font-size: 0.9rem; font-weight: 700; color: #1e293b; min-width: 36px; text-align: right; }
+.form-hint { font-size: 0.75rem; color: #64748b; margin-top: 4px; display: block; }
 
 .btn-primary {
   padding: 9px 20px; background: #1e3a5f; color: #fff; border: none;
@@ -398,4 +410,11 @@ onMounted(fetchSlos)
 .toast.error   { background: #dc2626; color: #fff; }
 .toast-enter-active, .toast-leave-active { transition: opacity .3s, transform .3s; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(12px); }
+
+@media (max-width: 768px) {
+  .master-slo-view { padding: 0; }
+  .page-title { font-size: 1.25rem; }
+  .modal-info-row { flex-wrap: wrap; }
+  .modal-box { max-height: 90dvh; overflow-y: auto; }
+}
 </style>

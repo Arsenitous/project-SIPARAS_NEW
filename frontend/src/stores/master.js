@@ -4,6 +4,8 @@ import api from '@/services/api';
 export const useMasterStore = defineStore('master', {
   state: () => ({
     units: [],
+    rooms: [],
+    roomOrigins: [],
     vendors: [],
     isLoading: false,
     isSubmitting: false,
@@ -14,7 +16,7 @@ export const useMasterStore = defineStore('master', {
       this.isLoading = true;
       try {
         const response = await api.get('/master/units', { params });
-        this.units = response.data;
+        this.units = response.data || [];
       } finally {
         this.isLoading = false;
       }
@@ -46,6 +48,61 @@ export const useMasterStore = defineStore('master', {
     async deleteUnit(id) {
       await api.delete(`/master/units/${id}`);
       this.units = this.units.filter(u => u.id !== id);
+    },
+
+    // ── Rooms & Area Luar ──────────────────────────────
+    async fetchRooms(params = {}) {
+      this.isLoading = true;
+      try {
+        const response = await api.get('/master/rooms', { params });
+        this.rooms = response.data || [];
+        return this.rooms;
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async fetchRoomOrigins(unitId = null) {
+      const params = unitId ? { unit_id: unitId } : {};
+      const response = await api.get('/master/room-origins', { params });
+      this.roomOrigins = response.data || [];
+      return this.roomOrigins;
+    },
+
+    async createRoomBatch(payload) {
+      this.isSubmitting = true;
+      try {
+        const response = await api.post('/master/rooms/batch', payload);
+        const created = response.data || [];
+        this.rooms = [...created, ...this.rooms];
+        return response;
+      } finally {
+        this.isSubmitting = false;
+      }
+    },
+
+    async updateRoom(id, payload) {
+      this.isSubmitting = true;
+      try {
+        const response = await api.put(`/master/rooms/${id}`, payload);
+        const idx = this.rooms.findIndex(r => r.id === id);
+        if (idx !== -1) this.rooms[idx] = response.data;
+        return response.data;
+      } finally {
+        this.isSubmitting = false;
+      }
+    },
+
+    async toggleRoomActive(id) {
+      const response = await api.post(`/master/rooms/${id}/toggle-active`);
+      const idx = this.rooms.findIndex(r => r.id === id);
+      if (idx !== -1) this.rooms[idx] = response.data;
+      return response.data;
+    },
+
+    async deleteRoom(id) {
+      await api.delete(`/master/rooms/${id}`);
+      this.rooms = this.rooms.filter(r => r.id !== id);
     },
 
     // ── Vendors ────────────────────────────────────────

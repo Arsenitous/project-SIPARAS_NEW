@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class SloConfigurationSeeder extends Seeder
 {
@@ -12,82 +12,86 @@ class SloConfigurationSeeder extends Seeder
     {
         $now = Carbon::now();
 
-        // Matrix SLO yang disetujui:
-        // 4 prosedur utama: tinggi_darurat=72j (3hr), sedang=168j (7hr), rendah=336j (14hr)
-        // Pemeliharaan: hanya sedang=168j (dipicu preventive scheduler)
-
         $procedures = ['perbaikan', 'pengadaan', 'mutasi', 'pemutihan'];
-
         $matrix = [];
 
         foreach ($procedures as $proc) {
             $matrix[] = [
-                'procedure_type'      => $proc,
-                'urgency_level'       => 'tinggi_darurat',
-                'target_hours'        => 72,   // 3 hari
-                'warning_threshold_pct' => 75,
-                'description'         => ucfirst($proc) . ' Darurat — target 3 hari',
-                'is_active'           => 1,
-                'created_by'          => null,
-                'updated_by'          => null,
-                'created_at'          => $now,
-                'updated_at'          => $now,
+                'procedure_type'        => $proc,
+                'urgency_level'         => 'tinggi_darurat',
+                'target_hours'          => 72,
+                'asp_target_hours'      => 24,
+                'kd_target_hours'       => 48,
+                'revision_target_hours' => 24,
+                'description'           => ucfirst($proc) . ' Darurat — ASP 1D, KD 2D, Revisi 1D',
+                'is_active'             => 1,
+                'created_by'            => null,
+                'updated_by'            => null,
+                'created_at'            => $now,
+                'updated_at'            => $now,
             ];
             $matrix[] = [
-                'procedure_type'      => $proc,
-                'urgency_level'       => 'sedang',
-                'target_hours'        => 168,  // 7 hari
-                'warning_threshold_pct' => 75,
-                'description'         => ucfirst($proc) . ' Sedang — target 7 hari',
-                'is_active'           => 1,
-                'created_by'          => null,
-                'updated_by'          => null,
-                'created_at'          => $now,
-                'updated_at'          => $now,
+                'procedure_type'        => $proc,
+                'urgency_level'         => 'sedang',
+                'target_hours'          => 168,
+                'asp_target_hours'      => 72,
+                'kd_target_hours'       => 96,
+                'revision_target_hours' => 48,
+                'description'           => ucfirst($proc) . ' Sedang — ASP 3D, KD 4D, Revisi 2D',
+                'is_active'             => 1,
+                'created_by'            => null,
+                'updated_by'            => null,
+                'created_at'            => $now,
+                'updated_at'            => $now,
             ];
             $matrix[] = [
-                'procedure_type'      => $proc,
-                'urgency_level'       => 'rendah',
-                'target_hours'        => 336,  // 14 hari
-                'warning_threshold_pct' => 75,
-                'description'         => ucfirst($proc) . ' Rendah — target 14 hari',
-                'is_active'           => 1,
-                'created_by'          => null,
-                'updated_by'          => null,
-                'created_at'          => $now,
-                'updated_at'          => $now,
+                'procedure_type'        => $proc,
+                'urgency_level'         => 'rendah',
+                'target_hours'          => 336,
+                'asp_target_hours'      => 168,
+                'kd_target_hours'       => 168,
+                'revision_target_hours' => 72,
+                'description'           => ucfirst($proc) . ' Rendah — ASP 7D, KD 7D, Revisi 3D',
+                'is_active'             => 1,
+                'created_by'            => null,
+                'updated_by'            => null,
+                'created_at'            => $now,
+                'updated_at'            => $now,
             ];
         }
 
-        // Pemeliharaan hanya sedang (dipicu oleh Kalender Preventif)
+        // Pemeliharaan sedang
         $matrix[] = [
-            'procedure_type'      => 'pemeliharaan',
-            'urgency_level'       => 'sedang',
-            'target_hours'        => 168,  // 7 hari
-            'warning_threshold_pct' => 75,
-            'description'         => 'Pemeliharaan Preventif — target 7 hari',
-            'is_active'           => 1,
-            'created_by'          => null,
-            'updated_by'          => null,
-            'created_at'          => $now,
-            'updated_at'          => $now,
+            'procedure_type'        => 'pemeliharaan',
+            'urgency_level'         => 'sedang',
+            'target_hours'          => 168,
+            'asp_target_hours'      => 72,
+            'kd_target_hours'       => 96,
+            'revision_target_hours' => 48,
+            'description'           => 'Pemeliharaan Preventif — ASP 3D, KD 4D, Revisi 2D',
+            'is_active'             => 1,
+            'created_by'            => null,
+            'updated_by'            => null,
+            'created_at'            => $now,
+            'updated_at'            => $now,
         ];
 
-        // Pemeliharaan tinggi_darurat (overdue)
+        // Pemeliharaan tinggi_darurat
         $matrix[] = [
-            'procedure_type'      => 'pemeliharaan',
-            'urgency_level'       => 'tinggi_darurat',
-            'target_hours'        => 72,   // 3 hari
-            'warning_threshold_pct' => 75,
-            'description'         => 'Pemeliharaan Overdue / Darurat — target 3 hari',
-            'is_active'           => 1,
-            'created_by'          => null,
-            'updated_by'          => null,
-            'created_at'          => $now,
-            'updated_at'          => $now,
+            'procedure_type'        => 'pemeliharaan',
+            'urgency_level'         => 'tinggi_darurat',
+            'target_hours'          => 72,
+            'asp_target_hours'      => 24,
+            'kd_target_hours'       => 48,
+            'revision_target_hours' => 24,
+            'description'           => 'Pemeliharaan Overdue / Darurat — ASP 1D, KD 2D, Revisi 1D',
+            'is_active'             => 1,
+            'created_by'            => null,
+            'updated_by'            => null,
+            'created_at'            => $now,
+            'updated_at'            => $now,
         ];
 
-        // Upsert agar bisa dijalankan ulang tanpa duplikat
         foreach ($matrix as $row) {
             DB::table('slo_configurations')->updateOrInsert(
                 [
@@ -98,6 +102,6 @@ class SloConfigurationSeeder extends Seeder
             );
         }
 
-        $this->command->info('✅ SloConfigurationSeeder: ' . count($matrix) . ' konfigurasi SLO berhasil di-seed.');
+        $this->command->info('✅ SloConfigurationSeeder: ' . count($matrix) . ' konfigurasi SLO per tangan berhasil di-seed.');
     }
 }

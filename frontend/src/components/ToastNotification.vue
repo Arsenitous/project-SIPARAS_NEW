@@ -136,4 +136,13 @@ const { toasts, dismiss } = useToast();
   from { opacity: 1; transform: translateX(0) scale(1); }
   to   { opacity: 0; transform: translateX(120%) scale(0.9); }
 }
+
+@media (max-width: 640px) {
+  .toast-container {
+    top: 0.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
+  }
+}
 </style>

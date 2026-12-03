@@ -107,6 +107,8 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -114,6 +116,8 @@ body {
   background-color: var(--bg-page);
   color: var(--text-primary);
   line-height: 1.6;
+  overflow-x: clip;
+  max-width: 100%;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
 
@@ -258,6 +262,28 @@ body {
 .btn-accent:hover:not(:disabled) {
   background: var(--color-accent-hover);
   transform: translateY(-1px);
+}
+
+.btn-success {
+  background: var(--color-success, #16a34a);
+  color: #fff;
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #15803d;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-pdf {
+  background: var(--color-primary, #1a3a6b);
+  color: #fff;
+}
+
+.btn-pdf:hover:not(:disabled) {
+  background: var(--color-primary-dark, #0f2347);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
 }
 
 .btn-outline {
@@ -553,13 +579,15 @@ body {
   vertical-align: middle;
 }
 
-.data-table thead th.sortable {
+.data-table thead th.sortable,
+table thead th.sortable {
   cursor: pointer;
   user-select: none;
   transition: color var(--transition-fast), background var(--transition-fast);
 }
 
-.data-table thead th.sortable:hover {
+.data-table thead th.sortable:hover,
+table thead th.sortable:hover {
   color: var(--color-primary);
   background: rgba(26, 58, 107, 0.06);
 }
@@ -692,12 +720,18 @@ body {
   /* Card padding lebih tipis di mobile */
   .card {
     padding: 1rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   /* Page header selalu wrap di mobile */
   .page-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .page-header > div {
+    width: 100%;
   }
 
   .page-header>.btn {
@@ -708,6 +742,8 @@ body {
   /* Tabel tetap scrollable horizontal */
   .table-wrapper {
     border-radius: var(--radius-md);
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Data table font sedikit lebih kecil */

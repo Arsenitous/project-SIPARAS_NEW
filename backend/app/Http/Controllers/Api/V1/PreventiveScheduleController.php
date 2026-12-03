@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\PreventiveSchedule;
+use App\Models\Room;
 use App\Models\Ticket;
 use App\Services\ApprovalRoutingService;
 use App\Services\AuditLogService;
+use App\Services\MovementNotificationService;
 use App\Services\SloCalculationService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class PreventiveScheduleController extends Controller
 {
@@ -17,12 +20,17 @@ class PreventiveScheduleController extends Controller
         protected ApprovalRoutingService $routing,
         protected AuditLogService $audit,
         protected SloCalculationService $slo,
+        protected MovementNotificationService $movementNotif,
     ) {}
 
     public function index(Request $request)
     {
         $user  = $request->user();
-        $query = PreventiveSchedule::with(['unit', 'defaultVendor']);
+        $query = PreventiveSchedule::with([
+            'unit',
+            'room:id,unit_id,area_category,origin_location,name,floor_level',
+            'defaultVendor',
+        ]);
 
         // Role-based data isolation
         match ($user->role) {
@@ -77,10 +85,13 @@ class PreventiveScheduleController extends Controller
             $activeTicket = $activeTickets->get($s->id);
 
             return [
-                'id'                => $s->id,
-                'unit_id'           => $s->unit_id,
-                'unit'              => $s->unit,
-                'location_name'     => $s->location_name,
+                'id'                 => $s->id,
+                'unit_id'            => $s->unit_id,
+                'unit'               => $s->unit,
+                'room_id'            => $s->room_id,
+                'is_custom_location' => (bool) $s->is_custom_location,
+                'room'               => $s->room,
+                'location_name'      => $s->location_name,
                 'facility_name'     => $s->facility_name,
                 'quantity'          => $s->quantity ?? 1,
                 'unit_metric'       => $s->unit_metric ?? 'Unit',
@@ -130,17 +141,30 @@ class PreventiveScheduleController extends Controller
         $user = $request->user();
 
         $request->validate([
-            'unit_id'           => 'required|exists:units,id',
-            'facility_name'     => 'required|string|max:150',
-            'location_name'     => 'required|string|max:150',
-            'quantity'          => 'required|integer|min:1',
-            'unit_metric'       => 'nullable|string|max:30',
-            'estimated_cost'    => 'nullable|numeric|min:0',
-            'service_scope'     => 'nullable|string|max:1000',
-            'inventory_code'    => 'nullable|string|max:80',
-            'frequency_months'  => 'required|integer|min:1|max:36',
-            'last_service_date' => 'required|date',
-            'default_vendor_id' => 'nullable|exists:vendors,id',
+            'unit_id'               => 'required|exists:units,id',
+            'room_id'               => 'nullable|integer|exists:rooms,id',
+            'is_custom_location'    => 'boolean',
+            'location_name'         => 'nullable|string|max:150',
+            'items'                 => 'nullable|array|min:1|max:50',
+            'items.*.facility_name' => 'required_with:items|string|max:150',
+            'items.*.quantity'      => 'required_with:items|integer|min:1',
+            'items.*.unit_metric'   => 'nullable|string|max:30',
+            'facility_name'         => 'required_without:items|string|max:150',
+            'quantity'              => 'required_without:items|integer|min:1',
+            'unit_metric'           => 'nullable|string|max:30',
+            'estimated_cost'        => 'nullable|numeric|min:0',
+            'service_scope'         => 'nullable|string|max:1000',
+            'inventory_code'        => 'nullable|string|max:80',
+            'frequency_months'      => 'required|integer|min:1|max:12',
+            'last_service_date'     => 'required|date',
+            'default_vendor_id'     => 'nullable|exists:vendors,id',
+        ], [
+            'frequency_months.required'           => 'Interval servis rutin wajib diisi.',
+            'frequency_months.integer'            => 'Interval servis harus berupa angka bulat bulan.',
+            'frequency_months.min'                => 'Interval servis minimal 1 bulan.',
+            'frequency_months.max'                => 'Interval servis maksimal 12 bulan.',
+            'items.*.facility_name.required_with' => 'Nama fasilitas/barang servis wajib diisi pada setiap baris.',
+            'items.*.quantity.min'                => 'Jumlah unit (Qty) minimal 1 pada setiap baris.',
         ]);
 
         if ($user->role === 'asp_wilayah') {
@@ -153,35 +177,71 @@ class PreventiveScheduleController extends Controller
             }
         }
 
-        $schedule = PreventiveSchedule::create([
-            'unit_id'           => $request->unit_id,
-            'location_name'     => $request->location_name,
-            'facility_name'     => $request->facility_name,
-            'quantity'          => max(1, (int) $request->input('quantity', 1)),
-            'unit_metric'       => $request->input('unit_metric', 'Unit') ?: 'Unit',
-            'estimated_cost'    => max(0, (float) $request->input('estimated_cost', 0)),
-            'service_scope'     => $request->input('service_scope'),
-            'inventory_code'    => $request->inventory_code ?: '-',
-            'frequency_months'  => $request->frequency_months,
-            'last_service_date' => $request->last_service_date,
-            'default_vendor_id' => $request->default_vendor_id ?: null,
-            'is_active'         => true,
-        ]);
+        $loc = Room::resolveSelection(
+            (int) $request->unit_id,
+            $request->filled('room_id') ? (int) $request->room_id : null,
+            $request->boolean('is_custom_location'),
+            $request->input('location_name'),
+        );
 
-        $this->audit->log([
-            'module'      => 'pemeliharaan',
-            'record_id'   => $schedule->id,
-            'user_id'     => $user->id,
-            'role'        => $user->role,
-            'action'      => 'CREATE_PREVENTIVE',
-            'description' => "{$user->name} mendaftarkan jadwal preventif: {$schedule->facility_name} di {$schedule->location_name}.",
-            'new_values'  => $schedule->toArray(),
-        ], $request);
+        $isBatch = $request->has('items') && is_array($request->input('items'));
+        $itemRows = $isBatch
+            ? $request->input('items')
+            : [[
+                'facility_name' => $request->facility_name,
+                'quantity'      => $request->input('quantity', 1),
+                'unit_metric'   => $request->input('unit_metric', 'Unit'),
+            ]];
+
+        $created = DB::transaction(function () use ($itemRows, $request, $loc, $user) {
+            $list = [];
+            foreach ($itemRows as $row) {
+                $schedule = PreventiveSchedule::create([
+                    'unit_id'            => $request->unit_id,
+                    'room_id'            => $loc['room_id'],
+                    'is_custom_location' => $loc['is_custom_location'],
+                    'location_name'      => $loc['location_name'],
+                    'facility_name'      => trim((string) $row['facility_name']),
+                    'quantity'           => max(1, (int) ($row['quantity'] ?? 1)),
+                    'unit_metric'        => !empty($row['unit_metric']) ? (string) $row['unit_metric'] : 'Unit',
+                    'estimated_cost'     => max(0, (float) $request->input('estimated_cost', 0)),
+                    'service_scope'      => $request->input('service_scope'),
+                    'inventory_code'     => $request->input('inventory_code') ?: '-',
+                    'frequency_months'   => (int) $request->frequency_months,
+                    'last_service_date'  => $request->last_service_date,
+                    'default_vendor_id'  => $request->default_vendor_id ?: null,
+                    'is_active'          => true,
+                ]);
+
+                $this->audit->log([
+                    'module'      => 'pemeliharaan',
+                    'record_id'   => $schedule->id,
+                    'user_id'     => $user->id,
+                    'role'        => $user->role,
+                    'action'      => 'CREATE_PREVENTIVE',
+                    'description' => "{$user->name} mendaftarkan jadwal preventif: {$schedule->facility_name} di {$schedule->location_name}.",
+                    'new_values'  => $schedule->toArray(),
+                ], $request);
+
+                $list[] = $schedule->fresh(['unit', 'room', 'defaultVendor']);
+            }
+            return $list;
+        });
+
+        if ($isBatch) {
+            $count = count($created);
+            return response()->json([
+                'success'       => true,
+                'message'       => "{$count} fasilitas servis preventif berhasil didaftarkan.",
+                'created_count' => $count,
+                'data'          => $created,
+            ], 201);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Jadwal servis preventif berhasil didaftarkan.',
-            'data'    => $schedule->fresh(['unit', 'defaultVendor']),
+            'data'    => $created[0],
         ], 201);
     }
 
@@ -191,16 +251,23 @@ class PreventiveScheduleController extends Controller
         $schedule = PreventiveSchedule::findOrFail($id);
 
         $request->validate([
-            'facility_name'     => 'required|string|max:150',
-            'location_name'     => 'required|string|max:150',
-            'quantity'          => 'required|integer|min:1',
-            'unit_metric'       => 'nullable|string|max:30',
-            'estimated_cost'    => 'nullable|numeric|min:0',
-            'service_scope'     => 'nullable|string|max:1000',
-            'inventory_code'    => 'nullable|string|max:80',
-            'frequency_months'  => 'required|integer|min:1|max:36',
-            'last_service_date' => 'required|date',
-            'default_vendor_id' => 'nullable|exists:vendors,id',
+            'room_id'            => 'nullable|integer|exists:rooms,id',
+            'is_custom_location' => 'boolean',
+            'facility_name'      => 'required|string|max:150',
+            'location_name'      => 'nullable|string|max:150',
+            'quantity'           => 'required|integer|min:1',
+            'unit_metric'        => 'nullable|string|max:30',
+            'estimated_cost'     => 'nullable|numeric|min:0',
+            'service_scope'      => 'nullable|string|max:1000',
+            'inventory_code'     => 'nullable|string|max:80',
+            'frequency_months'   => 'required|integer|min:1|max:12',
+            'last_service_date'  => 'required|date',
+            'default_vendor_id'  => 'nullable|exists:vendors,id',
+        ], [
+            'frequency_months.required' => 'Interval servis rutin wajib diisi.',
+            'frequency_months.integer'  => 'Interval servis harus berupa angka bulat bulan.',
+            'frequency_months.min'      => 'Interval servis minimal 1 bulan.',
+            'frequency_months.max'      => 'Interval servis maksimal 12 bulan.',
         ]);
 
         if ($user->role === 'asp_wilayah') {
@@ -213,19 +280,28 @@ class PreventiveScheduleController extends Controller
             }
         }
 
+        $loc = Room::resolveSelection(
+            (int) $schedule->unit_id,
+            $request->filled('room_id') ? (int) $request->room_id : null,
+            $request->boolean('is_custom_location'),
+            $request->input('location_name'),
+        );
+
         $old = $schedule->toArray();
         $schedule->update([
-            'facility_name'     => $request->facility_name,
-            'location_name'     => $request->location_name,
-            'quantity'          => max(1, (int) $request->input('quantity', 1)),
-            'unit_metric'       => $request->input('unit_metric', 'Unit') ?: 'Unit',
-            'estimated_cost'    => max(0, (float) $request->input('estimated_cost', 0)),
-            'service_scope'     => $request->input('service_scope'),
-            'inventory_code'    => $request->inventory_code ?: '-',
-            'frequency_months'  => $request->frequency_months,
-            'last_service_date' => $request->last_service_date,
-            'default_vendor_id' => $request->default_vendor_id ?: null,
-            'is_active'         => $request->boolean('is_active', true),
+            'room_id'            => $loc['room_id'],
+            'is_custom_location' => $loc['is_custom_location'],
+            'facility_name'      => $request->facility_name,
+            'location_name'      => $loc['location_name'],
+            'quantity'           => max(1, (int) $request->input('quantity', 1)),
+            'unit_metric'        => $request->input('unit_metric', 'Unit') ?: 'Unit',
+            'estimated_cost'     => max(0, (float) $request->input('estimated_cost', 0)),
+            'service_scope'      => $request->input('service_scope'),
+            'inventory_code'     => $request->inventory_code ?: '-',
+            'frequency_months'   => $request->frequency_months,
+            'last_service_date'  => $request->last_service_date,
+            'default_vendor_id'  => $request->default_vendor_id ?: null,
+            'is_active'          => $request->boolean('is_active', true),
         ]);
 
         $this->audit->log([
@@ -242,7 +318,7 @@ class PreventiveScheduleController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Jadwal servis preventif berhasil diperbarui.',
-            'data'    => $schedule->fresh(['unit', 'defaultVendor']),
+            'data'    => $schedule->fresh(['unit', 'room', 'defaultVendor']),
         ]);
     }
 
@@ -303,6 +379,8 @@ class PreventiveScheduleController extends Controller
         $ticket = Ticket::create([
             'user_id'                => $user->id,
             'unit_id'                => $schedule->unit_id,
+            'room_id'                => $schedule->room_id,
+            'is_custom_location'     => (bool) $schedule->is_custom_location,
             'preventive_schedule_id' => $schedule->id,
             'location_name'          => $schedule->location_name,
             'specific_location'      => $schedule->location_name,
@@ -320,8 +398,18 @@ class PreventiveScheduleController extends Controller
             'estimated_cost'         => $estimatedCost,
         ]);
 
-        // Inisialisasi target SLO
-        $this->slo->initializeSlo($ticket);
+        // Inisialisasi target SLO tangan pertama & kirim notifikasi pergerakan
+        if ($routing['routing_path'] === 'jalur_4_direct_kd') {
+            $initialStageKey = 'direct_kd';
+            $this->slo->startStage($ticket, 'direct_kd', $user->role, $user->id);
+        } elseif ($routing['status'] === 'submitted_to_kd') {
+            $initialStageKey = 'kd_approval';
+            $this->slo->startStage($ticket, 'kd_approval', 'kd_sarpras');
+        } else {
+            $initialStageKey = 'asp_review';
+            $this->slo->startStage($ticket, 'asp_review', 'asp_wilayah');
+        }
+        $this->movementNotif->notifySubmitted($ticket, $user);
 
         $this->audit->log([
             'module'      => 'pemeliharaan',
@@ -330,7 +418,11 @@ class PreventiveScheduleController extends Controller
             'role'        => $user->role,
             'action'      => 'TRIGGER_PREVENTIVE',
             'description' => "{$user->name} menerbitkan tiket servis preventif #{$ticket->id} untuk fasilitas {$schedule->facility_name}.",
-            'new_values'  => $ticket->toArray(),
+            'new_values'  => array_merge($ticket->toArray(), [
+                'status_from'   => null,
+                'status_to'     => $ticket->status,
+                'slo_stage_key' => $initialStageKey,
+            ]),
         ], $request);
 
         return response()->json([

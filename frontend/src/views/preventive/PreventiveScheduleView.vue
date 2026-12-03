@@ -1,132 +1,102 @@
 <template>
-  <div class="preventive-page">
-    <!-- Header Page -->
+  <div>
+    <!-- Page Header (Standar Global style.css) -->
     <div class="page-header">
       <div>
-        <h1 class="page-title">🛠️ Jadwal Pemeliharaan Preventif</h1>
+        <h1 class="page-title">Jadwal Pemeliharaan Preventif</h1>
         <p class="page-subtitle">
-          Monitoring siklus servis berkala fasilitas & mesin (AC, Genset, Pompa Air) di unit operasional YGPKB dengan kalkulasi otomatis tanggal jatuh tempo.
+          Monitoring siklus servis berkala fasilitas &amp; mesin di unit operasional YGPKB (Total: <strong>{{ summary.total || 0 }}</strong> jadwal)
         </p>
       </div>
       <button
         v-if="canAddSchedule"
         type="button"
-        class="btn btn-primary btn-sm"
+        class="btn btn-primary btn-sm btn-prev-create"
         @click="openModalCreate"
       >
-        <span>+ Daftarkan Fasilitas Servis</span>
+        <span class="btn-prev-plus">+</span>
+        <span>Daftarkan Fasilitas Servis</span>
       </button>
     </div>
 
-    <!-- 4 Executive Stat Cards -->
-    <div class="stats-grid">
-      <div class="stat-card stat-card--navy" @click="setStatusFilter('')" :class="{ 'stat-card--active': !statusFilter }">
-        <div class="stat-icon">📊</div>
-        <div class="stat-info">
-          <p class="stat-label">Total Fasilitas</p>
-          <h3 class="stat-value">{{ summary.total || 0 }}</h3>
-          <span class="stat-hint">Proyeksi: {{ formatRp(summary.total_projected_cost || 0) }}</span>
-        </div>
-      </div>
-
-      <div class="stat-card stat-card--green" @click="setStatusFilter('safe')" :class="{ 'stat-card--active': statusFilter === 'safe' }">
-        <div class="stat-icon">🟢</div>
-        <div class="stat-info">
-          <p class="stat-label">Kondisi Prima (Aman)</p>
-          <h3 class="stat-value">{{ summary.safe || 0 }}</h3>
-          <span class="stat-hint">&gt; 30 hari ke jatuh tempo</span>
-        </div>
-      </div>
-
-      <div class="stat-card stat-card--amber" @click="setStatusFilter('due')" :class="{ 'stat-card--active': statusFilter === 'due' }">
-        <div class="stat-icon">🟡</div>
-        <div class="stat-info">
-          <p class="stat-label">Jatuh Tempo Bulan Ini</p>
-          <h3 class="stat-value">{{ summary.due || 0 }}</h3>
-          <span class="stat-hint">0 s.d. 30 hari mendatang</span>
-        </div>
-      </div>
-
-      <div class="stat-card stat-card--red" @click="setStatusFilter('overdue')" :class="{ 'stat-card--active': statusFilter === 'overdue' }">
-        <div class="stat-icon">🔴</div>
-        <div class="stat-info">
-          <p class="stat-label">Terlewat Jadwal (Overdue)</p>
-          <h3 class="stat-value">{{ summary.overdue || 0 }}</h3>
-          <span class="stat-hint">Segera lakukan servis</span>
-        </div>
+    <!-- Quick Status Chips (Seragam dengan Daftar Tiket) -->
+    <div class="status-chips-wrap">
+      <div class="status-chips">
+        <button
+          type="button"
+          class="status-chip"
+          :class="{ 'status-chip--active': !statusFilter }"
+          @click="setStatusFilter('')"
+        >
+          <span class="status-chip-dot dot-all"></span>
+          Semua
+          <span class="status-chip-badge">{{ summary.total || 0 }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-chip"
+          :class="{ 'status-chip--active chip-safe': statusFilter === 'safe' }"
+          @click="setStatusFilter('safe')"
+        >
+          🟢 Aman
+          <span class="status-chip-badge badge-safe">{{ summary.safe || 0 }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-chip"
+          :class="{ 'status-chip--active chip-due': statusFilter === 'due' }"
+          @click="setStatusFilter('due')"
+        >
+          🟡 Jatuh Tempo
+          <span class="status-chip-badge badge-due">{{ summary.due || 0 }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-chip"
+          :class="{ 'status-chip--active chip-overdue': statusFilter === 'overdue' }"
+          @click="setStatusFilter('overdue')"
+        >
+          🔴 Overdue
+          <span class="status-chip-badge badge-overdue">{{ summary.overdue || 0 }}</span>
+        </button>
       </div>
     </div>
 
-    <!-- Filter & Toolbar -->
-    <div class="card toolbar-card">
-      <div class="toolbar-left">
-        <!-- Filter Unit (role-scoped) -->
-        <div class="filter-item">
-          <label class="filter-label">Unit Kerja</label>
-          <select v-model="selectedUnitId" class="form-input form-input-sm" @change="loadData" :disabled="isUnitLocked">
-            <option value="semua">Semua Unit Kerja</option>
-            <option v-for="u in availableUnits" :key="u.id" :value="u.id">{{ u.name }}</option>
-          </select>
-        </div>
-
-        <!-- Filter Status Chips -->
-        <div class="filter-item">
-          <label class="filter-label">Status Jatuh Tempo</label>
-          <div class="status-chips">
-            <button
-              type="button"
-              class="chip-btn"
-              :class="{ active: !statusFilter }"
-              @click="setStatusFilter('')"
-            >
-              Semua ({{ summary.total || 0 }})
-            </button>
-            <button
-              type="button"
-              class="chip-btn chip-btn--green"
-              :class="{ active: statusFilter === 'safe' }"
-              @click="setStatusFilter('safe')"
-            >
-              🟢 Aman ({{ summary.safe || 0 }})
-            </button>
-            <button
-              type="button"
-              class="chip-btn chip-btn--amber"
-              :class="{ active: statusFilter === 'due' }"
-              @click="setStatusFilter('due')"
-            >
-              🟡 Jatuh Tempo ({{ summary.due || 0 }})
-            </button>
-            <button
-              type="button"
-              class="chip-btn chip-btn--red"
-              :class="{ active: statusFilter === 'overdue' }"
-              @click="setStatusFilter('overdue')"
-            >
-              🔴 Overdue ({{ summary.overdue || 0 }})
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Search Input -->
-      <div class="toolbar-right">
-        <div class="search-box">
-          <span class="search-icon">🔍</span>
+    <!-- Main Card (Toolbar + Data Table Baku) -->
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <!-- Toolbar Pencarian & Filter Unit (Seragam AllTicketsView / PoListView) -->
+      <div class="table-toolbar">
+        <div class="toolbar-search">
+          <svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
           <input
             v-model="searchQuery"
             type="text"
-            class="form-input form-input-sm search-input"
-            placeholder="Cari fasilitas, ruangan, kode aset..."
+            class="form-input toolbar-input"
+            placeholder="Cari fasilitas, mesin, atau ruangan..."
             @input="debounceSearch"
           />
-          <button v-if="searchQuery" type="button" class="search-clear" @click="searchQuery = ''; loadData()">✕</button>
+          <button v-if="searchQuery" type="button" class="clear-search-btn" @click="clearSearch" title="Hapus pencarian">✕</button>
+        </div>
+
+        <div class="toolbar-filter-item">
+          <SearchableSelect
+            v-model="selectedUnitId"
+            :options="filterUnitOptions"
+            size="sm"
+            empty-reset-value="semua"
+            :disabled="isUnitLocked"
+            :show-error-message="false"
+            menu-min-width="200px"
+            placeholder="Ketik atau pilih unit..."
+            no-data-text="Unit kerja tidak ditemukan"
+            @change="onUnitFilterChange"
+          />
         </div>
       </div>
-    </div>
 
-    <!-- Data Table Card -->
-    <div class="card table-card">
       <div v-if="isLoading" class="loading-state">
         <div class="spinner"></div>
         <p>Memuat jadwal pemeliharaan preventif...</p>
@@ -137,138 +107,175 @@
         <h3>Tidak Ada Jadwal Servis</h3>
         <p>Belum ada fasilitas preventif yang sesuai dengan kriteria filter saat ini.</p>
         <button v-if="canAddSchedule" type="button" class="btn btn-outline btn-sm" style="margin-top:0.75rem;" @click="openModalCreate">
-          + Daftarkan Fasilitas Sekarang
+          + Daftarkan Fasilitas Pertama
         </button>
       </div>
 
-      <div v-else class="table-wrapper">
-        <table class="preventive-table">
-          <thead>
-            <tr>
-              <th style="width:42px;" class="text-center">#</th>
-              <th style="min-width:170px;">Unit &amp; Lokasi</th>
-              <th style="min-width:230px;">Fasilitas / Mesin</th>
-              <th style="min-width:130px;">Estimasi Biaya</th>
-              <th style="min-width:110px;" class="text-center">Siklus</th>
-              <th style="min-width:130px;">Servis Terakhir</th>
-              <th style="min-width:190px;">Jatuh Tempo &amp; Status</th>
-              <th style="min-width:150px;">Tiket Terkait</th>
-              <th style="min-width:150px;" class="text-center">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(item, idx) in schedules" :key="item.id" :class="`row--${item.status_indicator}`">
-              <td class="text-center text-muted">{{ idx + 1 }}</td>
-              <td>
-                <div class="unit-badge">{{ item.unit?.name || '—' }}</div>
-                <div class="location-text">📍 {{ item.location_name }}</div>
-              </td>
-              <td>
-                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                  <span class="facility-name">{{ item.facility_name }}</span>
-                  <span class="qty-pill">{{ item.quantity || 1 }} {{ item.unit_metric || 'Unit' }}</span>
-                </div>
-                <div v-if="item.inventory_code && item.inventory_code !== '-'" class="inventory-code">
-                  <code>{{ item.inventory_code }}</code>
-                </div>
-                <div v-if="item.service_scope" class="scope-text" :title="item.service_scope">
-                  📋 {{ item.service_scope }}
-                </div>
-                <div v-if="item.default_vendor" class="vendor-tag">
-                  🏢 {{ item.default_vendor.name }}
-                </div>
-              </td>
-              <td>
-                <div class="cost-value">{{ formatRp(item.estimated_cost) }}</div>
-                <span class="cost-sub">per siklus</span>
-              </td>
-              <td class="text-center">
-                <span class="freq-pill">Tiap {{ item.frequency_months }} Bln</span>
-              </td>
-              <td>
-                <span class="date-text">{{ formatDate(item.last_service_date) }}</span>
-              </td>
-              <td>
-                <div class="due-date-row">
-                  <span class="due-date">{{ formatDate(item.next_due_date) }}</span>
-                  <span class="status-indicator-badge" :class="`badge--${item.status_indicator}`">
-                    <template v-if="item.status_indicator === 'overdue'">
-                      🔴 Terlewat {{ Math.abs(item.days_remaining) }} Hari
-                    </template>
-                    <template v-else-if="item.status_indicator === 'due'">
-                      🟡 Sisa {{ item.days_remaining }} Hari
-                    </template>
-                    <template v-else>
-                      🟢 Aman ({{ item.days_remaining }} Hari)
-                    </template>
+      <template v-else>
+        <div class="table-wrapper" style="border: none; border-radius: 0;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:48px;" class="text-center">#</th>
+                <th class="sortable" style="min-width:175px;" @click="toggleSort('unit')" title="Urutkan Unit & Lokasi">
+                  Unit &amp; Lokasi
+                  <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
+                    {{ getSortIcon('unit') }}
                   </span>
-                </div>
-              </td>
-              <td>
-                <div v-if="item.active_ticket" class="active-ticket-pill">
-                  <span class="active-dot"></span>
-                  <router-link :to="`/tickets/${item.active_ticket.id}`" class="active-ticket-link">
-                    #{{ item.active_ticket.id }} ({{ formatTicketStatus(item.active_ticket.status) }}) ↗
-                  </router-link>
-                </div>
-                <span v-else class="text-muted text-xs">— Belum ada tiket —</span>
-              </td>
-              <td class="text-center">
+                </th>
+                <th class="sortable" style="min-width:250px;" @click="toggleSort('facility_name')" title="Urutkan Nama Fasilitas / Mesin">
+                  Fasilitas / Mesin
+                  <span class="sort-icon" :class="{ active: sortBy === 'facility_name' }">
+                    {{ getSortIcon('facility_name') }}
+                  </span>
+                </th>
+                <th class="sortable text-center" style="min-width:105px;" @click="toggleSort('frequency_months')" title="Urutkan Siklus Interval">
+                  Siklus
+                  <span class="sort-icon" :class="{ active: sortBy === 'frequency_months' }">
+                    {{ getSortIcon('frequency_months') }}
+                  </span>
+                </th>
+                <th class="sortable" style="min-width:115px;" @click="toggleSort('last_service_date')" title="Urutkan Tanggal Servis Terakhir">
+                  Terakhir
+                  <span class="sort-icon" :class="{ active: sortBy === 'last_service_date' }">
+                    {{ getSortIcon('last_service_date') }}
+                  </span>
+                </th>
+                <th class="sortable" style="min-width:155px;" @click="toggleSort('next_due_date')" title="Urutkan Jatuh Tempo & Status">
+                  Jatuh Tempo
+                  <span class="sort-icon" :class="{ active: sortBy === 'next_due_date' }">
+                    {{ getSortIcon('next_due_date') }}
+                  </span>
+                </th>
+                <th style="width:1%;white-space:nowrap;" class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(item, idx) in paginatedSchedules" :key="item.id" :class="`row--${item.status_indicator}`">
+                <td class="text-center row-num">{{ pageStart + idx }}</td>
+                <td>
+                  <div class="unit-name-val">{{ item.unit?.name || '—' }}</div>
+                  <div class="location-text">
+                    <span>{{ item.room?.area_category === 'area_luar' ? '🌿' : '📍' }} {{ item.location_name }}</span>
+                    <span v-if="item.room?.floor_level" class="location-meta">({{ item.room.floor_level }})</span>
+                    <span v-else-if="item.is_custom_location" class="location-custom-tag">[Lain-lain]</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="facility-title-row">
+                    <span class="facility-name">{{ item.facility_name }}</span>
+                    <span class="qty-pill">{{ item.quantity || 1 }} {{ item.unit_metric || 'Unit' }}</span>
+                  </div>
+                  <div v-if="item.service_scope" class="scope-text" :title="item.service_scope">
+                    {{ item.service_scope }}
+                  </div>
+                </td>
+                <td class="text-center">
+                  <span class="freq-pill">Tiap {{ item.frequency_months }} Bln</span>
+                </td>
+                <td>
+                  <span class="date-text">{{ formatDate(item.last_service_date) }}</span>
+                </td>
+                <td>
+                  <div class="due-date-row">
+                    <span class="due-date">{{ formatDate(item.next_due_date) }}</span>
+                    <span class="status-indicator-badge" :class="`badge--${item.status_indicator}`">
+                      <template v-if="item.status_indicator === 'overdue'">
+                        🔴 Terlewat {{ Math.abs(item.days_remaining) }} Hari
+                      </template>
+                      <template v-else-if="item.status_indicator === 'due'">
+                        🟡 Sisa {{ item.days_remaining }} Hari
+                      </template>
+                      <template v-else>
+                        🟢 Aman ({{ item.days_remaining }} Hari)
+                      </template>
+                    </span>
+                  </div>
+                </td>
+              <td class="text-center action-col-cell">
                 <div class="action-buttons">
-                  <!-- Tombol ⚡ Proses Servis (jika belum ada tiket aktif) -->
+                  <!-- Tombol Proses Servis / Buka Tiket (30px, 1 baris rapi) -->
                   <button
                     v-if="!item.active_ticket"
                     type="button"
-                    class="btn btn-xs"
-                    :class="item.status_indicator === 'overdue' ? 'btn-danger' : item.status_indicator === 'due' ? 'btn-warning' : 'btn-primary'"
+                    class="btn-prev-trigger"
                     :disabled="triggeringId === item.id"
                     @click="handleTriggerService(item)"
-                    title="Buat tiket servis pemeliharaan otomatis"
+                    title="Terbitkan tiket servis pemeliharaan otomatis"
                   >
                     <span v-if="triggeringId === item.id" class="spinner-sm"></span>
-                    <span v-else>⚡ Proses Servis</span>
+                    <template v-else>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                      <span>Proses</span>
+                    </template>
                   </button>
 
                   <router-link
                     v-else
                     :to="`/tickets/${item.active_ticket.id}`"
-                    class="btn btn-outline btn-xs"
-                    title="Buka tiket servis yang sedang berjalan"
+                    class="btn-prev-ticket"
+                    :title="`Buka Tiket #${item.active_ticket.id}`"
                   >
-                    🔍 Buka Tiket
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                      <polyline points="15 3 21 3 21 9" />
+                      <line x1="10" y1="14" x2="21" y2="3" />
+                    </svg>
+                    <span>Buka</span>
                   </router-link>
 
-                  <!-- Tombol Edit & Hapus -->
+                  <!-- Tombol Edit & Hapus (SVG 30x30 seragam dengan tabel Master Data) -->
                   <button
                     v-if="canManageSchedule"
                     type="button"
-                    class="btn btn-ghost btn-xs btn-icon"
-                    title="Ubah rincian fasilitas"
+                    class="action-btn action-btn-edit"
+                    title="Ubah rincian jadwal"
                     @click="openModalEdit(item)"
                   >
-                    ✏️
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
                   </button>
                   <button
                     v-if="canManageSchedule"
                     type="button"
-                    class="btn btn-ghost btn-xs btn-icon text-error"
+                    class="action-btn action-btn-danger"
                     title="Hapus jadwal"
                     @click="handleDelete(item)"
                   >
-                    🗑️
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                      <path d="M10 11v6M14 11v6" />
+                      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                    </svg>
                   </button>
                 </div>
               </td>
             </tr>
           </tbody>
-        </table>
-      </div>
+          </table>
+        </div>
+
+        <TablePagination
+          v-model:current-page="currentPage"
+          v-model:per-page="perPage"
+          :total-items="totalItems"
+          :page-start="pageStart"
+          :page-end="pageEnd"
+          :total-pages="totalPages"
+          item-label="jadwal"
+        />
+      </template>
     </div>
 
     <!-- ═══════════════════════════════════════════════
          MODAL DAFTARKAN / EDIT FASILITAS PREVENTIF
     ════════════════════════════════════════════════ -->
-    <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
+    <div v-if="showModal" class="modal-overlay">
       <div class="modal-card">
         <div class="modal-header">
           <div class="modal-header-info">
@@ -282,135 +289,163 @@
 
         <form @submit.prevent="submitFormSchedule" class="modal-form">
           <div class="modal-body-scroll">
-            <!-- Row 1: Unit Kerja & Ruangan / Titik Lokasi -->
-            <div class="modal-grid-2">
-              <div>
-                <label class="form-label">Unit Kerja <span class="req">*</span></label>
-                <select v-model="formSchedule.unit_id" class="form-input form-input-compact" required :disabled="isEditMode || isUnitLocked">
-                  <option value="">-- Pilih Unit Kerja --</option>
-                  <option v-for="u in availableUnits" :key="u.id" :value="u.id">{{ u.name }}</option>
-                </select>
+            <!-- Seksi 1: Unit Kerja & Lokasi -->
+            <div class="prev-modal-section">
+              <div class="prev-section-title">1. Unit Operasional &amp; Lokasi</div>
+              <div class="prev-section-grid">
+                <div>
+                  <label class="form-label">Unit Kerja <span class="req">*</span></label>
+                  <SearchableSelect
+                    v-model="formSchedule.unit_id"
+                    :options="scheduleUnitOptions"
+                    :disabled="isEditMode || isUnitLocked"
+                    placeholder="— Ketik atau pilih Unit Kerja —"
+                    no-data-text="Unit kerja tidak ditemukan"
+                    required
+                    @change="onScheduleUnitChange"
+                  />
+                </div>
+                <div>
+                  <RoomSelectorField
+                    :unit-id="formSchedule.unit_id"
+                    v-model:room-id="formSchedule.room_id"
+                    v-model:is-custom-location="formSchedule.is_custom_location"
+                    v-model:location-name="formSchedule.location_name"
+                    label="Ruangan / Area Lokasi"
+                    placeholder-custom="Cth: Area Halaman / Pos Genset Luar..."
+                    compact
+                  />
+                </div>
               </div>
-              <div>
-                <label class="form-label">Ruangan / Titik Lokasi <span class="req">*</span></label>
-                <input
-                  v-model="formSchedule.location_name"
-                  type="text"
+            </div>
+
+            <!-- Seksi 2: Daftar Fasilitas / Barang Servis (Multi-baris gaya Pengadaan/PO) -->
+            <div class="prev-modal-section">
+              <div class="prev-items-head">
+                <div class="prev-section-title" style="margin-bottom:0;">
+                  2. Daftar Fasilitas / Barang Servis <span class="req">*</span>
+                  <span v-if="!isEditMode" class="prev-count-pill">
+                    {{ formSchedule.items.length }} baris
+                  </span>
+                </div>
+                <button
+                  v-if="!isEditMode"
+                  type="button"
+                  class="btn btn-outline btn-xs"
+                  @click="addServiceItemRow"
+                >
+                  + Tambah Baris
+                </button>
+              </div>
+
+              <div class="prev-items-table-wrap">
+                <table class="prev-items-table">
+                  <thead>
+                    <tr>
+                      <th style="width:36px;text-align:center;">#</th>
+                      <th>Nama Fasilitas / Mesin <span class="req">*</span></th>
+                      <th style="width:96px;">Jumlah <span class="req">*</span></th>
+                      <th style="width:116px;">Satuan <span class="req">*</span></th>
+                      <th v-if="!isEditMode" style="width:42px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(row, idx) in formSchedule.items" :key="idx">
+                      <td class="prev-row-num">{{ idx + 1 }}</td>
+                      <td>
+                        <input
+                          v-model="row.facility_name"
+                          type="text"
+                          class="table-input"
+                          placeholder="Cth: AC Split Panasonic 2 PK, Genset Perkins"
+                          required
+                          maxlength="150"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          v-model.number="row.quantity"
+                          type="number"
+                          min="1"
+                          step="1"
+                          class="table-input"
+                          placeholder="1"
+                          required
+                        />
+                      </td>
+                      <td>
+                        <SearchableSelect
+                          v-model="row.unit_metric"
+                          :options="serviceMetricOptions"
+                          size="table"
+                          :clearable="false"
+                          :show-error-message="false"
+                          menu-min-width="150px"
+                          placeholder="Satuan..."
+                          required
+                        />
+                      </td>
+                      <td v-if="!isEditMode" style="text-align:center;">
+                        <button
+                          type="button"
+                          class="btn-row-remove"
+                          @click="removeServiceItemRow(idx)"
+                          :disabled="formSchedule.items.length === 1"
+                          title="Hapus baris"
+                        >
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Seksi 3: Siklus Jadwal (1-12 Bulan) & Keterangan Servis -->
+            <div class="prev-modal-section">
+              <div class="prev-section-title">3. Siklus Jadwal &amp; Keterangan</div>
+              <div class="modal-grid-2">
+                <div>
+                  <label class="form-label">Interval Servis Rutin (1–12 Bulan) <span class="req">*</span></label>
+                  <div class="interval-addon-group">
+                    <input
+                      v-model.number="formSchedule.frequency_months"
+                      type="number"
+                      min="1"
+                      max="12"
+                      step="1"
+                      class="interval-addon-input"
+                      placeholder="3"
+                      required
+                      @input="onFrequencyInput"
+                      @blur="onFrequencyBlur"
+                    />
+                    <span class="interval-addon-unit">Bulan</span>
+                  </div>
+                  <p class="form-hint-mini">Isi angka manual 1 sampai 12 bulan (cth: 3 = tiap 3 bulan).</p>
+                </div>
+                <div>
+                  <label class="form-label">Tanggal Servis Terakhir <span class="req">*</span></label>
+                  <input
+                    v-model="formSchedule.last_service_date"
+                    type="date"
+                    class="form-input form-input-compact"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style="margin-top:0.25rem;">
+                <label class="form-label">Keterangan Servis (Opsional)</label>
+                <textarea
+                  v-model="formSchedule.service_scope"
+                  rows="2"
                   class="form-input form-input-compact"
-                  placeholder="Cth: Ruang Guru Lt.1, Lab Komputer"
-                  required
-                  maxlength="150"
-                />
+                  placeholder="Cth: Cuci AC 3 unit milik YYS, cek tekanan freon, dan bersihkan saluran air."
+                  maxlength="1000"
+                ></textarea>
               </div>
-            </div>
-
-            <!-- Row 2: Nama Fasilitas / Mesin -->
-            <div>
-              <label class="form-label">Nama Fasilitas / Mesin <span class="req">*</span></label>
-              <input
-                v-model="formSchedule.facility_name"
-                type="text"
-                class="form-input form-input-compact"
-                placeholder="Cth: AC Split Panasonic 2 PK, Genset Perkins 60 KVA"
-                required
-                maxlength="150"
-              />
-            </div>
-
-            <!-- Row 3: Jumlah Unit & Satuan -->
-            <div class="modal-grid-2">
-              <div>
-                <label class="form-label">Jumlah Unit (Qty) <span class="req">*</span></label>
-                <input
-                  v-model.number="formSchedule.quantity"
-                  type="number"
-                  min="1"
-                  class="form-input form-input-compact"
-                  placeholder="Cth: 4"
-                  required
-                />
-              </div>
-              <div>
-                <label class="form-label">Satuan <span class="req">*</span></label>
-                <select v-model="formSchedule.unit_metric" class="form-input form-input-compact" required>
-                  <option value="Unit">Unit</option>
-                  <option value="Titik">Titik</option>
-                  <option value="Set">Set</option>
-                  <option value="Pcs">Pcs</option>
-                  <option value="Paket">Paket</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Row 4: Estimasi Biaya & Kode Inventaris -->
-            <div class="modal-grid-2">
-              <div>
-                <label class="form-label">Estimasi Biaya Servis (Rp) <span class="req">*</span></label>
-                <input
-                  v-model.number="formSchedule.estimated_cost"
-                  type="number"
-                  min="0"
-                  step="5000"
-                  class="form-input form-input-compact"
-                  placeholder="0"
-                  required
-                />
-              </div>
-              <div>
-                <label class="form-label">Kode Inventaris (Opsional)</label>
-                <input
-                  v-model="formSchedule.inventory_code"
-                  type="text"
-                  class="form-input form-input-compact"
-                  placeholder="Cth: INV-AC-001 atau -"
-                  maxlength="80"
-                />
-              </div>
-            </div>
-
-            <!-- Row 5: Siklus Interval & Tanggal Servis Terakhir -->
-            <div class="modal-grid-2">
-              <div>
-                <label class="form-label">Interval Servis Rutin <span class="req">*</span></label>
-                <select v-model.number="formSchedule.frequency_months" class="form-input form-input-compact" required>
-                  <option :value="1">Tiap 1 Bulan</option>
-                  <option :value="2">Tiap 2 Bulan</option>
-                  <option :value="3">Tiap 3 Bulan (Standar AC)</option>
-                  <option :value="4">Tiap 4 Bulan</option>
-                  <option :value="6">Tiap 6 Bulan (Standar Genset/Pompa)</option>
-                  <option :value="12">Tiap 12 Bulan (Tahunan)</option>
-                </select>
-              </div>
-              <div>
-                <label class="form-label">Tanggal Servis Terakhir <span class="req">*</span></label>
-                <input
-                  v-model="formSchedule.last_service_date"
-                  type="date"
-                  class="form-input form-input-compact"
-                  required
-                />
-              </div>
-            </div>
-
-            <!-- Row 6: Vendor Rekanan Default -->
-            <div>
-              <label class="form-label">Vendor Langganan (Opsional)</label>
-              <select v-model="formSchedule.default_vendor_id" class="form-input form-input-compact">
-                <option :value="null">-- Belum Ditentukan --</option>
-                <option v-for="v in vendors" :key="v.id" :value="v.id">{{ v.name }}</option>
-              </select>
-            </div>
-
-            <!-- Row 7: Lingkup Pekerjaan / SOP Servis Standar (Saran A) -->
-            <div>
-              <label class="form-label">Lingkup Pekerjaan / SOP Servis Standar (Opsional)</label>
-              <textarea
-                v-model="formSchedule.service_scope"
-                rows="2"
-                class="form-input form-input-compact"
-                placeholder="Cth: Cuci filter & evaporator indoor, pembersihan kondensor outdoor, cek tekanan freon, dan pembersihan drainase air."
-                maxlength="1000"
-              ></textarea>
             </div>
           </div>
 
@@ -421,7 +456,13 @@
             </button>
             <button type="submit" class="btn btn-primary btn-sm" :disabled="isSubmittingModal">
               <span v-if="isSubmittingModal" class="spinner-sm"></span>
-              <span>{{ isEditMode ? 'Simpan Perubahan' : 'Daftarkan Jadwal' }}</span>
+              <span>
+                {{
+                  isEditMode
+                    ? 'Simpan Perubahan'
+                    : (formSchedule.items.length > 1 ? `Daftarkan ${formSchedule.items.length} Fasilitas` : 'Daftarkan Jadwal')
+                }}
+              </span>
             </button>
           </div>
         </form>
@@ -437,7 +478,28 @@ import { usePreventiveStore } from '@/stores/preventive';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
+import RoomSelectorField from '@/components/RoomSelectorField.vue';
+import TablePagination from '@/components/TablePagination.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
+import { useTableControls } from '@/composables/useTableControls';
 import api from '@/services/api';
+
+const serviceMetricOptions = ['Unit', 'Titik', 'Set', 'Pcs', 'Paket', 'Buah'];
+const filterUnitOptions = computed(() => [
+  { value: 'semua', label: 'Semua Unit Kerja' },
+  ...availableUnits.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  })),
+]);
+const scheduleUnitOptions = computed(() =>
+  availableUnits.value.map((u) => ({
+    value: u.id,
+    label: u.name,
+    keywords: `${u.unit_code || ''} ${u.name}`,
+  }))
+);
 
 const router = useRouter();
 const preventiveStore = usePreventiveStore();
@@ -449,13 +511,45 @@ const schedules = computed(() => preventiveStore.schedules);
 const summary = computed(() => preventiveStore.summary);
 const isLoading = computed(() => preventiveStore.isLoading);
 
+const {
+  sortBy,
+  currentPage,
+  perPage,
+  totalItems,
+  totalPages,
+  pageStart,
+  pageEnd,
+  paginatedItems: paginatedSchedules,
+  toggleSort,
+  getSortIcon,
+  resetPage,
+} = useTableControls(schedules, {
+  defaultSortBy: 'next_due_date',
+  defaultSortDir: 'asc',
+  defaultPerPage: 25,
+  sorters: {
+    unit: (a, b) => {
+      const unitCmp = (a.unit?.name || '').localeCompare(b.unit?.name || '', 'id-ID', { numeric: true, sensitivity: 'base' });
+      if (unitCmp !== 0) return unitCmp;
+      return (a.location_name || '').localeCompare(b.location_name || '', 'id-ID', { numeric: true, sensitivity: 'base' });
+    },
+    facility_name: (a, b) =>
+      (a.facility_name || '').localeCompare(b.facility_name || '', 'id-ID', { numeric: true, sensitivity: 'base' }),
+    frequency_months: (a, b) => Number(a.frequency_months || 0) - Number(b.frequency_months || 0),
+    last_service_date: (a, b) => new Date(a.last_service_date || 0) - new Date(b.last_service_date || 0),
+    next_due_date: (a, b) => {
+      const dateDiff = new Date(a.next_due_date || 0) - new Date(b.next_due_date || 0);
+      return dateDiff !== 0 ? dateDiff : Number(a.days_remaining || 0) - Number(b.days_remaining || 0);
+    },
+  },
+});
+
 const selectedUnitId = ref('semua');
 const statusFilter = ref('');
 const searchQuery = ref('');
 const searchTimer = ref(null);
 
 const units = ref([]);
-const vendors = ref([]);
 const triggeringId = ref(null);
 
 // Modal state
@@ -464,19 +558,53 @@ const isEditMode = ref(false);
 const editingId = ref(null);
 const isSubmittingModal = ref(false);
 
+const defaultServiceItem = () => ({ facility_name: '', quantity: 1, unit_metric: 'Unit' });
+
 const formSchedule = ref({
   unit_id: '',
-  facility_name: '',
-  quantity: 1,
-  unit_metric: 'Unit',
-  estimated_cost: 0,
-  service_scope: '',
+  room_id: null,
+  is_custom_location: false,
   location_name: '',
-  inventory_code: '-',
+  items: [defaultServiceItem()],
+  service_scope: '',
   frequency_months: 3,
   last_service_date: new Date().toISOString().split('T')[0],
-  default_vendor_id: null,
 });
+
+const addServiceItemRow = () => {
+  formSchedule.value.items.push(defaultServiceItem());
+};
+
+const removeServiceItemRow = (idx) => {
+  if (formSchedule.value.items.length > 1) {
+    formSchedule.value.items.splice(idx, 1);
+  }
+};
+
+const onFrequencyInput = () => {
+  const val = Number(formSchedule.value.frequency_months);
+  if (Number.isFinite(val) && val > 12) {
+    formSchedule.value.frequency_months = 12;
+  }
+};
+
+const onFrequencyBlur = () => {
+  const raw = Number(formSchedule.value.frequency_months);
+  if (!Number.isFinite(raw) || raw < 1) {
+    formSchedule.value.frequency_months = 1;
+  } else if (raw > 12) {
+    formSchedule.value.frequency_months = 12;
+  } else {
+    formSchedule.value.frequency_months = Math.round(raw);
+  }
+};
+
+const onScheduleUnitChange = () => {
+  formSchedule.value.room_id = null;
+  if (!formSchedule.value.is_custom_location) {
+    formSchedule.value.location_name = '';
+  }
+};
 
 // Role permissions
 const userRole = computed(() => authStore.user?.role);
@@ -499,29 +627,27 @@ const formatDate = (d) => {
   return new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const formatRp = (val) => {
-  if (!val) return 'Rp 0';
-  return 'Rp ' + Number(val).toLocaleString('id-ID');
-};
-
-const formatTicketStatus = (s) => ({
-  submitted_to_asp: 'Review ASP',
-  submitted_to_kd: 'Approval KD',
-  revision_required: 'Revisi',
-  approved: 'Disetujui',
-  in_progress: 'Pengerjaan',
-  completed: 'Selesai',
-  signed_archived: 'Arsip BAST',
-}[s] || s || 'Diproses');
-
 const setStatusFilter = (val) => {
   statusFilter.value = val;
+  resetPage();
+  loadData();
+};
+
+const onUnitFilterChange = () => {
+  resetPage();
+  loadData();
+};
+
+const clearSearch = () => {
+  searchQuery.value = '';
+  resetPage();
   loadData();
 };
 
 const debounceSearch = () => {
   clearTimeout(searchTimer.value);
   searchTimer.value = setTimeout(() => {
+    resetPage();
     loadData();
   }, 350);
 };
@@ -574,16 +700,13 @@ const openModalCreate = () => {
   editingId.value = null;
   formSchedule.value = {
     unit_id: availableUnits.value[0]?.id || '',
-    facility_name: '',
-    quantity: 1,
-    unit_metric: 'Unit',
-    estimated_cost: 0,
-    service_scope: '',
+    room_id: null,
+    is_custom_location: false,
     location_name: '',
-    inventory_code: '-',
+    items: [defaultServiceItem()],
+    service_scope: '',
     frequency_months: 3,
     last_service_date: new Date().toISOString().split('T')[0],
-    default_vendor_id: null,
   };
   showModal.value = true;
 };
@@ -593,34 +716,79 @@ const openModalEdit = (item) => {
   editingId.value = item.id;
   formSchedule.value = {
     unit_id: item.unit_id,
-    facility_name: item.facility_name,
-    quantity: item.quantity || 1,
-    unit_metric: item.unit_metric || 'Unit',
-    estimated_cost: Number(item.estimated_cost || 0),
-    service_scope: item.service_scope || '',
+    room_id: item.room_id || null,
+    is_custom_location: item.room_id ? Boolean(item.is_custom_location) : true,
     location_name: item.location_name,
-    inventory_code: item.inventory_code || '-',
-    frequency_months: item.frequency_months || 3,
+    items: [{
+      facility_name: item.facility_name || '',
+      quantity: item.quantity || 1,
+      unit_metric: item.unit_metric || 'Unit',
+    }],
+    service_scope: item.service_scope || '',
+    frequency_months: Math.min(12, Math.max(1, Number(item.frequency_months || 3))),
     last_service_date: item.last_service_date || new Date().toISOString().split('T')[0],
-    default_vendor_id: item.default_vendor_id || null,
   };
   showModal.value = true;
 };
 
 const submitFormSchedule = async () => {
+  const freq = Number(formSchedule.value.frequency_months);
+  if (!Number.isInteger(freq) || freq < 1 || freq > 12) {
+    toast.error('Interval servis harus berupa angka bulat antara 1 sampai 12 bulan.', 'Validasi');
+    return;
+  }
+
+  const validItems = formSchedule.value.items
+    .map(it => ({
+      facility_name: (it.facility_name || '').trim(),
+      quantity: Math.max(1, Number(it.quantity || 1)),
+      unit_metric: it.unit_metric || 'Unit',
+    }))
+    .filter(it => it.facility_name.length > 0);
+
+  if (validItems.length === 0) {
+    toast.error('Minimal 1 baris nama fasilitas/barang servis wajib diisi.', 'Validasi');
+    return;
+  }
+
   isSubmittingModal.value = true;
   try {
     if (isEditMode.value) {
-      await preventiveStore.updateSchedule(editingId.value, formSchedule.value);
+      const target = validItems[0];
+      await preventiveStore.updateSchedule(editingId.value, {
+        room_id: formSchedule.value.room_id,
+        is_custom_location: formSchedule.value.is_custom_location,
+        location_name: formSchedule.value.location_name,
+        facility_name: target.facility_name,
+        quantity: target.quantity,
+        unit_metric: target.unit_metric,
+        frequency_months: freq,
+        last_service_date: formSchedule.value.last_service_date,
+        service_scope: formSchedule.value.service_scope,
+      });
       toast.success('Jadwal servis preventif berhasil diperbarui.', 'Tersimpan');
     } else {
-      await preventiveStore.createSchedule(formSchedule.value);
-      toast.success('Fasilitas baru berhasil didaftarkan ke kalender servis.', 'Berhasil');
+      const res = await preventiveStore.createSchedule({
+        unit_id: formSchedule.value.unit_id,
+        room_id: formSchedule.value.room_id,
+        is_custom_location: formSchedule.value.is_custom_location,
+        location_name: formSchedule.value.location_name,
+        items: validItems,
+        frequency_months: freq,
+        last_service_date: formSchedule.value.last_service_date,
+        service_scope: formSchedule.value.service_scope,
+      });
+      toast.success(
+        res?.message || `${validItems.length} fasilitas servis berhasil didaftarkan ke kalender.`,
+        'Berhasil'
+      );
     }
     showModal.value = false;
     await loadData();
   } catch (error) {
-    const msg = error?.message || 'Gagal menyimpan data jadwal.';
+    const msg = error?.errors
+      ? Object.values(error.errors).flat().join(', ')
+      : (error?.message || 'Gagal menyimpan data jadwal.');
     toast.error(msg, 'Operasi Gagal');
   } finally {
     isSubmittingModal.value = false;
@@ -648,14 +816,10 @@ const handleDelete = async (item) => {
 };
 
 onMounted(async () => {
-  // Load master units & vendors
+  // Load master units
   try {
-    const [unitsRes, vendorsRes] = await Promise.all([
-      api.get('/master/units'),
-      api.get('/master/vendors'),
-    ]);
+    const unitsRes = await api.get('/master/units');
     units.value = unitsRes.data || [];
-    vendors.value = vendorsRes.data || [];
   } catch { /* ignore */ }
 
   if (isUnitLocked.value) {
@@ -667,311 +831,227 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.preventive-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding-bottom: 2rem;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.page-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  margin-top: 0.25rem;
-  max-width: 800px;
-}
-
-/* ── 4 STAT CARDS ── */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-}
-@media (max-width: 1024px) {
-  .stats-grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 600px) {
-  .stats-grid { grid-template-columns: 1fr; }
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.125rem 1.25rem;
-  border-radius: var(--radius-lg);
-  background: var(--bg-card);
-  border: 1.5px solid var(--border-color);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-.stat-card--active {
-  border-width: 2px;
-  box-shadow: 0 0 0 3px rgba(26,58,107,0.12);
-}
-
-.stat-card--navy.stat-card--active  { border-color: #1a3a6b; }
-.stat-card--green.stat-card--active { border-color: #16a34a; }
-.stat-card--amber.stat-card--active { border-color: #d97706; }
-.stat-card--red.stat-card--active   { border-color: #dc2626; }
-
-.stat-icon {
-  font-size: 2rem;
-  line-height: 1;
-}
-.stat-info {
-  display: flex;
-  flex-direction: column;
-}
-.stat-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin: 0;
-}
-.stat-value {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0.15rem 0 0.1rem;
-  line-height: 1.1;
-}
-.stat-hint {
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-}
-
-/* ── TOOLBAR CARD ── */
-.toolbar-card {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  flex-wrap: wrap;
-}
-.toolbar-left {
-  display: flex;
-  align-items: flex-end;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-}
-.filter-item {
-  display: flex;
-  flex-direction: column;
+/* Header Button (Menyerupai + Buat Draf PO pada PoListView) */
+.btn-prev-create {
+  padding: 0.42rem 0.9rem;
+  min-height: 36px;
+  border-radius: 8px;
   gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
-.filter-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.form-input-sm {
-  padding: 0.375rem 0.625rem;
-  font-size: 0.825rem;
-  height: 34px;
+.btn-prev-plus {
+  font-size: 1.1rem;
+  font-weight: 300;
+  line-height: 1;
+  margin-right: 0.15rem;
+  display: inline-flex;
+  align-items: center;
 }
 
+/* ── STATUS CHIPS (Seragam AllTicketsView) ── */
+.status-chips-wrap {
+  margin-bottom: 1rem;
+}
 .status-chips {
   display: flex;
-  gap: 0.4rem;
   flex-wrap: wrap;
+  gap: 0.45rem;
 }
-.chip-btn {
-  padding: 0.35rem 0.65rem;
-  border-radius: 9999px;
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.72rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
   font-size: 0.78rem;
   font-weight: 600;
-  border: 1px solid var(--border-color);
-  background: var(--bg-page);
-  color: var(--text-secondary);
+  font-family: inherit;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.16s ease;
+  white-space: nowrap;
 }
-.chip-btn:hover {
-  background: rgba(0,0,0,0.05);
+.status-chip:hover {
+  background: var(--bg-hover, rgba(0, 0, 0, 0.03));
+  border-color: var(--text-muted);
 }
-.chip-btn.active {
-  background: var(--color-primary);
-  color: #fff;
-  border-color: var(--color-primary);
+.status-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
 }
-.chip-btn--green.active { background: #16a34a; border-color: #16a34a; }
-.chip-btn--amber.active { background: #d97706; border-color: #d97706; }
-.chip-btn--red.active   { background: #dc2626; border-color: #dc2626; }
-
-.toolbar-right {
-  display: flex;
-  align-items: center;
-}
-.search-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 260px;
-}
-.search-icon {
-  position: absolute;
-  left: 0.625rem;
-  font-size: 0.85rem;
-  pointer-events: none;
-}
-.search-input {
-  padding-left: 2rem;
-  padding-right: 1.75rem;
-  width: 100%;
-}
-.search-clear {
-  position: absolute;
-  right: 0.5rem;
-  background: none;
-  border: none;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-/* ── TABLE CARD ── */
-.table-card {
-  padding: 0;
-  overflow: hidden;
-}
-.table-wrapper {
-  overflow-x: auto;
-}
-.preventive-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-.preventive-table thead tr {
-  background: var(--bg-page);
-  border-bottom: 1.5px solid var(--border-color);
-}
-.preventive-table th {
-  padding: 0.75rem 0.875rem;
+.dot-all { background: #64748b; }
+.status-chip-badge {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  text-align: left;
+  padding: 0.08rem 0.38rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.06);
+  min-width: 18px;
+  text-align: center;
 }
-.preventive-table tbody tr {
+.status-chip--active {
+  background: var(--color-primary, #1a3a6b) !important;
+  color: #fff !important;
+  border-color: var(--color-primary, #1a3a6b) !important;
+}
+.status-chip--active .status-chip-badge {
+  background: rgba(255, 255, 255, 0.25) !important;
+  color: #fff !important;
+}
+.status-chip--active.chip-safe {
+  background: #16a34a !important;
+  border-color: #16a34a !important;
+}
+.status-chip--active.chip-due {
+  background: #d97706 !important;
+  border-color: #d97706 !important;
+}
+.status-chip--active.chip-overdue {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+}
+
+/* ── TOOLBAR DALAM CARD (Seragam AllTicketsView / MasterRoomView) ── */
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
-  transition: background 0.15s;
+  align-items: center;
+  justify-content: space-between;
 }
-.preventive-table tbody tr:hover {
-  background: rgba(0,0,0,0.015);
+.toolbar-search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
 }
-
-.preventive-table td {
-  padding: 0.75rem 0.875rem;
-  vertical-align: middle;
+.toolbar-search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
 }
-
-/* Row highlights */
-.row--overdue { background: rgba(220, 38, 38, 0.025); }
-.row--due     { background: rgba(217, 119, 6, 0.02); }
-
-.unit-badge {
-  font-weight: 700;
-  color: var(--color-primary);
+.toolbar-input {
+  padding-left: 2.25rem !important;
+  padding-right: 2rem;
+  width: 100%;
+  height: 38px;
+  font-size: 0.875rem;
+}
+.clear-search-btn {
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
   font-size: 0.85rem;
+  padding: 0.2rem;
+}
+.toolbar-filter-item {
+  min-width: 190px;
+}
+.toolbar-select {
+  width: 100%;
+  height: 38px;
+  font-size: 0.875rem;
+}
+
+/* ── CELL & ASSET TYPOGRAPHY (Seragam data-table / MasterRoomView / MasterVendorView) ── */
+.data-table th.text-center {
+  text-align: center;
+}
+.row--overdue td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+.row--due td:first-child     { box-shadow: inset 3px 0 0 #f59e0b; }
+.row-num {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.unit-name-val {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 0.875rem;
 }
 .location-text {
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   margin-top: 2px;
+  line-height: 1.4;
+}
+.location-meta {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  margin-left: 0.25rem;
+}
+.location-custom-tag {
+  color: var(--color-info);
+  font-size: 0.72rem;
+  font-weight: 600;
+  margin-left: 0.25rem;
 }
 
+.facility-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
 .facility-name {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   font-size: 0.875rem;
 }
 .qty-pill {
   display: inline-block;
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 0.14rem 0.5rem;
+  border-radius: 6px;
   background: rgba(26, 58, 107, 0.08);
   color: var(--color-primary);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
-}
-.cost-value {
-  font-weight: 700;
-  font-size: 0.85rem;
-  color: var(--text-primary);
   white-space: nowrap;
-}
-.cost-sub {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  display: block;
 }
 .scope-text {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   margin-top: 3px;
-  max-width: 240px;
+  max-width: 360px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.inventory-code {
-  font-size: 0.72rem;
-  margin-top: 2px;
-}
-.inventory-code code {
-  background: rgba(0,0,0,0.04);
-  padding: 1px 4px;
-  border-radius: 4px;
-}
-.vendor-tag {
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  margin-top: 2px;
+  line-height: 1.4;
 }
 
 .freq-pill {
   display: inline-block;
-  padding: 2px 7px;
+  padding: 0.22rem 0.65rem;
   border-radius: 9999px;
   background: var(--bg-page);
   border: 1px solid var(--border-color);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .date-text {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -979,18 +1059,19 @@ onMounted(async () => {
 .due-date-row {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .due-date {
-  font-weight: 700;
-  font-size: 0.825rem;
+  font-weight: 600;
+  font-size: 0.85rem;
   color: var(--text-primary);
   white-space: nowrap;
 }
 .status-indicator-badge {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
   width: fit-content;
@@ -1000,47 +1081,62 @@ onMounted(async () => {
 .badge--due     { background: #fef3c7; color: #b45309; }
 .badge--overdue { background: #fee2e2; color: #b91c1c; }
 
-.active-ticket-pill {
+/* Action cell: 1 clean horizontal line */
+.action-col-cell {
+  white-space: nowrap;
+  width: 1%;
+}
+.action-buttons {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 3px 8px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 6px;
-  font-size: 0.75rem;
-}
-.active-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2563eb;
-  animation: pulse 1.5s infinite;
-}
-@keyframes pulse {
-  0% { opacity: 0.4; }
-  50% { opacity: 1; }
-  100% { opacity: 0.4; }
-}
-.active-ticket-link {
-  color: #1d4ed8;
-  font-weight: 700;
-  text-decoration: none;
-}
-.active-ticket-link:hover {
-  text-decoration: underline;
+  justify-content: center;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
-.action-buttons {
-  display: flex;
+.btn-prev-trigger,
+.btn-prev-ticket {
+  height: 30px;
+  width: 88px;
+  padding: 0 0.6rem;
+  border-radius: 8px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  flex-wrap: wrap;
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.16s ease;
 }
-.btn-icon {
-  padding: 0.25rem 0.4rem;
-  font-size: 0.85rem;
+.btn-prev-trigger svg,
+.btn-prev-ticket svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: block;
+}
+.btn-prev-trigger,
+.btn-prev-ticket {
+  border: 1px solid var(--color-primary, #1a3a6b);
+  background: var(--color-primary, #1a3a6b);
+  color: #fff;
+}
+.btn-prev-trigger:hover:not(:disabled),
+.btn-prev-ticket:hover {
+  background: var(--color-primary-dark, #132c52);
+  border-color: var(--color-primary-dark, #132c52);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(26, 58, 107, 0.22);
+  color: #fff;
+}
+.btn-prev-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Loading & Empty */
@@ -1084,12 +1180,12 @@ onMounted(async () => {
   background: var(--bg-card);
   border-radius: var(--radius-xl, 16px);
   border: 1px solid var(--border-color);
-  max-width: 580px;
+  max-width: 760px;
   width: 100%;
-  max-height: 80vh;
+  max-height: 92vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.28);
   overflow: hidden;
 }
 .modal-header {
@@ -1197,6 +1293,163 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 
+/* Modal Section Cards & PO-Style Multi-item Table */
+.prev-modal-section {
+  background: var(--bg-page, #f8fafc);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.prev-section-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--color-primary, #1a3a6b);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.prev-section-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.prev-count-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(26, 58, 107, 0.1);
+  color: var(--color-primary);
+}
+.prev-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.prev-items-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+.prev-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  min-width: 470px;
+}
+.prev-items-table thead tr {
+  background: var(--bg-page);
+  border-bottom: 1px solid var(--border-color);
+}
+.prev-items-table th {
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.prev-items-table td {
+  padding: 0.38rem 0.42rem;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+.prev-items-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.prev-row-num {
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.table-input {
+  width: 100%;
+  padding: 0.42rem 0.58rem;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-family: inherit;
+  outline: none;
+}
+.table-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(26, 58, 107, 0.1);
+}
+.btn-row-remove {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--color-error-border, #fecaca);
+  background: var(--color-error-bg, #fef2f2);
+  color: var(--color-error, #dc2626);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.btn-row-remove:hover:not(:disabled) {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+.btn-row-remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.interval-addon-group {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--bg-input);
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.interval-addon-group:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(26, 58, 107, 0.1);
+}
+.interval-addon-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.84rem;
+  font-family: inherit;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.interval-addon-unit {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-page);
+  border-left: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+.form-hint-mini {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin: 0.25rem 0 0 0;
+}
+
 .req { color: var(--color-error); }
 .text-xs { font-size: 0.72rem; }
 .text-error { color: var(--color-error); }
@@ -1210,5 +1463,14 @@ onMounted(async () => {
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .table-toolbar { padding: 0.75rem 1rem; }
+  .toolbar-search { min-width: 100%; }
+  .toolbar-filter-item { width: 100%; min-width: 0; }
+  .modal-overlay { padding: 0.75rem; }
+  .modal-card { max-height: 92dvh; }
+  .modal-footer { flex-wrap: wrap; padding: 0.75rem 1rem; }
 }
 </style>

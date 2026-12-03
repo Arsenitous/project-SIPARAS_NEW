@@ -13,10 +13,147 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ReportController extends Controller
 {
-    public function timeline($record_id)
+    private const ROLE_LABELS = [
+        'superadmin'        => 'Super Admin',
+        'kepsek'            => 'Kepala Sekolah',
+        'dept_ygpkb'        => 'Dept. YGPKB',
+        'asp_wilayah'       => 'ASP Wilayah',
+        'kd_sarpras'        => 'KD Sarpras',
+        'admin_sarpras'     => 'Admin Sarpras',
+        'koordinator_ski'   => 'Koordinator SKI',
+        'koordinator_utama' => 'Koordinator Utama',
+    ];
+
+    private const ACTION_LABELS = [
+        'SUBMIT'             => 'Pengajuan Baru',
+        'TRIGGER_PREVENTIVE' => 'Tiket Preventif',
+        'ASP_APPROVE'        => 'Disetujui ASP',
+        'ASP_REVISION'       => 'Minta Revisi (ASP)',
+        'ASP_REJECT'         => 'Ditolak ASP',
+        'KD_APPROVE'         => 'Disetujui KD',
+        'KD_REVISION'        => 'Minta Revisi (KD)',
+        'KD_REJECT'          => 'Ditolak KD',
+        'REVISE'             => 'Kirim Ulang Revisi',
+        'CREATE_DRAFT_PO'    => 'Buat Draf PO',
+        'DELETE_DRAFT_PO'    => 'Hapus Draf PO',
+        'ISSUE_PO_NUMBER'    => 'Terbitkan Nomor PO',
+        'BAST_ISSUED'        => 'Terbitkan BAST',
+        'UPLOAD_SCAN'        => 'Unggah Scan Dokumen',
+    ];
+
+    /**
+     * GET /api/v1/audit-logs/timeline/{record_id}
+     * Riwayat aktivitas tiket lintas peran (permanen, tidak terhapus saat notifikasi dihapus).
+     */
+    public function timeline(Request $request, $record_id)
     {
-        $logs = AuditLog::where('record_id', $record_id)->orderBy('created_at', 'asc')->get();
+        $user = $request->user();
+        $ticket = Ticket::with(['unit:id,name,asp_territory,category', 'purchaseOrders:id,ticket_id,po_number'])
+            ->findOrFail($record_id);
+
+        if (!$this->canAccessTicket($ticket, $user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas melihat riwayat tiket ini.',
+            ], 403);
+        }
+
+        $ticketModules = ['perbaikan', 'pemeliharaan', 'pengadaan', 'mutasi', 'pemutihan'];
+        $poIds = $ticket->purchaseOrders->pluck('id')->all();
+
+        $logs = AuditLog::with('user:id,name,role')
+            ->where(function ($q) use ($ticketModules, $ticket, $poIds) {
+                $q->where(function ($sub) use ($ticketModules, $ticket) {
+                    $sub->whereIn('module', $ticketModules)
+                        ->where('record_id', $ticket->id);
+                });
+
+                if (!empty($poIds)) {
+                    $q->orWhere(function ($sub) use ($poIds) {
+                        $sub->where('module', 'purchase_order')
+                            ->whereIn('record_id', $poIds);
+                    });
+                }
+            })
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(fn (AuditLog $log) => $this->formatTimelineEntry($log))
+            ->values();
+
         return response()->json(['success' => true, 'data' => $logs]);
+    }
+
+    private function canAccessTicket(Ticket $ticket, $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return match ($user->role) {
+            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
+            'koordinator_ski'      => $ticket->unit?->category === 'persekolahan',
+            default                => true,
+        };
+    }
+
+    private function decodeAuditValues(mixed $raw): array
+    {
+        if (is_array($raw)) {
+            return $raw;
+        }
+        if (is_string($raw) && $raw !== '') {
+            $first = json_decode($raw, true);
+            if (is_array($first)) {
+                return $first;
+            }
+            if (is_string($first)) {
+                $second = json_decode($first, true);
+                if (is_array($second)) {
+                    return $second;
+                }
+            }
+        }
+        return [];
+    }
+
+    private function formatTimelineEntry(AuditLog $log): array
+    {
+        $old = $this->decodeAuditValues($log->old_values);
+        $new = $this->decodeAuditValues($log->new_values);
+
+        $role = $log->role ?: ($log->user?->role ?? '');
+        $roleLabel = self::ROLE_LABELS[$role] ?? ($role ?: 'Sistem');
+        $actorName = $log->user?->name ?? $roleLabel;
+
+        $statusFrom = $new['status_from'] ?? $old['status'] ?? null;
+        $statusTo = $new['status_to']
+            ?? $new['status']
+            ?? $new['po_status']
+            ?? ($log->action === 'ISSUE_PO_NUMBER' ? 'pending_approval' : null);
+
+        return [
+            'id'               => $log->id,
+            'module'           => $log->module,
+            'record_id'        => $log->record_id,
+            'user_id'          => $log->user_id,
+            'role'             => $role,
+            'actor_name'       => $actorName,
+            'actor_role'       => $role,
+            'actor_role_label' => $roleLabel,
+            'action'           => $log->action,
+            'decision_label'   => self::ACTION_LABELS[$log->action] ?? $log->action,
+            'description'      => $log->description,
+            'status_from'      => $statusFrom,
+            'status_to'        => $statusTo,
+            'notes'            => $new['notes'] ?? null,
+            'slo_outcome'      => $new['slo_outcome'] ?? null,
+            'slo_stage_key'    => $new['slo_stage_key'] ?? null,
+            'old_values'       => empty($old) ? null : $old,
+            'new_values'       => empty($new) ? null : $new,
+            'created_at'       => $log->created_at?->toIso8601String(),
+        ];
     }
 
     public function auditSystem(Request $request)

@@ -103,6 +103,12 @@
                 </span>
                 Unit Operasional
               </router-link>
+              <router-link to="/master-data/rooms" class="sidebar-sub-link" :class="{ active: isActive('/master-data/rooms') }">
+                <span class="sub-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+                </span>
+                Ruangan &amp; Area
+              </router-link>
               <router-link to="/master-data/vendors" class="sidebar-sub-link" :class="{ active: isActive('/master-data/vendors') }">
                 <span class="sub-icon">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><rect x="9" y="12" width="6" height="10"/><path d="M1 9l2 2 2-2"/><path d="M21 9l-2 2-2-2"/></svg>
@@ -122,6 +128,9 @@
           <template v-if="isCollapsed">
             <router-link to="/master-data/units" class="sidebar-link" :class="{ active: isActive('/master-data/units') }" title="Unit Operasional">
               <span class="sidebar-link-icon">🏫</span>
+            </router-link>
+            <router-link to="/master-data/rooms" class="sidebar-link" :class="{ active: isActive('/master-data/rooms') }" title="Ruangan & Area">
+              <span class="sidebar-link-icon">🚪</span>
             </router-link>
             <router-link to="/master-data/vendors" class="sidebar-link" :class="{ active: isActive('/master-data/vendors') }" title="Mitra Vendor">
               <span class="sidebar-link-icon">🏭</span>
@@ -147,9 +156,6 @@
         </router-link>
       </div>
     </nav>
-
-    <!-- Spacer -->
-    <div style="flex: 1;"></div>
 
     <!-- Dark Mode Toggle -->
     <div class="sidebar-darkmode">
@@ -206,6 +212,7 @@ import { useToast } from '@/composables/useToast';
 
 const props = defineProps({
   pendingCount: { type: Number, default: 0 },
+  notifNewCount: { type: Number, default: 0 },
   isDark: { type: Boolean, default: false },
   isMobileOpen: { type: Boolean, default: false },
 });
@@ -273,6 +280,7 @@ const icons = {
   ticketList: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
   ticketPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`,
   review: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>`,
+  bell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>`,
   approval: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
   po: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
   preventive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M11 14l2 2 4-4"/></svg>`,
@@ -334,6 +342,14 @@ const menuItems = computed(() => {
     items.push({ to: '/reports', label: 'Laporan Sarpras', icon: icons.report });
   }
 
+  // Inbox Notifikasi Pergerakan — semua role (Opsi A)
+  items.push({
+    to: '/notifications',
+    label: 'Inbox Notifikasi',
+    icon: icons.bell,
+    badge: props.notifNewCount > 0 ? props.notifNewCount : null,
+  });
+
   return items;
 });
 
@@ -392,8 +408,8 @@ const handleLogout = async () => {
   box-shadow: var(--shadow-sidebar, 4px 0 20px rgba(0,0,0,0.15));
   overflow: visible; /* allow collapse btn to stick out */
 }
-/* clip inner content only */
-.sidebar > *:not(.sidebar-collapse-btn) { overflow: hidden; }
+/* clip inner fixed sections only, preserve scrollable nav */
+.sidebar > *:not(.sidebar-collapse-btn):not(.sidebar-nav) { overflow: hidden; flex-shrink: 0; }
 .sidebar--collapsed {
   width: var(--sidebar-collapsed, 68px);
 }
@@ -532,7 +548,21 @@ const handleLogout = async () => {
 .sidebar-collapse-btn-header svg { width: 16px; height: 16px; }
 
 /* ── NAV ── */
-.sidebar-nav { display: flex; flex-direction: column; gap: 0.25rem; padding: 0 0.625rem; overflow-y: auto; overflow-x: hidden; }
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0 0.625rem 0.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+.sidebar-nav::-webkit-scrollbar { width: 5px; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
+.sidebar-nav::-webkit-scrollbar-track { background: transparent; }
 .sidebar-nav-section { margin-bottom: 0.5rem; }
 .sidebar-section-label {
   font-size: 0.65rem;

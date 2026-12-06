@@ -60,7 +60,7 @@ flowchart LR
 ## Tech Stack
 
 ### Backend (`backend/`)
-- **PHP**: `^8.3` (membutuhkan ekstensi `pdo_mysql`, `gd`, `zip`, `mbstring`, `dom`, `xml`)
+- **PHP**: `>= 8.4.1` (teruji di `8.4.4`, mendukung hingga `8.5` sesuai kunci Symfony `8.1.x` di `composer.lock`; membutuhkan ekstensi `pdo_mysql`, `gd`, `zip`, `mbstring`, `dom`, `xml`)
 - **Framework**: Laravel `^13.17`
 - **Autentikasi API**: Laravel Sanctum `^4.0` (Bearer Token)
 - **RBAC**: Spatie Laravel Permission `^8.3` + middleware custom `role:` (`RoleMiddleware`)
@@ -267,7 +267,7 @@ Seluruh endpoint berada di bawah prefix `/api/v1` ([backend/routes/api.php](back
 
 ### 1. Prasyarat
 - **Node.js** `>= 18` & **npm**
-- **PHP** `>= 8.3` dengan ekstensi aktif: `pdo_mysql`, `gd`, `zip`, `mbstring`, `dom`, `xml`, `sqlite3` (untuk PHPUnit)
+- **PHP** `>= 8.4.1` — disarankan **PHP `8.4.4`** atau **PHP `8.5`** *(jangan pakai `8.3.x` karena ditolak `composer.lock` Symfony `8.1.x`, dan belum disarankan `8.6` sebelum pembaruan dependensi)* — dengan ekstensi aktif: `pdo_mysql`, `gd`, `zip`, `mbstring`, `dom`, `xml`, `sqlite3` (untuk PHPUnit)
 - **Composer** `>= 2.x`
 - **MySQL 8.x** (Laragon, XAMPP, Docker, atau MySQL native)
 

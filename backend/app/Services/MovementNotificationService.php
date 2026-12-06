@@ -320,9 +320,11 @@ class MovementNotificationService
             $ids[] = (int) $ticket->user_id;
         }
 
-        if ($ticket->unit_id && in_array($ticket->routing_path, ['jalur_1_sekolah', 'jalur_2_kantor_pusat'], true)) {
+        // Khusus Jalur 1 Sekolah boleh dibagikan ke user Kepsek unit terkait;
+        // Jalur 2 Departemen YGPKB hanya dinotifikasikan ke user pengaju tiket terkait.
+        if ($ticket->unit_id && $ticket->routing_path === 'jalur_1_sekolah') {
             $unitUserIds = User::active()
-                ->whereIn('role', ['kepsek', 'dept_ygpkb'])
+                ->where('role', 'kepsek')
                 ->where('unit_id', $ticket->unit_id)
                 ->when($excludeUserId, fn ($q) => $q->where('id', '!=', $excludeUserId))
                 ->pluck('id')

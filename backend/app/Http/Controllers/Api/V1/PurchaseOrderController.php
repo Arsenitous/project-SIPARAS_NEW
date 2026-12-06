@@ -14,6 +14,7 @@ use App\Services\TerbilangService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PurchaseOrderController extends Controller
 {
@@ -31,10 +32,11 @@ class PurchaseOrderController extends Controller
         $query = PurchaseOrder::with(['unit', 'ticket.unit', 'vendor', 'items']);
 
         match ($user->role) {
-            'kepsek', 'dept_ygpkb' => $query->where('unit_id', $user->unit_id),
-            'asp_wilayah'          => $query->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
-            'koordinator_ski'      => $query->whereHas('unit', fn ($q) => $q->where('category', 'persekolahan')),
-            default                => null,
+            'kepsek'          => $query->where('unit_id', $user->unit_id),
+            'dept_ygpkb'      => $query->whereHas('ticket', fn ($q) => $q->where('user_id', $user->id)),
+            'asp_wilayah'     => $query->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski' => $query->whereHas('unit', fn ($q) => $q->where('category', 'persekolahan')),
+            default           => null,
         };
 
         // Filter
@@ -216,9 +218,9 @@ class PurchaseOrderController extends Controller
                     ->where('status', 'approved')
                     ->update(['status' => 'in_progress']);
 
-                // Sinkronkan BAST jika sebelumnya sudah terbentuk sebagai internal sarpras
+                // Sinkronkan BAST jika sebelumnya sudah terbentuk tanpa override manual & belum diarsipkan
                 $bast = BastDocument::where('ticket_id', $po->ticket_id)->first();
-                if ($bast && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name))) {
+                if ($bast && !$bast->is_executor_manual && $bast->status !== 'signed_archived' && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name))) {
                     $bast->update([
                         'executor_or_vendor_name' => $po->vendor_name_snapshot,
                         'actual_cost'             => $bast->actual_cost ?: $po->grand_total,
@@ -248,8 +250,8 @@ class PurchaseOrderController extends Controller
      * ATOMIC PO Number generation menggunakan DB transaction + lock
      * agar tidak ada nomor yang bentrok/lompat meski request concurrent.
      *
-     * Format: PO-{TAHUN}-{SEQUENCE 4 DIGIT}
-     * Contoh: PO-2026-0001, PO-2026-0002, ...
+     * Format: [Nomor]/PO/YGPKB/[Romawi Bulan]/[Tahun]
+     * Contoh: 001/PO/YGPKB/XII/2026, 002/PO/YGPKB/XII/2026, ..., 1161/PO/YGPKB/VI/2026
      * ──────────────────────────────────────────────────────────────
      */
     public function issueNumber(Request $request, $id)
@@ -267,7 +269,9 @@ class PurchaseOrderController extends Controller
                 throw new \Exception('Hanya PO berstatus Draft yang dapat diterbitkan nomornya.');
             }
 
-            $year = now()->year;
+            $now   = now();
+            $year  = (int) $now->year;
+            $month = (int) $now->month;
 
             // Atomic: cari sequence terakhir di tahun ini + lock
             $lastSeq = PurchaseOrder::where('year', $year)
@@ -275,8 +279,8 @@ class PurchaseOrderController extends Controller
                 ->lockForUpdate()
                 ->max('sequence_number') ?? 0;
 
-            $nextSeq = $lastSeq + 1;
-            $poNumber = sprintf('PO-%d-%04d', $year, $nextSeq);
+            $nextSeq  = $lastSeq + 1;
+            $poNumber = PurchaseOrder::formatPoNumber($nextSeq, $month, $year);
 
             $po->update([
                 'year'            => $year,
@@ -284,7 +288,7 @@ class PurchaseOrderController extends Controller
                 'po_number'       => $poNumber,
                 'po_status'       => 'pending_approval',
                 'approved_by'     => $user->id,
-                'approved_at'     => now(),
+                'approved_at'     => $now,
             ]);
 
             // Otomatis daftarkan rekanan usulan baru ke Master Vendor saat nomor PO resmi diterbitkan
@@ -326,10 +330,10 @@ class PurchaseOrderController extends Controller
                 }
             }
 
-            // Sinkronkan BAST saat nomor PO resmi diterbitkan
+            // Sinkronkan BAST saat nomor PO resmi diterbitkan (kecuali sudah diarsipkan atau override manual)
             if ($po->ticket_id) {
                 $bast = BastDocument::where('ticket_id', $po->ticket_id)->first();
-                if ($bast && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name) || $bast->executor_or_vendor_name !== $po->vendor_name_snapshot)) {
+                if ($bast && !$bast->is_executor_manual && $bast->status !== 'signed_archived' && ($bast->executor_or_vendor_name === 'Tim Internal Sarpras' || empty($bast->executor_or_vendor_name) || $bast->executor_or_vendor_name !== $po->vendor_name_snapshot)) {
                     $bast->update([
                         'executor_or_vendor_name' => $po->vendor_name_snapshot,
                         'actual_cost'             => $bast->actual_cost ?: $po->grand_total,
@@ -384,10 +388,11 @@ class PurchaseOrderController extends Controller
         }
 
         return match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $po->unit_id === (int) $user->unit_id,
-            'asp_wilayah'          => $po->unit?->asp_territory === $user->asp_territory,
-            'koordinator_ski'      => $po->unit?->category === 'persekolahan',
-            default                => true,
+            'kepsek'          => (int) $po->unit_id === (int) $user->unit_id,
+            'dept_ygpkb'      => $po->ticket !== null && (int) $po->ticket->user_id === (int) $user->id,
+            'asp_wilayah'     => $po->unit?->asp_territory === $user->asp_territory,
+            'koordinator_ski' => $po->unit?->category === 'persekolahan',
+            default           => true,
         };
     }
 
@@ -413,6 +418,13 @@ class PurchaseOrderController extends Controller
             ], 422);
         }
 
+        if ($po->po_status === 'signed_archived' && $po->scan_document_path) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dokumen PO ini sudah diarsipkan dengan scan bertanda tangan basah dan terkunci permanen.',
+            ], 422);
+        }
+
         $request->validate(['scan' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240']);
 
         $path = $request->file('scan')->store('po-scans', 'public');
@@ -429,6 +441,40 @@ class PurchaseOrderController extends Controller
         ], $request);
 
         return response()->json(['success' => true, 'message' => 'Scan PO berhasil diunggah.', 'data' => $po]);
+    }
+
+    /**
+     * GET /purchase-orders/{id}/scan — Unduh berkas scan fisik PO bertanda tangan
+     */
+    public function downloadScan(Request $request, $id)
+    {
+        $po = PurchaseOrder::with('unit')->findOrFail($id);
+
+        if (!$this->canAccessPo($po, $request->user())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas melihat dokumen scan PO unit ini.',
+            ], 403);
+        }
+
+        if (!$po->scan_document_path || !Storage::disk('public')->exists($po->scan_document_path)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Berkas scan fisik PO belum diunggah atau tidak ditemukan.',
+            ], 404);
+        }
+
+        $bytes = Storage::disk('public')->get($po->scan_document_path);
+        $mime = Storage::disk('public')->mimeType($po->scan_document_path) ?? 'application/pdf';
+        $ext = pathinfo($po->scan_document_path, PATHINFO_EXTENSION) ?: 'pdf';
+        $baseName = $po->po_number ?: ('PO-' . str_pad($po->id, 4, '0', STR_PAD_LEFT));
+        $filename = 'SCAN-' . preg_replace('/[\/\\\\]+/', '-', $baseName) . '.' . $ext;
+
+        return response($bytes, 200, [
+            'Content-Type'        => $mime,
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+            'Cache-Control'       => 'private, max-age=3600',
+        ]);
     }
 
     /**
@@ -476,7 +522,7 @@ class PurchaseOrderController extends Controller
                 $hasRemainingPo = PurchaseOrder::where('ticket_id', $ticketId)->exists();
                 $bast = BastDocument::where('ticket_id', $ticketId)->first();
 
-                if ($bast) {
+                if ($bast && !$bast->is_executor_manual && $bast->status !== 'signed_archived') {
                     $bast->update([
                         'executor_or_vendor_name' => $remainingPo?->vendor_name_snapshot ?: 'Tim Internal Sarpras',
                     ]);

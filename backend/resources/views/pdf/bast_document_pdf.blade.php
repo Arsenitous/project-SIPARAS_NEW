@@ -80,11 +80,72 @@ table { width: 100%; border-collapse: collapse; }
 <body>
 
 <!-- 1. KOP SURAT RESMI YGPKB -->
+@php
+    $logoPath = public_path('images/logo_ygpkb.png');
+    $logoSrc = null;
+    if (file_exists($logoPath)) {
+        $logoMime = @mime_content_type($logoPath) ?: 'image/png';
+        $logoSrc = 'data:' . $logoMime . ';base64,' . base64_encode((string) file_get_contents($logoPath));
+    }
+    $bastType = $bast->bast_type ?? $ticket->procedure_type;
+    $formattedDate = \Carbon\Carbon::parse($bast->handover_date)->locale('id')->translatedFormat('d F Y');
+    $formattedDayDate = \Carbon\Carbon::parse($bast->handover_date)->locale('id')->translatedFormat('l, d F Y');
+
+    $openingSentence = match($bastType) {
+        'pengadaan'    => 'telah dilaksanakan serah terima barang hasil pengadaan sarana &amp; prasarana dengan rincian sebagai berikut:',
+        'perbaikan'    => 'telah dilaksanakan penyelesaian pekerjaan perbaikan sarana &amp; prasarana dengan rincian hasil pelaksanaan sebagai berikut:',
+        'pemeliharaan' => 'telah dilaksanakan kegiatan pemeliharaan / servis sarana &amp; prasarana dengan rincian hasil pelaksanaan sebagai berikut:',
+        'pemutihan'    => 'telah dilaksanakan proses pemutihan / penghapusan aset sarana &amp; prasarana dengan rincian sebagai berikut:',
+        'mutasi'       => 'telah dilaksanakan serah terima pemindahan (mutasi) aset sarana &amp; prasarana antar unit dengan rincian sebagai berikut:',
+        default        => 'telah dilaksanakan serah terima penyelesaian pekerjaan sarana &amp; prasarana dengan rincian identitas sebagai berikut:',
+    };
+
+    $workLabel = match($bastType) {
+        'perbaikan'    => 'Detail Perbaikan:',
+        'pemeliharaan' => 'Detail Pemeliharaan:',
+        'pengadaan'    => 'Ket. Serah Terima:',
+        'mutasi'       => 'Keterangan Mutasi:',
+        'pemutihan'    => 'Detail Pemutihan:',
+        default        => 'Detail Pelaksanaan:',
+    };
+
+    $workDetails = trim((string) ($bast->work_details ?? '')) !== ''
+        ? trim((string) $bast->work_details)
+        : (trim((string) ($ticket->action_plan ?? '')) ?: null);
+
+    $generalNotes = trim((string) ($bast->general_notes ?? '')) ?: null;
+    if ($generalNotes && $workDetails && $generalNotes === $workDetails) {
+        $generalNotes = null;
+    }
+
+    $salvageValue = $bast->actual_salvage_value !== null
+        ? (float) $bast->actual_salvage_value
+        : (float) ($ticket->estimated_salvage_value ?? 0);
+
+    $disposalRecipient = trim((string) ($bast->disposal_recipient ?? '')) !== ''
+        ? trim((string) $bast->disposal_recipient)
+        : (trim((string) ($ticket->disposal_destination_or_notes ?? '')) ?: null);
+
+    $locationText = trim((string) ($bast->location_override ?? ''));
+    if ($locationText === '') {
+        $locationText = $ticket->location_name ?? 'Area Non-Permanen / Luar Ruangan';
+        if ($ticket->room && $ticket->room->floor_level) {
+            $locationText .= ' (' . $ticket->room->floor_level . ')';
+        }
+        if ($ticket->specific_location) {
+            $locationText .= ' — ' . $ticket->specific_location;
+        }
+    }
+
+    $displayItems = is_array($bast->items_snapshot)
+        ? collect($bast->items_snapshot)
+        : ($ticket->items ?? collect());
+@endphp
 <table class="header-table">
   <tr>
     <td class="header-logo-cell">
-      @if(file_exists(public_path('images/logo_ygpkb.png')))
-        <img src="{{ public_path('images/logo_ygpkb.png') }}" class="header-logo-img" alt="Logo YGPKB">
+      @if($logoSrc)
+        <img src="{{ $logoSrc }}" class="header-logo-img" alt="Logo YGPKB">
       @else
         <div style="font-weight: bold; font-size: 11pt; border: 2px solid #1a3a6b; color: #1a3a6b; padding: 6px; display: inline-block;">YGPKB 1953</div>
       @endif
@@ -102,25 +163,30 @@ table { width: 100%; border-collapse: collapse; }
 <!-- 2. JUDUL DOKUMEN & RUJUKAN TIKET -->
 <div class="doc-title-box">
   <div class="doc-title">{{ $bastTitle }}</div>
-  <div class="doc-number">Rujukan Tiket Kerja: Tiket #{{ str_pad($ticket->id, 4, '0', STR_PAD_LEFT) }} &nbsp;|&nbsp; Tanggal: {{ \Carbon\Carbon::parse($bast->handover_date)->locale('id')->translatedFormat('d F Y') }}</div>
+  <div class="doc-number">Rujukan Tiket Kerja: Tiket #{{ str_pad($ticket->id, 4, '0', STR_PAD_LEFT) }} &nbsp;|&nbsp; Tanggal: {{ $formattedDate }}</div>
 </div>
 
 <div style="margin-top: 10px; margin-bottom: 12px;">
-<p style="margin: 0;">Pada hari ini, <strong>{{ \Carbon\Carbon::parse($bast->handover_date)->locale('id')->translatedFormat('l, d F Y') }}</strong>, telah dilaksanakan serah terima penyelesaian pekerjaan sarana &amp; prasarana dengan rincian identitas sebagai berikut:</p>
+<p style="margin: 0;">Pada hari ini, <strong>{{ $formattedDayDate }}</strong>, {!! $openingSentence !!}</p>
 </div>
 
-<!-- BLOK IDENTITAS KEGIATAN -->
+<!-- BLOK IDENTITAS KEGIATAN & HASIL PELAKSANAAN -->
 <div class="info-box">
 <table style="font-size: 8.5pt;">
-<tr><td style="width: 25%; font-weight: bold;">Judul Kegiatan:</td><td style="width: 75%;"><strong>{{ $ticket->title }}</strong> ({{ strtoupper($bast->bast_type) }})</td></tr>
-<tr><td style="font-weight: bold;">Unit Kerja Pemohon:</td><td>{{ $ticket->unit?->name ?? '-' }}</td></tr>
-<tr><td style="font-weight: bold;">Lokasi / Ruangan:</td><td>{{ $ticket->location_name ?? 'Area Non-Permanen / Luar Ruangan' }}@if($ticket->room && $ticket->room->floor_level) ({{ $ticket->room->floor_level }})@endif @if($ticket->specific_location) — {{ $ticket->specific_location }}@endif</td></tr>
-@if($bast->bast_type === 'mutasi' && $ticket->targetUnit)
-<tr><td style="font-weight: bold;">Unit & Lokasi Tujuan:</td><td>{{ $ticket->targetUnit->name }}@if($ticket->target_location_name) — {{ $ticket->target_location_name }}@endif</td></tr>
-@endif
-@if($bast->bast_type === 'pemutihan')
+<tr><td style="width: 26%; font-weight: bold; vertical-align: top;">Judul Kegiatan:</td><td style="width: 74%;"><strong>{{ $ticket->title }}</strong> ({{ strtoupper($bastType) }})</td></tr>
+<tr><td style="font-weight: bold; vertical-align: top;">{{ $bastType === 'mutasi' ? 'Unit Kerja Asal:' : 'Unit Kerja Pemohon:' }}</td><td>{{ $ticket->unit?->name ?? '-' }}</td></tr>
+<tr><td style="font-weight: bold; vertical-align: top;">{{ $bastType === 'mutasi' ? 'Lokasi / Ruangan Asal:' : 'Lokasi / Ruangan:' }}</td><td>{{ $locationText }}</td></tr>
+@if($bastType === 'mutasi' && $ticket->targetUnit)
 <tr>
-  <td style="font-weight: bold;">Tindakan Pemutihan:</td>
+  <td style="font-weight: bold; vertical-align: top;">Unit &amp; Lokasi Tujuan:</td>
+  <td>
+    {{ $ticket->targetUnit->name }}{{ $ticket->target_location_name ? ' — ' . $ticket->target_location_name : '' }}{{ ($ticket->targetRoom && $ticket->targetRoom->floor_level) ? ' (' . $ticket->targetRoom->floor_level . ')' : '' }}
+  </td>
+</tr>
+@endif
+@if($bastType === 'pemutihan')
+<tr>
+  <td style="font-weight: bold; vertical-align: top;">Tindakan Pemutihan:</td>
   <td>
     @if($ticket->disposal_action === 'dimusnahkan')
       <strong style="color: #b91c1c;">Dimusnahkan</strong> (Rusak Total / Afkir)
@@ -133,44 +199,50 @@ table { width: 100%; border-collapse: collapse; }
     @endif
   </td>
 </tr>
-@if($ticket->disposal_action === 'dijual' && $ticket->estimated_salvage_value > 0)
+@if($ticket->disposal_action === 'dijual' && $salvageValue > 0)
 <tr>
-  <td style="font-weight: bold;">Nilai Sisa / Hasil Lelang:</td>
-  <td><strong style="color: #047857;">Rp {{ number_format($ticket->estimated_salvage_value, 0, ',', '.') }}</strong></td>
+  <td style="font-weight: bold; vertical-align: top;">Nilai Penjualan / Lelang:</td>
+  <td><strong style="color: #047857;">Rp {{ number_format($salvageValue, 0, ',', '.') }}</strong></td>
 </tr>
 @endif
-@if($ticket->disposal_destination_or_notes)
+@if($disposalRecipient)
 <tr>
-  <td style="font-weight: bold;">
+  <td style="font-weight: bold; vertical-align: top;">
     @if($ticket->disposal_action === 'dialihkan_disumbangkan')
-      Penerima Hibah / Catatan:
+      Penerima Hibah:
     @elseif($ticket->disposal_action === 'dijual')
-      Pembeli / Penampung:
+      Pembeli / Pemenang:
     @else
-      Keterangan / Lokasi:
+      Lokasi / Cara:
     @endif
   </td>
-  <td>{{ $ticket->disposal_destination_or_notes }}</td>
+  <td>{{ $disposalRecipient }}</td>
 </tr>
 @endif
 @endif
-@if($bast->bast_type !== 'pemutihan')
+@if($bastType !== 'pemutihan')
 @php
     $isInternalExec = $isInternalExecutor ?? \App\Models\BastDocument::isInternalExecutorName($bast->executor_or_vendor_name);
 @endphp
-<tr><td style="font-weight: bold;">{{ $isInternalExec ? 'Pelaksana:' : 'Pelaksana / Vendor:' }}</td><td>{{ $bast->executor_or_vendor_name ?: 'Tim Internal Sarpras' }}</td></tr>
+<tr><td style="font-weight: bold; vertical-align: top;">{{ $isInternalExec ? 'Pelaksana:' : 'Pelaksana / Vendor:' }}</td><td>{{ $bast->executor_or_vendor_name ?: 'Tim Internal Sarpras' }}</td></tr>
 @endif
-@if($bast->actual_cost > 0 && $bast->bast_type !== 'pemutihan')
-<tr><td style="font-weight: bold;">Realisasi Biaya Riil:</td><td><strong>Rp {{ number_format($bast->actual_cost, 0, ',', '.') }}</strong></td></tr>
+@if((float) ($bast->actual_cost ?? 0) > 0 && $bastType !== 'pemutihan')
+<tr><td style="font-weight: bold; vertical-align: top;">Realisasi Biaya Riil:</td><td><strong>Rp {{ number_format($bast->actual_cost, 0, ',', '.') }}</strong></td></tr>
 @endif
-@if($bast->general_notes || $ticket->action_plan)
-<tr><td style="font-weight: bold;">Catatan / Ringkasan:</td><td>{{ $bast->general_notes ?: $ticket->action_plan }}</td></tr>
+@if($workDetails)
+<tr><td style="font-weight: bold; vertical-align: top;">{{ $workLabel }}</td><td style="white-space: pre-line;">{{ $workDetails }}</td></tr>
+@endif
+@if($bast->result_status)
+<tr><td style="font-weight: bold; vertical-align: top;">Status Hasil Akhir:</td><td><strong>{{ $bast->result_status }}</strong></td></tr>
+@endif
+@if($generalNotes)
+<tr><td style="font-weight: bold; vertical-align: top;">Catatan Tambahan:</td><td style="white-space: pre-line;">{{ $generalNotes }}</td></tr>
 @endif
 </table>
 </div>
 
-<!-- TABEL RINCIAN ITEM (KHUSUS PENGADAAN, MUTASI, & PEMUTIHAN) -->
-@if($ticket->items && $ticket->items->count() > 0)
+<!-- TABEL RINCIAN ITEM -->
+@if($displayItems->count() > 0)
 <table class="data-table" style="margin-bottom: 15px;">
 <thead>
 <tr>
@@ -182,13 +254,22 @@ table { width: 100%; border-collapse: collapse; }
 </tr>
 </thead>
 <tbody>
-@foreach($ticket->items as $idx => $item)
+@foreach($displayItems as $idx => $item)
+@php
+    $invCode = data_get($item, 'inventory_code') ?: '-';
+    $desc    = data_get($item, 'item_description') ?: '-';
+    $qty     = data_get($item, 'quantity') ?? 1;
+    $metric  = data_get($item, 'unit_metric') ?: 'Unit';
+    $cond    = data_get($item, 'condition_status');
+    $condStr = $cond ? ucfirst(str_replace('_', ' ', (string) $cond)) : '-';
+    $notes   = data_get($item, 'item_notes');
+@endphp
 <tr>
 <td class="text-center">{{ $idx + 1 }}</td>
-<td class="text-center">{{ $item->inventory_code ?? '-' }}</td>
-<td>{{ $item->item_description }}</td>
-<td class="text-center">{{ $item->quantity }} {{ $item->unit_metric }}</td>
-<td>{{ ucfirst($item->condition_status ?? '-') }} {{ $item->item_notes ? '('.$item->item_notes.')' : '' }}</td>
+<td class="text-center">{{ $invCode }}</td>
+<td>{{ $desc }}</td>
+<td class="text-center">{{ $qty }} {{ $metric }}</td>
+<td>{{ $condStr }} {{ $notes ? '('.$notes.')' : '' }}</td>
 </tr>
 @endforeach
 </tbody>
@@ -227,6 +308,17 @@ table { width: 100%; border-collapse: collapse; }
 @foreach($displayedPhotos as $photo)
 @php
     $photoFullPath = storage_path('app/public/' . $photo->file_path);
+    $photoSrc = null;
+    if (file_exists($photoFullPath)) {
+        $pExt = strtolower(pathinfo($photoFullPath, PATHINFO_EXTENSION));
+        $pMime = match($pExt) {
+            'png' => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            default => (@mime_content_type($photoFullPath) ?: 'image/jpeg'),
+        };
+        $photoSrc = 'data:' . $pMime . ';base64,' . base64_encode((string) file_get_contents($photoFullPath));
+    }
     $isAfter = in_array($photo->photo_type, ['photo_after', 'photo_handover', 'sesudah', 'serah_terima']);
     if ($photo->caption) {
         $photoLabel = $photo->caption;
@@ -252,8 +344,8 @@ table { width: 100%; border-collapse: collapse; }
 @endphp
 <td class="photo-card" style="{{ $isAfter ? 'border-color: #059669; background-color: #f0fdf4;' : '' }}">
 <div class="photo-frame">
-@if(file_exists($photoFullPath))
-<img src="{{ $photoFullPath }}" class="photo-thumb" alt="Foto">
+@if($photoSrc)
+<img src="{{ $photoSrc }}" class="photo-thumb" alt="Foto">
 @else
 <div style="height: 85px; border: 1px dashed #ccc; padding-top: 30px; font-size: 7.5pt; color: #888;">Foto tidak tersedia</div>
 @endif

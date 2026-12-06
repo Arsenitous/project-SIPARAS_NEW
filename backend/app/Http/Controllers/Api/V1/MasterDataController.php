@@ -99,9 +99,6 @@ class MasterDataController extends Controller
         if ($request->filled('area_category') && in_array($request->area_category, ['ruangan', 'area_luar'], true)) {
             $query->where('area_category', $request->area_category);
         }
-        if ($request->filled('origin_location')) {
-            $query->where('origin_location', $request->origin_location);
-        }
         if ($request->has('is_active') && $request->is_active !== '' && $request->is_active !== null) {
             $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
         } elseif ($request->boolean('active_only')) {
@@ -112,7 +109,6 @@ class MasterDataController extends Controller
             $s = trim((string) $request->search);
             $query->where(function ($qb) use ($s) {
                 $qb->where('name', 'like', "%{$s}%")
-                    ->orWhere('origin_location', 'like', "%{$s}%")
                     ->orWhere('floor_level', 'like', "%{$s}%")
                     ->orWhere('notes', 'like', "%{$s}%")
                     ->orWhereHas('unit', fn ($uq) => $uq->where('name', 'like', "%{$s}%"));
@@ -147,57 +143,28 @@ class MasterDataController extends Controller
     }
 
     /**
-     * GET /api/v1/master/room-origins — Pilihan dropdown Lokasi Asal (preset + dinamis per unit)
-     */
-    public function getRoomOrigins(Request $request)
-    {
-        $savedQuery = Room::query();
-        if ($request->filled('unit_id')) {
-            $savedQuery->where('unit_id', (int) $request->unit_id);
-        }
-
-        $savedOrigins = $savedQuery
-            ->whereNotNull('origin_location')
-            ->where('origin_location', '!=', '')
-            ->distinct()
-            ->pluck('origin_location')
-            ->all();
-
-        $merged = array_values(array_unique(array_merge(Room::PRESET_ORIGINS, $savedOrigins)));
-
-        return response()->json([
-            'success' => true,
-            'data'    => $merged,
-        ]);
-    }
-
-    /**
      * POST /api/v1/master/rooms — Tambah 1 ruangan/area langsung
      */
     public function addRoom(Request $request)
     {
         $validated = $request->validate([
-            'unit_id'          => 'required|exists:units,id',
-            'area_category'    => 'required|in:ruangan,area_luar',
-            'origin_location'  => 'nullable|string|max:120',
-            'is_custom_origin' => 'boolean',
-            'name'             => 'required|string|max:120',
-            'floor_level'      => 'nullable|string|max:40',
-            'notes'            => 'nullable|string|max:255',
-            'is_active'        => 'boolean',
+            'unit_id'       => 'required|exists:units,id',
+            'area_category' => 'required|in:ruangan,area_luar',
+            'name'          => 'required|string|max:120',
+            'floor_level'   => 'nullable|string|max:40',
+            'notes'         => 'nullable|string|max:255',
+            'is_active'     => 'boolean',
         ]);
 
         $user = $request->user();
         $room = Room::create([
-            'unit_id'          => (int) $validated['unit_id'],
-            'area_category'    => $validated['area_category'],
-            'origin_location'  => !empty($validated['origin_location']) ? trim($validated['origin_location']) : null,
-            'is_custom_origin' => (bool) ($validated['is_custom_origin'] ?? false),
-            'name'             => trim($validated['name']),
-            'floor_level'      => isset($validated['floor_level']) ? trim($validated['floor_level']) : null,
-            'notes'            => isset($validated['notes']) ? trim($validated['notes']) : null,
-            'is_active'        => $validated['is_active'] ?? true,
-            'created_by'       => $user?->id,
+            'unit_id'       => (int) $validated['unit_id'],
+            'area_category' => $validated['area_category'],
+            'name'          => trim($validated['name']),
+            'floor_level'   => isset($validated['floor_level']) ? trim($validated['floor_level']) : null,
+            'notes'         => isset($validated['notes']) ? trim($validated['notes']) : null,
+            'is_active'     => $validated['is_active'] ?? true,
+            'created_by'    => $user?->id,
         ]);
 
         if ($user) {
@@ -225,14 +192,12 @@ class MasterDataController extends Controller
     public function storeRoomBatch(Request $request)
     {
         $validated = $request->validate([
-            'unit_id'                  => 'required|exists:units,id',
-            'items'                    => 'required|array|min:1|max:100',
-            'items.*.area_category'    => 'required|in:ruangan,area_luar',
-            'items.*.origin_location'  => 'nullable|string|max:120',
-            'items.*.is_custom_origin' => 'boolean',
-            'items.*.name'             => 'required|string|max:120',
-            'items.*.floor_level'      => 'nullable|string|max:40',
-            'items.*.notes'            => 'nullable|string|max:255',
+            'unit_id'              => 'required|exists:units,id',
+            'items'                => 'required|array|min:1|max:100',
+            'items.*.area_category'=> 'required|in:ruangan,area_luar',
+            'items.*.name'         => 'required|string|max:120',
+            'items.*.floor_level'  => 'nullable|string|max:40',
+            'items.*.notes'        => 'nullable|string|max:255',
         ], [
             'unit_id.required'                  => 'Unit kerja wajib dipilih.',
             'items.required'                    => 'Minimal harus ada 1 baris ruangan/area.',
@@ -247,15 +212,13 @@ class MasterDataController extends Controller
             $rows = [];
             foreach ($validated['items'] as $row) {
                 $rows[] = Room::create([
-                    'unit_id'          => $unit->id,
-                    'area_category'    => $row['area_category'],
-                    'origin_location'  => !empty($row['origin_location']) ? trim((string) $row['origin_location']) : null,
-                    'is_custom_origin' => (bool) ($row['is_custom_origin'] ?? false),
-                    'name'             => trim((string) $row['name']),
-                    'floor_level'      => !empty($row['floor_level']) ? trim((string) $row['floor_level']) : null,
-                    'notes'            => !empty($row['notes']) ? trim((string) $row['notes']) : null,
-                    'is_active'        => true,
-                    'created_by'       => $user?->id,
+                    'unit_id'       => $unit->id,
+                    'area_category' => $row['area_category'],
+                    'name'          => trim((string) $row['name']),
+                    'floor_level'   => !empty($row['floor_level']) ? trim((string) $row['floor_level']) : null,
+                    'notes'         => !empty($row['notes']) ? trim((string) $row['notes']) : null,
+                    'is_active'     => true,
+                    'created_by'    => $user?->id,
                 ]);
             }
 
@@ -299,28 +262,22 @@ class MasterDataController extends Controller
     {
         $room = Room::findOrFail($id);
         $validated = $request->validate([
-            'unit_id'          => 'sometimes|required|exists:units,id',
-            'area_category'    => 'required|in:ruangan,area_luar',
-            'origin_location'  => 'nullable|string|max:120',
-            'is_custom_origin' => 'boolean',
-            'name'             => 'required|string|max:120',
-            'floor_level'      => 'nullable|string|max:40',
-            'notes'            => 'nullable|string|max:255',
-            'is_active'        => 'boolean',
+            'unit_id'       => 'sometimes|required|exists:units,id',
+            'area_category' => 'required|in:ruangan,area_luar',
+            'name'          => 'required|string|max:120',
+            'floor_level'   => 'nullable|string|max:40',
+            'notes'         => 'nullable|string|max:255',
+            'is_active'     => 'boolean',
         ]);
 
         $old = $room->toArray();
         $room->update([
-            'unit_id'          => $validated['unit_id'] ?? $room->unit_id,
-            'area_category'    => $validated['area_category'],
-            'origin_location'  => array_key_exists('origin_location', $validated)
-                ? (!empty($validated['origin_location']) ? trim($validated['origin_location']) : null)
-                : $room->origin_location,
-            'is_custom_origin' => (bool) ($validated['is_custom_origin'] ?? false),
-            'name'             => trim($validated['name']),
-            'floor_level'      => isset($validated['floor_level']) ? trim($validated['floor_level']) : null,
-            'notes'            => isset($validated['notes']) ? trim($validated['notes']) : null,
-            'is_active'        => $validated['is_active'] ?? $room->is_active,
+            'unit_id'       => $validated['unit_id'] ?? $room->unit_id,
+            'area_category' => $validated['area_category'],
+            'name'          => trim($validated['name']),
+            'floor_level'   => isset($validated['floor_level']) ? trim($validated['floor_level']) : null,
+            'notes'         => isset($validated['notes']) ? trim($validated['notes']) : null,
+            'is_active'     => $validated['is_active'] ?? $room->is_active,
         ]);
 
         $user = $request->user();

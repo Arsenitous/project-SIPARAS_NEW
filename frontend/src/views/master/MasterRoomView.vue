@@ -1,12 +1,12 @@
 <template>
   <div>
     <!-- Page Header -->
-    <div class="page-header">
+    <div class="page-header room-page-header">
       <div>
         <h1 class="page-title">Master Ruangan &amp; Area Lokasi</h1>
-        <p class="page-subtitle">Pilih unit di sebelah kiri untuk mengecek dan mengelola daftar ruangan maupun area luar/selasar per unit.</p>
+        <p class="page-subtitle">Pilih unit untuk mengecek dan mengelola daftar ruangan maupun area luar/selasar per unit.</p>
       </div>
-      <button v-if="canManage" class="btn btn-primary" @click="openBatchModal">
+      <button v-if="canManage" class="btn btn-primary room-add-btn" @click="openBatchModal">
         <span style="font-size:1.1rem;margin-right:0.25rem;">+</span> Tambah Ruangan (Batch)
       </button>
     </div>
@@ -17,12 +17,35 @@
     </div>
 
     <div v-else class="unit-master-layout">
+      <!-- Mobile Compact Unit Switcher Bar (Hanya <= 960px agar data ruangan langsung terlihat) -->
+      <div class="mobile-unit-switcher-bar">
+        <button
+          type="button"
+          class="mobile-unit-switcher-btn"
+          :class="{ 'is-open': mobileUnitDrawerOpen }"
+          @click="mobileUnitDrawerOpen = !mobileUnitDrawerOpen"
+        >
+          <span class="mus-left">
+            <span class="mus-label">Unit Aktif</span>
+            <strong class="mus-value">
+              {{ selectedUnit ? `${selectedUnit.name} (${selectedUnit.unit_code})` : 'Pilih Unit Kerja...' }}
+            </strong>
+          </span>
+          <span class="mus-action">
+            {{ mobileUnitDrawerOpen ? 'Tutup ▲' : `Ganti Unit (${filteredUnits.length}) ▾` }}
+          </span>
+        </button>
+      </div>
+
       <!-- LEFT PANEL: Daftar 14 Unit -->
-      <aside class="card unit-list-panel">
+      <aside class="card unit-list-panel" :class="{ 'is-mobile-open': mobileUnitDrawerOpen }">
         <div class="unit-panel-head">
           <div class="unit-panel-title-row">
             <h2>Daftar Unit ({{ filteredUnits.length }})</h2>
-            <button type="button" class="btn btn-ghost btn-sm" @click="refreshAll" title="Segarkan">↺</button>
+            <div style="display:flex;align-items:center;gap:0.25rem;">
+              <button type="button" class="btn btn-ghost btn-sm" @click="refreshAll" title="Segarkan">↺</button>
+              <button type="button" class="btn btn-ghost btn-sm mobile-unit-close-btn" @click="mobileUnitDrawerOpen = false" title="Tutup daftar unit">✕</button>
+            </div>
           </div>
           <input
             v-model="unitSearch"
@@ -103,42 +126,60 @@
 
           <!-- Filter Ruangan di Unit Ini -->
           <div class="room-filter-bar">
-            <div class="filter-search-wrap">
-              <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-              <input
-                v-model="roomSearch"
-                type="text"
-                class="form-input"
-                style="padding-left:2.4rem;"
-                placeholder="Cari nama ruangan, area, atau lantai di unit ini…"
-              />
+            <div class="room-filter-top">
+              <div class="filter-search-wrap">
+                <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input
+                  v-model="roomSearch"
+                  type="text"
+                  class="form-input"
+                  style="padding-left:2.4rem;"
+                  placeholder="Cari nama ruangan, area, atau lantai di unit ini…"
+                />
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm room-mobile-filter-btn"
+                :class="{ 'is-open': showMobileRoomFilters, 'has-active': activeRoomFilterCount > 0 }"
+                @click="showMobileRoomFilters = !showMobileRoomFilters"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                </svg>
+                <span>Filter</span>
+                <span v-if="activeRoomFilterCount > 0" class="room-filter-badge">{{ activeRoomFilterCount }}</span>
+              </button>
             </div>
 
-            <SearchableSelect
-              v-model="filterCategory"
-              :options="roomCategoryFilterOptions"
-              size="sm"
-              empty-reset-value=""
-              :show-error-message="false"
-              menu-min-width="195px"
-              style="width:180px;"
-              placeholder="Semua Kategori"
-              no-data-text="Kategori tidak ada"
-            />
+            <div class="room-filter-secondary" :class="{ 'is-mobile-open': showMobileRoomFilters }">
+              <SearchableSelect
+                v-model="filterCategory"
+                :options="roomCategoryFilterOptions"
+                size="sm"
+                empty-reset-value=""
+                :show-error-message="false"
+                menu-min-width="195px"
+                class="room-filter-select"
+                style="width:180px;"
+                placeholder="Semua Kategori"
+                no-data-text="Kategori tidak ada"
+              />
 
-            <SearchableSelect
-              v-model="filterStatus"
-              :options="roomStatusFilterOptions"
-              size="sm"
-              empty-reset-value=""
-              :show-error-message="false"
-              menu-min-width="165px"
-              style="width:155px;"
-              placeholder="Semua Status"
-              no-data-text="Status tidak ada"
-            />
+              <SearchableSelect
+                v-model="filterStatus"
+                :options="roomStatusFilterOptions"
+                size="sm"
+                empty-reset-value=""
+                :show-error-message="false"
+                menu-min-width="165px"
+                class="room-filter-select"
+                style="width:155px;"
+                placeholder="Semua Status"
+                no-data-text="Status tidak ada"
+              />
+            </div>
           </div>
 
           <!-- Tabel Ruangan Khusus Unit Terpilih -->
@@ -155,7 +196,7 @@
           </div>
 
           <template v-else>
-            <div class="table-wrapper">
+            <div class="table-wrapper room-desktop-table">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -235,6 +276,38 @@
                 </tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- Mobile Room Cards List -->
+            <div class="room-mobile-list">
+              <article v-for="(room, idx) in paginatedRooms" :key="`mr-${room.id}`" class="room-mobile-card">
+                <div class="rmc-top">
+                  <span
+                    class="cat-badge"
+                    :class="room.area_category === 'area_luar' ? 'cat-outdoor' : 'cat-indoor'"
+                  >
+                    {{ room.area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan' }}
+                  </span>
+                  <span :class="['badge', room.is_active ? 'badge-success' : 'badge-neutral']">
+                    {{ room.is_active ? 'Aktif' : 'Nonaktif' }}
+                  </span>
+                </div>
+                <div class="rmc-title-row">
+                  <span class="rmc-idx">#{{ pageStart + idx }}</span>
+                  <h3 class="rmc-name">{{ room.name }}</h3>
+                </div>
+                <div v-if="room.floor_level || room.notes" class="rmc-meta">
+                  <span v-if="room.floor_level" class="rmc-floor">📍 {{ room.floor_level }}</span>
+                  <span v-if="room.notes" class="rmc-notes">{{ room.notes }}</span>
+                </div>
+                <div v-if="canManage" class="rmc-actions">
+                  <button type="button" class="btn btn-outline btn-sm rmc-btn" @click="openEdit(room)">✏️ Edit</button>
+                  <button type="button" class="btn btn-outline btn-sm rmc-btn" @click="handleToggleActive(room)">
+                    {{ room.is_active ? '⏸ Nonaktifkan' : '▶ Aktifkan' }}
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm rmc-btn rmc-btn--danger" @click="handleDelete(room)">🗑️ Hapus</button>
+                </div>
+              </article>
             </div>
 
             <TablePagination
@@ -371,6 +444,9 @@ const selectedUnitId = ref('');
 const roomSearch = ref('');
 const filterCategory = ref('');
 const filterStatus = ref('');
+const mobileUnitDrawerOpen = ref(false);
+const showMobileRoomFilters = ref(false);
+const activeRoomFilterCount = computed(() => (filterCategory.value ? 1 : 0) + (filterStatus.value ? 1 : 0));
 
 const showBatchModal = ref(false);
 const showEditModal = ref(false);
@@ -489,6 +565,7 @@ const selectUnit = (uid) => {
   roomSearch.value = '';
   filterCategory.value = '';
   filterStatus.value = '';
+  mobileUnitDrawerOpen.value = false;
 };
 
 const refreshAll = async () => {
@@ -590,9 +667,78 @@ onMounted(async () => {
   gap: 1.25rem;
   align-items: start;
 }
+.mobile-unit-switcher-bar,
+.mobile-unit-close-btn {
+  display: none;
+}
 @media (max-width: 960px) {
   .unit-master-layout {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .mobile-unit-switcher-bar {
+    display: block;
+  }
+  .mobile-unit-switcher-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 0.95rem;
+    border-radius: var(--radius-lg);
+    border: 1.5px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+  }
+  .mobile-unit-switcher-btn.is-open {
+    border-color: var(--color-primary);
+    background: rgba(26, 58, 107, 0.04);
+  }
+  .mus-left {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+  .mus-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+  .mus-value {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mus-action {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.3rem 0.6rem;
+    border-radius: 8px;
+    background: var(--bg-page);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .unit-list-panel {
+    display: none !important;
+    max-height: 54vh;
+  }
+  .unit-list-panel.is-mobile-open {
+    display: flex !important;
+  }
+  .mobile-unit-close-btn {
+    display: inline-flex;
   }
 }
 
@@ -769,6 +915,14 @@ onMounted(async () => {
   padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
 }
+.room-filter-top,
+.room-filter-secondary {
+  display: contents;
+}
+.room-mobile-filter-btn,
+.room-mobile-list {
+  display: none;
+}
 .filter-search-wrap { position: relative; flex: 1; min-width: 210px; }
 .filter-search-icon {
   position: absolute;
@@ -862,7 +1016,153 @@ onMounted(async () => {
 .col-span-2 { grid-column: span 2; }
 .modal-footer-actions { display: flex; justify-content: flex-end; gap: 0.65rem; padding-top: 0.5rem; }
 .req { color: var(--color-error); }
+@media (max-width: 768px) {
+  .room-page-header {
+    gap: 0.65rem;
+  }
+  .room-add-btn {
+    padding: 0.48rem 0.85rem;
+    font-size: 0.8rem;
+  }
+  .selected-unit-banner {
+    padding: 0.85rem 0.95rem;
+  }
+  .room-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+  }
+  .room-filter-top {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .filter-search-wrap {
+    min-width: 0;
+    flex: 1;
+  }
+  .room-mobile-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 38px;
+    padding: 0 0.7rem !important;
+    flex-shrink: 0;
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+  .room-mobile-filter-btn.is-open,
+  .room-mobile-filter-btn.has-active {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background: rgba(26, 58, 107, 0.06);
+  }
+  .room-filter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 0.66rem;
+    font-weight: 700;
+  }
+  .room-filter-secondary {
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--border-color);
+  }
+  .room-filter-secondary.is-mobile-open {
+    display: grid;
+  }
+  .room-filter-select {
+    width: 100% !important;
+  }
+  .room-desktop-table {
+    display: none;
+  }
+  .room-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.75rem 0.9rem;
+  }
+  .room-mobile-card {
+    background: var(--bg-page);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 0.78rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+  }
+  .rmc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .rmc-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+  .rmc-idx {
+    font-family: monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .rmc-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+    line-height: 1.3;
+  }
+  .rmc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+  .rmc-floor {
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .rmc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+    padding-top: 0.42rem;
+    border-top: 1px solid var(--border-color);
+  }
+  .rmc-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0.32rem 0.55rem !important;
+    font-size: 0.75rem !important;
+  }
+  .rmc-btn--danger {
+    color: #dc2626;
+    border-color: rgba(220,38,38,0.3);
+  }
+}
+
 @media (max-width: 640px) {
+  .room-filter-secondary {
+    grid-template-columns: 1fr;
+  }
   .form-grid-2 { grid-template-columns: 1fr; }
   .col-span-2 { grid-column: span 1; }
 }

@@ -12,23 +12,9 @@ class Room extends Model
 {
     use HasFactory, SoftDeletes;
 
-    public const PRESET_ORIGINS = [
-        'Gedung Utama',
-        'Gedung A',
-        'Gedung B',
-        'Gedung Barat',
-        'Gedung Timur',
-        'Area Depan / Gerbang',
-        'Area Tengah / Selasar Utama',
-        'Area Belakang / Lapangan',
-        'Area Parkir',
-    ];
-
     protected $fillable = [
         'unit_id',
         'area_category',
-        'origin_location',
-        'is_custom_origin',
         'name',
         'floor_level',
         'notes',
@@ -37,8 +23,7 @@ class Room extends Model
     ];
 
     protected $casts = [
-        'is_custom_origin' => 'boolean',
-        'is_active'        => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function scopeActive($query)

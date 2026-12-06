@@ -78,9 +78,12 @@
       
       <!-- Right Side Actions for BAST -->
       <div class="po-tabbar-actions">
-        <span class="badge badge-info bast-info-badge">
-          ℹ BAST diterbitkan setelah tiket disetujui & pekerjaan/barang diserahterimakan
-        </span>
+        <div class="bast-info-banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" class="bast-info-icon" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+          <span>BAST diterbitkan setelah tiket disetujui &amp; pekerjaan/barang diserahterimakan</span>
+        </div>
       </div>
     </div>
 
@@ -228,11 +231,33 @@
                     <button v-if="canIssuePo && po.po_status === 'draft'" class="btn btn-primary btn-xs" @click="issuePoNumber(po)" :disabled="issuingId === po.id" title="Terbitkan Nomor PO Resmi">
                       {{ issuingId === po.id ? 'Proses...' : '✓ Terbitkan' }}
                     </button>
-                    <button v-if="canUploadScan && po.po_number && po.po_status !== 'signed_archived'" class="btn btn-success btn-xs" @click="openScanModal(po)" title="Upload Scan TTD PO">
+                    <button
+                      v-if="canUploadScan && po.po_number && po.po_status !== 'signed_archived'"
+                      class="btn btn-success btn-xs"
+                      @click="openScanModal(po)"
+                      title="Upload Scan TTD PO"
+                    >
                       📤 Upload
                     </button>
-                    <button v-if="po.po_status !== 'rejected'" class="btn btn-pdf btn-xs" @click="downloadPoPdf(po)" :disabled="downloadingPoId === po.id" title="Download PDF PO">
-                      {{ downloadingPoId === po.id ? '...' : '⬇ PDF' }}
+                    <button
+                      v-if="po.scan_document_path"
+                      class="btn btn-info btn-xs"
+                      @click="viewPoScan(po)"
+                      :disabled="downloadingScanPoId === po.id"
+                      title="Cek & unduh dokumen scan fisik PO bertanda tangan"
+                    >
+                      <span v-if="downloadingScanPoId === po.id" class="spinner-sm"></span>
+                      <span v-else>📄 Cek Scan</span>
+                    </button>
+                    <button
+                      v-if="po.po_status !== 'rejected' && !(po.po_status === 'signed_archived' && po.scan_document_path)"
+                      class="btn btn-pdf btn-xs"
+                      @click="downloadPoPdf(po)"
+                      :disabled="downloadingPoId === po.id"
+                      title="Download PDF PO"
+                    >
+                      <span v-if="downloadingPoId === po.id" class="spinner-sm"></span>
+                      <span v-else>⬇ PDF</span>
                     </button>
                     <button
                       v-if="canManagePO && po.po_status === 'draft'"
@@ -366,8 +391,15 @@
                   </div>
                 </td>
                 <td>
-                  <span class="bast-executor" :title="bast.executor_or_vendor_name || 'Tim Internal Sarpras'">
-                    {{ bast.executor_or_vendor_name || 'Tim Internal Sarpras' }}
+                  <span
+                    class="bast-executor"
+                    :title="bast.bast_type === 'pemutihan'
+                      ? (bast.disposal_recipient || bast.ticket?.disposal_destination_or_notes || 'Panitia / Internal Sarpras')
+                      : (bast.executor_or_vendor_name || 'Tim Internal Sarpras')"
+                  >
+                    {{ bast.bast_type === 'pemutihan'
+                      ? (bast.disposal_recipient || bast.ticket?.disposal_destination_or_notes || 'Panitia / Internal Sarpras')
+                      : (bast.executor_or_vendor_name || 'Tim Internal Sarpras') }}
                   </span>
                 </td>
                 <td style="white-space:nowrap;font-size:0.8rem;color:var(--text-secondary);text-align:center;">
@@ -386,12 +418,24 @@
                 </td>
                 <td style="text-align:center;white-space:nowrap;">
                   <div class="bast-actions">
-                    <button class="btn btn-outline btn-xs" @click="$router.push(`/tickets/${bast.ticket_id}`)" title="Lihat Detail Tiket">
+                    <button
+                      class="btn btn-outline btn-xs"
+                      @click="openBastModal(bast, 'detail')"
+                      title="Lihat rincian &amp; foto Berita Acara (Read-Only)"
+                    >
                       👁 Detail
                     </button>
                     <button
+                      v-if="canManagePO && bast.status !== 'signed_archived'"
+                      class="btn btn-outline btn-xs"
+                      @click="openBastModal(bast, 'edit')"
+                      title="Isi atau ubah rincian &amp; foto Berita Acara (sebelum scan TTD diarsipkan)"
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button
                       v-if="bast.scan_document_path"
-                      class="btn btn-outline btn-xs btn-scan-view"
+                      class="btn btn-info btn-xs"
                       @click="viewBastScan(bast)"
                       :disabled="downloadingScanBastId === bast.id"
                       title="Cek & unduh dokumen scan fisik BAST bertanda tangan"
@@ -407,7 +451,13 @@
                     >
                       📤 Upload
                     </button>
-                    <button class="btn btn-pdf btn-xs" @click="downloadBastPdf(bast)" :disabled="downloadingBastId === bast.id" title="Unduh Berita Acara PDF Resmi (Untuk Dicetak & Ditandatangani)">
+                    <button
+                      v-if="!(bast.status === 'signed_archived' && bast.scan_document_path)"
+                      class="btn btn-pdf btn-xs"
+                      @click="downloadBastPdf(bast)"
+                      :disabled="downloadingBastId === bast.id"
+                      title="Unduh Berita Acara PDF Resmi (Untuk Dicetak & Ditandatangani)"
+                    >
                       <span v-if="downloadingBastId === bast.id" class="spinner-sm"></span>
                       <span v-else>⬇ PDF</span>
                     </button>
@@ -608,7 +658,19 @@
           <button v-if="canUploadScan && detailPo.po_number && detailPo.po_status !== 'signed_archived'" class="btn btn-success btn-sm" @click="openScanModal(detailPo); detailPo = null">
             📤 Upload
           </button>
-          <button v-if="detailPo.po_status !== 'rejected'" class="btn btn-pdf btn-sm" @click="downloadPoPdf(detailPo)">
+          <button
+            v-if="detailPo.scan_document_path"
+            class="btn btn-info btn-sm"
+            @click="viewPoScan(detailPo)"
+            :disabled="downloadingScanPoId === detailPo.id"
+          >
+            {{ downloadingScanPoId === detailPo.id ? 'Mengunduh...' : '📄 Cek Scan' }}
+          </button>
+          <button
+            v-if="detailPo.po_status !== 'rejected' && !(detailPo.po_status === 'signed_archived' && detailPo.scan_document_path)"
+            class="btn btn-pdf btn-sm"
+            @click="downloadPoPdf(detailPo)"
+          >
             ⬇ Download PDF
           </button>
           <button class="btn btn-outline btn-sm" @click="detailPo = null">Tutup</button>
@@ -616,93 +678,24 @@
       </div>
     </div>
 
-    <!-- ── Modal Upload Scan TTD PO ── -->
-    <div v-if="scanTargetPo" class="po-modal-overlay">
-      <div class="po-modal" style="max-width:460px;">
-        <div class="po-modal-header">
-          <h2 class="po-modal-title">Upload Scan TTD — {{ scanTargetPo.po_number }}</h2>
-          <button class="po-modal-close" @click="scanTargetPo = null">✕</button>
-        </div>
-        <form @submit.prevent="submitPoScan">
-          <div class="po-modal-body" style="display:flex;flex-direction:column;gap:0.75rem;">
-            <label class="form-label">Berkas Scan PO Bertanda Tangan (PDF/JPG/PNG, maks. 10 MB)</label>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-input" required @change="e => scanFile = e.target.files?.[0] || null" />
-          </div>
-          <div class="po-modal-footer">
-            <button type="button" class="btn btn-outline btn-sm" @click="scanTargetPo = null" :disabled="isUploadingScan">Batal</button>
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="isUploadingScan || !scanFile">
-              {{ isUploadingScan ? 'Mengunggah...' : 'Simpan & Arsipkan' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <!-- ── Modal Upload Scan TTD (PO / BAST Seragam) ── -->
+    <UploadScanModal
+      v-bind="activeScanModalProps"
+      :loading="activeScanUploading"
+      @close="closeScanModal"
+      @submit="handleUploadScanSubmit"
+      @edit-ba="switchScanToEditBast"
+    />
 
-    <!-- ── Modal Upload Scan TTD BAST ── -->
-    <div v-if="bastScanTarget" class="po-modal-overlay">
-      <div class="po-modal" style="max-width:520px;">
-        <div class="po-modal-header">
-          <h2 class="po-modal-title">📤 Upload Scan BAST Fisik</h2>
-          <button class="po-modal-close" @click="bastScanTarget = null">✕</button>
-        </div>
-        <form @submit.prevent="submitBastScan">
-          <div class="po-modal-body" style="display:flex;flex-direction:column;gap:1rem;">
-            <div class="po-modal-info" style="display:flex;gap:0.75rem;">
-              <span style="font-size:1.25rem;">📜</span>
-              <div>
-                <strong style="font-size:0.9rem;">BAST Tiket #{{ String(bastScanTarget.ticket_id).padStart(4, '0') }}</strong>
-                <p style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-                  Unit: {{ bastScanTarget.ticket?.unit?.name || '-' }} | Pelaksana: {{ bastScanTarget.executor_or_vendor_name || '-' }}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label class="form-label">Berkas Scan BAST Fisik (PDF/JPG/PNG, maks. 10 MB) <span style="color:var(--color-error)">*</span></label>
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                class="form-input"
-                required
-                @change="e => bastScanFile = e.target.files?.[0] || null"
-              />
-              <p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;">
-                Wajib memuat tanda tangan basah pihak pelaksana, Kepala Unit, dan ASP/Sarpras serta stempel resmi.
-              </p>
-            </div>
-
-            <div>
-              <label class="form-label">Biaya Riil Aktual (Rp)</label>
-              <input
-                type="number"
-                v-model.number="bastActualCost"
-                class="form-input"
-                placeholder="Contoh: 1500000"
-              />
-              <p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;">
-                Nominal aktual yang dibayarkan ke pihak rekanan/pelaksana.
-              </p>
-            </div>
-
-            <div>
-              <label class="form-label">Catatan Hasil Serah Terima (Opsional)</label>
-              <textarea
-                v-model="bastGeneralNotes"
-                class="form-input"
-                rows="2"
-                placeholder="Kondisi barang/pekerjaan saat diserahterimakan..."
-              ></textarea>
-            </div>
-          </div>
-          <div class="po-modal-footer">
-            <button type="button" class="btn btn-outline btn-sm" @click="bastScanTarget = null" :disabled="isUploadingBastScan">Batal</button>
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="isUploadingBastScan || !bastScanFile">
-              {{ isUploadingBastScan ? 'Mengunggah...' : 'Unggah & Arsipkan BAST' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <!-- ── Modal Detail / Edit Form Berita Acara ── -->
+    <BastFormModal
+      :show="showBastFormModal"
+      :ticket-id="bastFormTicketId"
+      :initial-mode="bastModalMode"
+      @close="showBastFormModal = false"
+      @saved="loadBasts"
+      @photos-updated="loadBasts"
+    />
 
   </div>
 </template>
@@ -715,7 +708,10 @@ import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
 import { downloadApiFile } from '@/utils/downloadFile';
 import CreatePoModal from '@/components/CreatePoModal.vue';
+import BastFormModal from '@/components/BastFormModal.vue';
+import UploadScanModal from '@/components/UploadScanModal.vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import { buildPoScanModalProps, buildBastScanModalProps } from '@/utils/bastMeta';
 import api from '@/services/api';
 
 const perPageSelectOptions = [10, 25, 50, 100].map((v) => ({ value: v, label: String(v) }));
@@ -742,6 +738,7 @@ const currentSection = ref('po');
 // PO States
 const isLoading = ref(false);
 const downloadingPoId = ref(null);
+const downloadingScanPoId = ref(null);
 const issuingId = ref(null);
 const deletingPoId = ref(null);
 const pos = ref([]);
@@ -750,7 +747,6 @@ const activeTab = ref('all');
 const showDraftModal = ref(false);
 const detailPo = ref(null);
 const scanTargetPo = ref(null);
-const scanFile = ref(null);
 const isUploadingScan = ref(false);
 
 // PO Pagination (Standar: 10, 25 default, 50, 100)
@@ -767,10 +763,10 @@ const searchBast = ref('');
 const bastSortBy = ref('ticket_id');
 const bastSortDir = ref('desc');
 const bastScanTarget = ref(null);
-const bastScanFile = ref(null);
-const bastActualCost = ref(0);
-const bastGeneralNotes = ref('');
 const isUploadingBastScan = ref(false);
+const showBastFormModal = ref(false);
+const bastFormTicketId = ref(null);
+const bastModalMode = ref('edit');
 
 // BAST Pagination (Standar: 10, 25 default, 50, 100)
 const bastCurrentPage = ref(1);
@@ -905,6 +901,24 @@ async function downloadPoPdf(po) {
   }
 }
 
+async function viewPoScan(po) {
+  if (!po?.scan_document_path) {
+    toast.warning('Dokumen scan fisik belum diunggah untuk PO ini.');
+    return;
+  }
+  downloadingScanPoId.value = po.id;
+  try {
+    const ext = po.scan_document_path.split('.').pop() || 'pdf';
+    const baseName = (po.po_number || `PO-${String(po.id).padStart(4, '0')}`).replace(/[/\\]+/g, '-');
+    await downloadApiFile(`/purchase-orders/${po.id}/scan`, {}, `SCAN-${baseName}.${ext}`);
+    toast.success('Berkas scan PO berhasil diunduh untuk diperiksa.');
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mengunduh berkas scan PO.');
+  } finally {
+    downloadingScanPoId.value = null;
+  }
+}
+
 async function issuePoNumber(po) {
   issuingId.value = po.id;
   try {
@@ -980,28 +994,8 @@ const detailPoNotes = computed(() => {
 });
 
 function openScanModal(po) {
+  bastScanTarget.value = null;
   scanTargetPo.value = po;
-  scanFile.value = null;
-}
-
-async function submitPoScan() {
-  if (!scanTargetPo.value || !scanFile.value) return;
-  isUploadingScan.value = true;
-  try {
-    const formData = new FormData();
-    formData.append('scan', scanFile.value);
-    await api.post(`/purchase-orders/${scanTargetPo.value.id}/upload-scan`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    toast.success('Scan PO bertanda tangan berhasil diunggah & diarsipkan.');
-    scanTargetPo.value = null;
-    scanFile.value = null;
-    await loadPos();
-  } catch (err) {
-    toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan PO.');
-  } finally {
-    isUploadingScan.value = false;
-  }
 }
 
 function toggleBastSort(col) {
@@ -1028,8 +1022,10 @@ const filteredBasts = computed(() => {
       const unit = (b.ticket?.unit?.name || '').toLowerCase();
       const type = (b.bast_type || '').toLowerCase();
       const exec = (b.executor_or_vendor_name || '').toLowerCase();
+      const recipient = (b.disposal_recipient || '').toLowerCase();
+      const work = (b.work_details || '').toLowerCase();
       const title = (b.ticket?.title || '').toLowerCase();
-      return tid.includes(q) || unit.includes(q) || type.includes(q) || exec.includes(q) || title.includes(q);
+      return tid.includes(q) || unit.includes(q) || type.includes(q) || exec.includes(q) || recipient.includes(q) || work.includes(q) || title.includes(q);
     });
   }
 
@@ -1106,36 +1102,85 @@ async function viewBastScan(bast) {
   }
 }
 
-function openBastScanModal(bast) {
-  bastScanTarget.value = bast;
-  bastScanFile.value = null;
-  bastActualCost.value = Number(bast.actual_cost || bast.ticket?.actual_cost || bast.ticket?.estimated_cost || 0);
-  bastGeneralNotes.value = bast.general_notes || '';
+function openBastModal(bast, mode = 'edit') {
+  if (!bast?.ticket_id) return;
+  bastFormTicketId.value = bast.ticket_id;
+  bastModalMode.value = mode;
+  showBastFormModal.value = true;
 }
 
-async function submitBastScan() {
-  if (!bastScanTarget.value || !bastScanFile.value) return;
-  isUploadingBastScan.value = true;
-  try {
-    const formData = new FormData();
-    formData.append('scan', bastScanFile.value);
-    if (bastActualCost.value !== null && bastActualCost.value !== undefined) {
-      formData.append('actual_cost', bastActualCost.value);
+const activeScanModalProps = computed(() => {
+  if (scanTargetPo.value) {
+    return buildPoScanModalProps(scanTargetPo.value);
+  }
+  if (bastScanTarget.value) {
+    return {
+      ...buildBastScanModalProps(bastScanTarget.value),
+      showEditBaButton: canManagePO.value,
+    };
+  }
+  return { show: false };
+});
+
+const activeScanUploading = computed(() =>
+  isUploadingScan.value || isUploadingBastScan.value
+);
+
+function closeScanModal() {
+  scanTargetPo.value = null;
+  bastScanTarget.value = null;
+}
+
+function switchScanToEditBast() {
+  const target = bastScanTarget.value;
+  if (!target?.ticket_id) return;
+  bastScanTarget.value = null;
+  openBastModal(target, 'edit');
+}
+
+function openBastScanModal(bast) {
+  scanTargetPo.value = null;
+  bastScanTarget.value = bast;
+}
+
+async function handleUploadScanSubmit(file) {
+  if (!file) return;
+
+  if (scanTargetPo.value) {
+    isUploadingScan.value = true;
+    try {
+      const formData = new FormData();
+      formData.append('scan', file);
+      await api.post(`/purchase-orders/${scanTargetPo.value.id}/upload-scan`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      toast.success('Scan PO bertanda tangan berhasil diunggah & diarsipkan.');
+      scanTargetPo.value = null;
+      await loadPos();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan PO.');
+    } finally {
+      isUploadingScan.value = false;
     }
-    if (bastGeneralNotes.value) {
-      formData.append('general_notes', bastGeneralNotes.value);
+    return;
+  }
+
+  if (bastScanTarget.value) {
+    isUploadingBastScan.value = true;
+    try {
+      const formData = new FormData();
+      formData.append('scan', file);
+      await api.post(`/bast-documents/${bastScanTarget.value.ticket_id}/upload-scan`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      toast.success('Scan BAST bertanda tangan berhasil diunggah & tiket selesai diarsipkan.');
+      bastScanTarget.value = null;
+      await Promise.all([loadBasts(), loadPos()]);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan BAST.');
+    } finally {
+      isUploadingBastScan.value = false;
     }
-    await api.post(`/bast-documents/${bastScanTarget.value.ticket_id}/upload-scan`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    toast.success('Scan BAST bertanda tangan berhasil diunggah & tiket selesai diarsipkan.');
-    bastScanTarget.value = null;
-    bastScanFile.value = null;
-    await Promise.all([loadBasts(), loadPos()]);
-  } catch (err) {
-    toast.error(err?.response?.data?.message || err?.message || 'Gagal mengunggah scan BAST.');
-  } finally {
-    isUploadingBastScan.value = false;
   }
 }
 
@@ -1261,8 +1306,23 @@ onMounted(async () => {
   margin-bottom: 0.65rem;
   flex-shrink: 0;
 }
-.bast-info-badge {
-  font-size: 0.72rem;
+.bast-info-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-info-bg);
+  color: var(--color-info);
+  border: 1px solid var(--color-info-border);
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.bast-info-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .po-tab {
@@ -1562,25 +1622,6 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.btn-scan-view {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-weight: 600;
-  border-color: #0284c7;
-  color: #0284c7;
-  background: #f0f9ff;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  border-radius: var(--radius-sm);
-  transition: all 0.15s;
-}
-.btn-scan-view:hover {
-  background: #0284c7;
-  color: #fff;
-}
-
 /* ── Modal ── */
 .po-modal-overlay {
   position: fixed;
@@ -1873,13 +1914,16 @@ onMounted(async () => {
     width: 100%;
     justify-content: center;
   }
-  .bast-info-badge {
-    white-space: normal;
-    text-align: left;
-    line-height: 1.4;
-    border-radius: var(--radius-md);
-    padding: 0.45rem 0.75rem;
+  .bast-info-banner {
+    display: flex;
+    align-items: flex-start;
     width: 100%;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .bast-info-icon {
+    margin-top: 1px;
   }
   .po-card-header {
     padding: 0.875rem 1rem;

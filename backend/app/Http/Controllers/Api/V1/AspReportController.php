@@ -281,11 +281,14 @@ class AspReportController extends Controller
             : "Tahunan";
 
         $rows = $tickets->map(function ($t, $i) {
-            $vendor = $t->purchaseOrders?->first()?->vendor_name_snapshot
-                ?? $t->purchaseOrders?->first()?->vendor?->name
-                ?? $t->actual_vendor_name
-                ?? $t->bastDocument?->executor_or_vendor_name
-                ?? '—';
+            $bast = $t->bastDocument;
+            $activePo = ($t->purchaseOrders ?? collect())->where('po_status', '!=', 'rejected')->first();
+            $vendor = !empty($bast?->executor_or_vendor_name)
+                ? $bast->executor_or_vendor_name
+                : ($activePo?->vendor_name_snapshot
+                    ?? $activePo?->vendor?->name
+                    ?? $t->actual_vendor_name
+                    ?? '—');
             $costMeta = $t->cost_meta ?? [];
             $statusBiaya = match ($costMeta['stage'] ?? 'pending') {
                 'bast_final' => 'Final (BAST)',
@@ -386,14 +389,14 @@ class AspReportController extends Controller
         $isFinished = in_array($ticket->status, ['completed', 'signed_archived']);
         $isNonCostProc = in_array($ticket->procedure_type, ['mutasi', 'pemutihan']);
         $bast = $ticket->bastDocument;
-        $pos = $ticket->purchaseOrders ?? collect();
+        $pos = ($ticket->purchaseOrders ?? collect())->where('po_status', '!=', 'rejected');
 
         $ticketActual = $ticket->actual_cost !== null ? (float) $ticket->actual_cost : null;
         $bastCost = ($bast && $bast->actual_cost !== null) ? (float) $bast->actual_cost : null;
 
-        // 1. Sudah Final (Nota Riil / BAST Arsip atau Status Tiket Selesai)
+        // 1. Sudah Final (BAST Arsip atau Status Tiket Selesai): prioritaskan angka final dari BAST
         if ($isFinished || ($bast && $bast->status === 'signed_archived')) {
-            $amount = $ticketActual ?? $bastCost ?? 0.0;
+            $amount = $bastCost ?? $ticketActual ?? 0.0;
             if ($isNonCostProc && $amount <= 0) {
                 $ticket->setAttribute('cost_meta', [
                     'stage'  => 'non_cost',
@@ -410,7 +413,25 @@ class AspReportController extends Controller
             return $ticket;
         }
 
-        // 2. Biaya aktual eksplisit diisi di tiket atau ada BAST draft berbiaya
+        // 2. BAST sudah dibuat/diedit (Draf BAST): BA menjadi referensi utama mengalahkan komitmen PO
+        if ($bast && $bastCost !== null) {
+            if ($isNonCostProc && $bastCost <= 0) {
+                $ticket->setAttribute('cost_meta', [
+                    'stage'  => 'non_cost',
+                    'label'  => 'Non-Biaya',
+                    'amount' => 0.0,
+                ]);
+            } else {
+                $ticket->setAttribute('cost_meta', [
+                    'stage'  => 'bast_draft',
+                    'label'  => 'Draf BAST',
+                    'amount' => $bastCost,
+                ]);
+            }
+            return $ticket;
+        }
+
+        // 3. Biaya aktual eksplisit diisi di tiket tanpa record BAST
         if ($ticketActual !== null && $ticketActual > 0) {
             $ticket->setAttribute('cost_meta', [
                 'stage'  => 'bast_final',
@@ -420,16 +441,7 @@ class AspReportController extends Controller
             return $ticket;
         }
 
-        if ($bast && $bastCost !== null && $bastCost > 0) {
-            $ticket->setAttribute('cost_meta', [
-                'stage'  => 'bast_draft',
-                'label'  => 'Draf BAST',
-                'amount' => $bastCost,
-            ]);
-            return $ticket;
-        }
-
-        // 3. Komitmen PO berjalan (prioritas PO signed_archived, lalu PO bernomor resmi, lalu draft)
+        // 4. Komitmen PO aktif berjalan (abaikan PO rejected)
         if ($pos->isNotEmpty()) {
             $signedPos = $pos->where('po_status', 'signed_archived');
             $issuedPos = $pos->filter(fn ($p) => !empty($p->po_number));

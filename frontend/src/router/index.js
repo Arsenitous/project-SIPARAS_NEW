@@ -76,7 +76,7 @@ const routes = [
         path: 'preventive',
         name: 'preventive-schedules',
         component: () => import('@/views/preventive/PreventiveScheduleView.vue'),
-        meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'dept_ygpkb', 'koordinator_ski', 'koordinator_utama'] }
+        meta: { allowedRoles: ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'koordinator_ski', 'koordinator_utama'] }
       },
       {
         path: 'master-data/units',
@@ -109,6 +109,12 @@ const routes = [
         meta: { allowedRoles: ['superadmin', 'kd_sarpras', 'admin_sarpras'] }
       }
     ]
+  },
+  {
+    path: '/manual-book',
+    name: 'manual-book',
+    component: () => import('@/views/manual/ManualBookView.vue'),
+    meta: { requiresAuth: true }
   },
   {
     path: '/403',

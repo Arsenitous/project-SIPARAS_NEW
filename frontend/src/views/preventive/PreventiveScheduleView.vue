@@ -608,7 +608,7 @@ const onScheduleUnitChange = () => {
 
 // Role permissions
 const userRole = computed(() => authStore.user?.role);
-const isUnitLocked = computed(() => ['kepsek', 'dept_ygpkb'].includes(userRole.value) && !!authStore.user?.unit_id);
+const isUnitLocked = computed(() => userRole.value === 'kepsek' && !!authStore.user?.unit_id);
 const canAddSchedule = computed(() => ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah'].includes(userRole.value));
 const canManageSchedule = computed(() => ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah'].includes(userRole.value));
 

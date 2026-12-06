@@ -43,8 +43,8 @@
     <div v-else>
       <!-- Header Card -->
       <div class="card" style="margin-bottom:1.25rem;">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
-          <div>
+        <div class="detail-header-top">
+          <div class="detail-header-main">
             <div style="display:flex;align-items:center;gap:0.625rem;margin-bottom:0.5rem;flex-wrap:wrap;">
               <code style="font-size:0.8rem;color:var(--text-muted);background:var(--bg-page);padding:0.2rem 0.5rem;border-radius:6px;">
                 #{{ String(ticket.id).padStart(4,'0') }}
@@ -65,16 +65,36 @@
               </span>
             </div>
           </div>
-          <div style="text-align:right;">
-            <p style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.375rem;">Status</p>
-            <span class="badge" :class="statusBadge(ticket.status)" style="font-size:0.875rem;padding:0.375rem 1rem;">{{ formatStatus(ticket.status) }}</span>
+          <div class="detail-header-status">
+            <span class="detail-status-label">Status</span>
+            <span class="badge detail-status-badge" :class="statusBadge(ticket.status)">{{ formatStatus(ticket.status) }}</span>
           </div>
         </div>
 
-        <!-- Routing Path -->
-        <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-          <span style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.05em;">Jalur Routing:</span>
-          <span class="badge badge-info">{{ formatRouting(ticket.routing_path) }}</span>
+        <!-- Routing Path & Monitoring Trigger -->
+        <div class="header-routing-bar">
+          <div class="header-routing-left">
+            <span class="detail-routing-label">Jalur Routing</span>
+            <span class="badge badge-info">{{ formatRouting(ticket.routing_path) }}</span>
+          </div>
+
+          <div class="header-monitoring-actions">
+            <span
+              v-if="ticket.submitted_at"
+              :class="['slo-status-pill', sloStatusClass]"
+              :title="sloRemainingLabel ? `${sloStatusLabel} (${sloRemainingLabel})` : sloStatusLabel"
+            >
+              ⏱️ {{ sloStatusLabel }}
+            </span>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm btn-monitoring-trigger"
+              @click="openMonitoringModal('all')"
+            >
+              <span>📊 Cek SLO, Tracking &amp; Riwayat</span>
+              <span v-if="timeline.length > 0" class="monitoring-count-pill">{{ timeline.length }}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -134,9 +154,22 @@
               />
             </div>
 
-            <div v-if="ticket.procedure_type === 'mutasi' && ticket.target_unit_id" style="grid-column: span 2;">
+            <div v-if="ticket.procedure_type === 'mutasi'" style="grid-column: span 2;" class="revision-mutasi-target">
+              <div style="margin-bottom:0.75rem;">
+                <label class="form-label">Unit Kerja Tujuan Mutasi <span style="color:var(--color-error);">*</span></label>
+                <SearchableSelect
+                  v-model="revisionForm.target_unit_id"
+                  :options="revisionTargetUnitOptions"
+                  :clearable="false"
+                  required
+                  placeholder="-- Pilih Unit Tujuan Mutasi --"
+                  no-data-text="Unit tujuan tidak ditemukan"
+                  @change="onRevisionTargetUnitChange"
+                />
+              </div>
               <RoomSelectorField
-                :unit-id="ticket.target_unit_id"
+                v-if="revisionForm.target_unit_id"
+                :unit-id="revisionForm.target_unit_id"
                 v-model:room-id="revisionForm.target_room_id"
                 v-model:is-custom-location="revisionForm.is_custom_target_location"
                 v-model:location-name="revisionForm.target_location_name"
@@ -145,12 +178,12 @@
               />
             </div>
 
-            <div style="grid-column: span 2;">
-              <label class="form-label">Detail Titik Lokasi</label>
+            <div v-if="ticket.procedure_type !== 'mutasi' || revisionForm.specific_location" style="grid-column: span 2;">
+              <label class="form-label">{{ ticket.procedure_type === 'pengadaan' ? 'Ruangan / Titik Tujuan Penerimaan' : 'Detail Titik Lokasi' }}</label>
               <input v-model="revisionForm.specific_location" type="text" class="form-input" maxlength="255" placeholder="Contoh: Lantai 2 Sayap Barat, Meja 12..." />
             </div>
 
-            <!-- Khusus Perbaikan: Objek & Nama Barang -->
+            <!-- Khusus Perbaikan: Objek, Nama Barang, & Kode Inventaris -->
             <template v-if="ticket.procedure_type === 'perbaikan'">
               <div>
                 <label class="form-label">Kategori Objek</label>
@@ -162,9 +195,13 @@
                   no-data-text="Kategori tidak ditemukan"
                 />
               </div>
-              <div>
-                <label class="form-label">Nama Barang / Kerusakan</label>
-                <input v-model="revisionForm.item_name" type="text" class="form-input" maxlength="150" placeholder="Nama barang rusak" />
+              <div v-if="revisionForm.target_object_category === 'barang_inventaris'">
+                <label class="form-label">Nama Barang <span style="color:var(--color-error);">*</span></label>
+                <input v-model="revisionForm.item_name" type="text" class="form-input" maxlength="150" placeholder="Cth: AC Panasonic 2 PK" />
+              </div>
+              <div v-if="revisionForm.target_object_category === 'barang_inventaris'" style="grid-column: span 2;">
+                <label class="form-label">Kode Inventaris / Label Aset</label>
+                <input v-model="revisionForm.inventory_code" type="text" class="form-input" maxlength="80" placeholder="Cth: INV-AC-2023-001 atau -" />
               </div>
             </template>
 
@@ -359,15 +396,15 @@
               </div>
               <div>
                 <label
-                  class="btn btn-outline btn-sm"
-                  style="cursor:pointer;"
+                  class="btn btn-outline btn-sm revision-photo-upload-btn"
+                  style="position:relative;overflow:hidden;cursor:pointer;"
                   :class="{ 'btn-disabled': isUploadingRevisionPhotos || (beforePhotos && beforePhotos.length >= 5) }"
                 >
                   <input
                     type="file"
                     accept="image/*"
                     multiple
-                    style="display:none;"
+                    style="position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;font-size:0;"
                     @change="handleUploadRevisionPhotos"
                     :disabled="isUploadingRevisionPhotos || (beforePhotos && beforePhotos.length >= 5)"
                   />
@@ -434,10 +471,8 @@
         </p>
       </div>
 
-      <!-- Main Grid -->
-      <div class="detail-grid">
-        <!-- Left: Details + Action + Timeline -->
-        <div class="detail-col">
+      <!-- Main Content: 1 Kolom Penuh (Informasi Tiket, Daftar Item, Foto, Keputusan, & PO/BAST) -->
+      <div class="detail-single-col">
 
           <!-- Detail Info -->
           <div class="card">
@@ -445,8 +480,12 @@
               <h2 style="font-size:0.95rem;font-weight:700;">📋 Informasi Tiket</h2>
             </div>
             <dl class="detail-list">
+              <div v-if="ticket.procedure_type === 'mutasi'" class="detail-row">
+                <dt>Unit Kerja Asal</dt>
+                <dd style="font-weight:600;">{{ ticket.unit?.name || '—' }}</dd>
+              </div>
               <div class="detail-row">
-                <dt>Ruangan / Area Lokasi</dt>
+                <dt>{{ ticket.procedure_type === 'mutasi' ? 'Ruangan / Lokasi Asal' : 'Ruangan / Area Lokasi' }}</dt>
                 <dd>
                   <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                     <span style="font-weight:600;">{{ ticket.room?.name || ticket.location_name || '—' }}</span>
@@ -463,69 +502,115 @@
                     </span>
                   </div>
                   <div v-if="ticket.specific_location && ticket.specific_location !== ticket.location_name" style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-                    Detail titik: {{ ticket.specific_location }}
+                    {{ ticket.procedure_type === 'pengadaan' ? 'Tujuan penerimaan: ' : 'Detail titik: ' }}{{ ticket.specific_location }}
                   </div>
                 </dd>
               </div>
-              <div class="detail-row" v-if="ticket.item_name">
-                <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Fasilitas / Mesin' : 'Nama Barang' }}</dt>
-                <dd>{{ ticket.item_name }} <span v-if="ticket.inventory_code && ticket.inventory_code !== '-'" style="color:var(--text-muted);">({{ ticket.inventory_code }})</span></dd>
+
+              <!-- Khusus Perbaikan: Kategori Objek -->
+              <div v-if="ticket.procedure_type === 'perbaikan' && ticket.target_object_category" class="detail-row">
+                <dt>Kategori Objek</dt>
+                <dd>
+                  <span class="badge badge-neutral" style="font-size:0.74rem;">
+                    {{ ticket.target_object_category === 'barang_inventaris' ? '📦 Barang Inventaris / Alat' : '🏢 Fasilitas / Bangunan Ruangan' }}
+                  </span>
+                </dd>
               </div>
+
+              <!-- Nama Barang / Fasilitas & Kode Inventaris -->
+              <template v-if="showItemIdentityRows">
+                <div class="detail-row">
+                  <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Fasilitas / Mesin' : 'Nama Barang' }}</dt>
+                  <dd style="font-weight:600;">{{ ticket.item_name || '—' }}</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Kode Inventaris / Plat' : 'Kode Inventaris / Label' }}</dt>
+                  <dd>
+                    <code v-if="ticket.inventory_code && ticket.inventory_code !== '-'" class="inv-code-pill">
+                      {{ ticket.inventory_code }}
+                    </code>
+                    <span v-else style="color:var(--text-muted);font-style:italic;">Belum diisi / Opsional (-)</span>
+                  </dd>
+                </div>
+              </template>
+
+              <!-- Khusus Pemeliharaan: Info Jadwal Preventif -->
+              <div v-if="ticket.procedure_type === 'pemeliharaan' && preventiveMeta" class="detail-row">
+                <dt>Jadwal Preventif</dt>
+                <dd>
+                  <span class="badge badge-info" style="font-size:0.73rem;">
+                    🔄 Rutin Setiap {{ preventiveMeta.frequency_months }} Bulan
+                    <template v-if="preventiveMeta.quantity">
+                      · {{ preventiveMeta.quantity }} {{ preventiveMeta.unit_metric || 'Unit' }}
+                    </template>
+                  </span>
+                </dd>
+              </div>
+
               <div class="detail-row" v-if="ticket.problem_cause">
-                <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Alasan Perawatan / Gejala' : 'Deskripsi / Justifikasi' }}</dt>
+                <dt>{{ causeFieldLabel }}</dt>
                 <dd style="white-space:pre-wrap;">{{ ticket.problem_cause }}</dd>
               </div>
               <div class="detail-row" v-if="ticket.procedure_type === 'perbaikan' || ticket.procedure_type === 'pemeliharaan' || ticket.action_plan">
                 <dt>{{ ticket.procedure_type === 'pemeliharaan' ? 'Rencana Tindakan Servis' : 'Rencana Pengerjaan' }}</dt>
                 <dd style="white-space:pre-wrap;">{{ ticket.action_plan || '—' }}</dd>
               </div>
-              <div class="detail-row" v-if="ticket.estimated_cost > 0 && ticket.procedure_type !== 'pemutihan' && ticket.procedure_type !== 'mutasi'">
+              <div class="detail-row" v-if="['perbaikan', 'pengadaan', 'pemeliharaan'].includes(ticket.procedure_type)">
                 <dt>Estimasi Biaya</dt>
-                <dd style="font-weight:700;color:var(--color-primary);">{{ formatRp(ticket.estimated_cost) }}</dd>
+                <dd style="font-weight:700;color:var(--color-primary);">
+                  {{ formatRp(ticket.estimated_cost || 0) }}
+                  <span v-if="ticket.procedure_type === 'pengadaan'" style="font-size:0.75rem;font-weight:500;color:var(--text-muted);"> (Total Item)</span>
+                </dd>
               </div>
-              <div class="detail-row" v-if="ticket.actual_cost">
-                <dt>Biaya Aktual</dt>
-                <dd style="font-weight:700;">{{ formatRp(ticket.actual_cost) }}</dd>
+              <div class="detail-row" v-if="ticket.actual_cost != null && Number(ticket.actual_cost) > 0">
+                <dt>Biaya Aktual (Arsip)</dt>
+                <dd style="font-weight:700;color:#047857;">{{ formatRp(ticket.actual_cost) }}</dd>
               </div>
+
               <!-- Mutasi specific -->
               <template v-if="ticket.procedure_type === 'mutasi'">
                 <div class="detail-row">
-                  <dt>Unit Tujuan</dt>
-                  <dd>{{ ticket.target_unit?.name || ticket.targetUnit?.name || '—' }}</dd>
+                  <dt>Unit Kerja Tujuan</dt>
+                  <dd style="font-weight:600;">{{ ticket.target_unit?.name || ticket.targetUnit?.name || '—' }}</dd>
                 </div>
                 <div class="detail-row">
                   <dt>Ruangan / Lokasi Tujuan</dt>
                   <dd>
                     <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                      <span style="font-weight:600;">{{ ticket.target_room?.name || ticket.targetRoom?.name || ticket.target_location_name || '—' }}</span>
+                      <span style="font-weight:600;">{{ targetRoomObj?.name || ticket.target_location_name || '—' }}</span>
                       <span
-                        v-if="ticket.target_room || ticket.targetRoom"
+                        v-if="targetRoomObj"
                         class="badge"
-                        :class="(ticket.target_room || ticket.targetRoom).area_category === 'area_luar' ? 'badge-success' : 'badge-info'"
+                        :class="targetRoomObj.area_category === 'area_luar' ? 'badge-success' : 'badge-info'"
                         style="font-size:0.68rem;"
                       >
-                        {{ (ticket.target_room || ticket.targetRoom).area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan' }}
+                        {{ targetRoomObj.area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan' }}{{ targetRoomObj.floor_level ? ` · ${targetRoomObj.floor_level}` : '' }}
                       </span>
                       <span v-else-if="ticket.is_custom_target_location" class="badge badge-warning" style="font-size:0.68rem;">
-                        📍 Lain-lain
+                        📍 Di Luar Terdaftar (Lain-lain)
                       </span>
                     </div>
                   </dd>
                 </div>
               </template>
+
               <!-- Pemutihan specific -->
               <template v-if="ticket.procedure_type === 'pemutihan'">
                 <div class="detail-row">
                   <dt>Tindakan Disposal</dt>
-                  <dd class="capitalize">{{ ticket.disposal_action?.replace(/_/g,' ') || '—' }}</dd>
+                  <dd>
+                    <span class="badge" :class="ticket.disposal_action === 'dijual' ? 'badge-success' : (ticket.disposal_action === 'dialihkan_disumbangkan' ? 'badge-info' : 'badge-error')" style="font-size:0.74rem;">
+                      {{ formatDisposalAction(ticket.disposal_action) }}
+                    </span>
+                  </dd>
                 </div>
-                <div class="detail-row" v-if="ticket.disposal_action === 'dijual' && ticket.estimated_salvage_value > 0">
-                  <dt>Estimasi Nilai Sisa</dt>
-                  <dd style="font-weight: 700; color: #047857;">{{ formatRp(ticket.estimated_salvage_value) }}</dd>
+                <div class="detail-row" v-if="ticket.disposal_action === 'dijual'">
+                  <dt>Estimasi Nilai Sisa / Lelang</dt>
+                  <dd style="font-weight: 700; color: #047857;">{{ formatRp(ticket.estimated_salvage_value || 0) }}</dd>
                 </div>
                 <div class="detail-row" v-if="ticket.disposal_destination_or_notes">
-                  <dt>{{ ticket.disposal_action === 'dialihkan_disumbangkan' ? 'Penerima Sumbangan / Hibah' : (ticket.disposal_action === 'dijual' ? 'Pembeli / Penampung Lelang' : 'Keterangan Pemusnahan') }}</dt>
-                  <dd>{{ ticket.disposal_destination_or_notes }}</dd>
+                  <dt>{{ ticket.disposal_action === 'dialihkan_disumbangkan' ? 'Penerima Sumbangan / Hibah' : (ticket.disposal_action === 'dijual' ? 'Calon Pembeli / Penampung' : 'Lokasi / Keterangan Pemusnahan') }}</dt>
+                  <dd style="white-space:pre-wrap;">{{ ticket.disposal_destination_or_notes }}</dd>
                 </div>
               </template>
               <div class="detail-row detail-row-photos">
@@ -585,7 +670,7 @@
             <div class="card-header">
               <h2 style="font-size:0.95rem;font-weight:700;">{{ itemsTableTitle }}</h2>
             </div>
-            <div class="table-wrapper">
+            <div class="table-wrapper detail-items-desktop">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -601,13 +686,16 @@
                 </thead>
                 <tbody>
                   <tr v-for="item in ticket.items" :key="item.id">
-                    <td v-if="ticket.procedure_type === 'mutasi'"><code style="font-size:0.78rem;">{{ item.inventory_code || '-' }}</code></td>
+                    <td v-if="ticket.procedure_type === 'mutasi'">
+                      <code v-if="item.inventory_code && item.inventory_code !== '-'" class="inv-code-pill">{{ item.inventory_code }}</code>
+                      <span v-else style="font-size:0.75rem;color:var(--text-muted);font-style:italic;">— (Opsional)</span>
+                    </td>
                     <td style="font-weight:500;">{{ item.item_description }}</td>
                     <td>{{ item.quantity }}</td>
                     <td>{{ item.unit_metric }}</td>
                     <td v-if="ticket.procedure_type === 'pengadaan'" style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;">{{ formatRp(item.estimated_unit_price) }}</td>
                     <td v-if="ticket.procedure_type === 'pengadaan'" style="text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;">{{ formatRp(item.estimated_subtotal) }}</td>
-                    <td v-if="ticket.procedure_type === 'mutasi'"><span class="badge" :class="item.condition_status === 'baik' ? 'badge-success' : 'badge-warning'">{{ item.condition_status === 'baik' ? 'Baik' : 'Rusak Ringan' }}</span></td>
+                    <td v-if="ticket.procedure_type === 'mutasi'"><span class="badge" :class="item.condition_status === 'baik' ? 'badge-success' : 'badge-warning'">{{ formatConditionLabel(item.condition_status) }}</span></td>
                     <td style="color:var(--text-muted);">{{ item.item_notes || '—' }}</td>
                   </tr>
                 </tbody>
@@ -620,10 +708,102 @@
                 </tfoot>
               </table>
             </div>
+
+            <!-- Mobile Cards untuk Daftar Item Tiket -->
+            <div class="detail-items-mobile">
+              <div v-for="(item, idx) in ticket.items" :key="`dm-${item.id || idx}`" class="detail-item-card">
+                <div class="dic-head">
+                  <strong class="dic-title">{{ idx + 1 }}. {{ item.item_description }}</strong>
+                  <span v-if="ticket.procedure_type === 'mutasi'" class="badge" :class="item.condition_status === 'baik' ? 'badge-success' : 'badge-warning'">
+                    {{ formatConditionLabel(item.condition_status) }}
+                  </span>
+                </div>
+                <div class="dic-meta">
+                  <span>Jml: <strong>{{ item.quantity }} {{ item.unit_metric }}</strong></span>
+                  <span v-if="ticket.procedure_type === 'mutasi'">
+                    Kode Aset: <code>{{ item.inventory_code && item.inventory_code !== '-' ? item.inventory_code : '— (Opsional)' }}</code>
+                  </span>
+                </div>
+                <div v-if="ticket.procedure_type === 'pengadaan'" class="dic-price-row">
+                  <span>Harga: {{ formatRp(item.estimated_unit_price) }}</span>
+                  <strong>Subtotal: {{ formatRp(item.estimated_subtotal) }}</strong>
+                </div>
+                <p v-if="item.item_notes" class="dic-notes">Catatan: {{ item.item_notes }}</p>
+              </div>
+              <div v-if="ticket.procedure_type === 'pengadaan'" class="dic-total-bar">
+                <span>Total Estimasi</span>
+                <strong>{{ formatRp(ticket.estimated_cost) }}</strong>
+              </div>
+            </div>
           </div>
 
-          <!-- Photos Section: Dokumentasi Penyelesaian / Serah Terima (BAST) -->
-          <div class="card" v-if="afterPhotos.length > 0 || canUploadHandoverPhoto">
+          <!-- Sinkronisasi Rincian Penyesuaian di BAST (agar 100% selaras dengan modal BAST) -->
+          <div class="card bast-sync-card" v-if="bastHasCustomDetails">
+            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+              <div>
+                <h2 style="font-size:0.95rem;font-weight:700;">📜 Rincian Penyesuaian pada Berita Acara (BAST)</h2>
+                <p style="font-size:0.74rem;color:var(--text-muted);margin:0.15rem 0 0 0;">
+                  Data rincian khusus yang diperbarui saat penyusunan Berita Acara (digunakan pada PDF BA &amp; arsip akhir).
+                </p>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" @click="openBastModal('detail')">
+                👁 Detail BA
+              </button>
+            </div>
+            <div v-if="bastDoc.location_override" class="bast-sync-loc">
+              <span>📍 Lokasi di BA:</span>
+              <strong>{{ bastDoc.location_override }}</strong>
+            </div>
+            <div v-if="Array.isArray(bastDoc.items_snapshot) && bastDoc.items_snapshot.length > 0">
+              <div class="table-wrapper detail-items-desktop">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width:130px;">Kode Inventaris</th>
+                      <th>Nama &amp; Spesifikasi Barang (BA)</th>
+                      <th style="width:110px;">Jumlah</th>
+                      <th style="width:120px;">Kondisi</th>
+                      <th>Catatan Terima</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(row, rIdx) in bastDoc.items_snapshot" :key="`bs-${rIdx}`">
+                      <td>
+                        <code v-if="row.inventory_code && row.inventory_code !== '-'" class="inv-code-pill">{{ row.inventory_code }}</code>
+                        <span v-else style="font-size:0.75rem;color:var(--text-muted);">—</span>
+                      </td>
+                      <td style="font-weight:500;">{{ row.item_description }}</td>
+                      <td>{{ row.quantity }} {{ row.unit_metric || 'Unit' }}</td>
+                      <td>
+                        <span class="badge" :class="row.condition_status === 'baik' ? 'badge-success' : 'badge-warning'">
+                          {{ formatConditionLabel(row.condition_status) }}
+                        </span>
+                      </td>
+                      <td style="color:var(--text-muted);">{{ row.item_notes || '—' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="detail-items-mobile">
+                <div v-for="(row, rIdx) in bastDoc.items_snapshot" :key="`bsm-${rIdx}`" class="detail-item-card">
+                  <div class="dic-head">
+                    <strong class="dic-title">{{ rIdx + 1 }}. {{ row.item_description }}</strong>
+                    <span class="badge" :class="row.condition_status === 'baik' ? 'badge-success' : 'badge-warning'">
+                      {{ formatConditionLabel(row.condition_status) }}
+                    </span>
+                  </div>
+                  <div class="dic-meta">
+                    <span>Jml: <strong>{{ row.quantity }} {{ row.unit_metric || 'Unit' }}</strong></span>
+                    <span>Kode Inv: <code>{{ row.inventory_code || '-' }}</code></span>
+                  </div>
+                  <p v-if="row.item_notes" class="dic-notes">Catatan: {{ row.item_notes }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Photos Section: Dokumentasi Penyelesaian / Serah Terima (BAST) — View Only -->
+          <div class="card" v-if="afterPhotos.length > 0 || isBastEligible">
             <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
               <div>
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
@@ -636,28 +816,12 @@
                   {{ photoSectionLabels.afterSub }}
                 </p>
               </div>
-              <!-- Tombol Upload Foto Serah Terima / Penyelesaian (BAST) -->
-              <label
-                v-if="canUploadHandoverPhoto"
-                class="btn btn-primary btn-xs"
-                style="cursor:pointer; display:inline-flex; align-items:center; gap:0.35rem; font-weight:700;"
-                :class="{ 'btn-disabled': isUploadingHandoverPhotos || afterPhotos.length >= 5 }"
-                title="Unggah foto fisik penyelesaian pekerjaan / barang tiba untuk otomatis dilampirkan ke dokumen BAST"
-              >
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  style="display:none;"
-                  @change="handleUploadHandoverPhotos"
-                  :disabled="isUploadingHandoverPhotos || afterPhotos.length >= 5"
-                />
-                <span v-if="isUploadingHandoverPhotos" class="spinner-sm"></span>
-                <span v-else>{{ photoSectionLabels.afterBtn }}</span>
-              </label>
+              <span class="badge badge-neutral" style="font-size:0.72rem;" title="Pratinjau saja di halaman tiket">
+                👁 View Only
+              </span>
             </div>
 
-            <!-- Grid Foto Sesudah / BAST (Bersih tanpa caption di bawah foto) -->
+            <!-- Grid Foto Sesudah / BAST (View-Only: hanya klik perbesar) -->
             <div v-if="afterPhotos.length > 0" class="photos-grid">
               <div
                 v-for="photo in afterPhotos"
@@ -678,24 +842,24 @@
                   <div v-else class="photo-loading">Memuat...</div>
                   <div class="photo-hover-hint">🔍 Perbesar</div>
                 </button>
-                <button
-                  v-if="canDeletePhoto(photo)"
-                  type="button"
-                  class="photo-delete-badge"
-                  @click.stop="handleDeletePhoto(photo)"
-                  :disabled="isDeletingPhotoId === photo.id"
-                  title="Hapus foto ini"
-                >
-                  ✕
-                </button>
               </div>
             </div>
             <div v-else class="empty-photo-box">
-              <p>
-                <span v-if="canUploadHandoverPhoto">Belum ada foto serah terima. Klik tombol <strong>{{ photoSectionLabels.afterBtn }}</strong> di atas untuk mengunggah foto fisik BAST (maks. 5 foto).</span>
-                <span v-else>{{ photoSectionLabels.afterEmpty }} Foto dokumentasi serah terima akan diunggah saat pekerjaan selesai atau barang diterima.</span>
-              </p>
+              <p>{{ photoSectionLabels.afterEmpty }}</p>
             </div>
+
+            <!-- Keterangan singkat lokasi pengelolaan foto -->
+            <p class="bast-photo-view-note">
+              <span v-if="bastDoc?.status === 'signed_archived' || ticket?.status === 'signed_archived'">
+                🔒 Hanya tampilan pratinjau. Dokumen BA sudah Arsip TTD sehingga foto hasil terkunci permanen.
+              </span>
+              <span v-else-if="canGenerateBast">
+                ℹ️ Hanya tampilan pratinjau — tambah atau hapus foto hasil hanya dapat dilakukan lewat menu <strong>{{ bastDoc ? 'Detail / Edit' : 'Isi &amp; Terbitkan BA' }}</strong> di panel Dokumen PO &amp; BAST.
+              </span>
+              <span v-else>
+                ℹ️ Hanya tampilan pratinjau — pengelolaan foto hasil dilakukan oleh Sarpras melalui Detail / Edit Berita Acara (BA).
+              </span>
+            </p>
           </div>
 
           <!-- Panel Keputusan Review ASP / Approval KD Sarpras -->
@@ -764,194 +928,28 @@
             </div>
           </div>
 
-          <!-- Audit Log Timeline (Lintas Peran & Permanen) -->
-          <div class="card">
-            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
-              <div>
-                <h2 style="font-size:0.95rem;font-weight:700;">🕐 Riwayat Aktivitas</h2>
-                <p style="font-size:0.72rem;color:var(--text-muted);margin-top:0.15rem;">Kronologi lintas peran · Tersimpan permanen</p>
-              </div>
-              <span v-if="timeline.length > 0" class="timeline-count-badge">{{ timeline.length }} Aktivitas</span>
-            </div>
-            <div v-if="timeline.length === 0" style="text-align:center;padding:2rem;color:var(--text-muted);">
-              <p>Belum ada riwayat aktivitas.</p>
-            </div>
-            <ol class="timeline" v-else>
-              <li v-for="log in timeline" :key="log.id" class="timeline-item">
-                <div class="timeline-dot" :class="actionColor(log.action)"></div>
-                <div class="timeline-content">
-                  <div class="timeline-top-row">
-                    <div class="timeline-actor-wrap">
-                      <span class="timeline-actor">{{ log.actor_name || log.user?.name || formatRoleName(log.role) }}</span>
-                      <span class="timeline-role-badge" :class="`role-badge--${log.actor_role || log.role}`">
-                        {{ log.actor_role_label || formatRoleName(log.role) }}
-                      </span>
-                    </div>
-                    <span class="timeline-date">{{ formatDate(log.created_at) }}</span>
-                  </div>
-
-                  <p class="timeline-action">{{ log.description }}</p>
-
-                  <div v-if="log.status_from || log.status_to" class="timeline-transition">
-                    <span v-if="log.status_from" class="timeline-status-chip chip-from">
-                      {{ formatTimelineStatus(log.status_from) }}
-                    </span>
-                    <span v-if="log.status_from && log.status_to" class="timeline-arrow">➔</span>
-                    <span v-if="log.status_to" class="timeline-status-chip chip-to">
-                      {{ formatTimelineStatus(log.status_to) }}
-                    </span>
-                  </div>
-
-                  <blockquote v-if="log.notes" class="timeline-notes">
-                    “{{ log.notes }}”
-                  </blockquote>
-
-                  <div v-if="log.slo_outcome" class="timeline-slo-row">
-                    <span :class="log.slo_outcome === 'breached_sla' ? 'timeline-slo-breached' : 'timeline-slo-met'">
-                      {{ log.slo_outcome === 'breached_sla' ? '⚠ Terlewat SLO' : '✓ Tepat Waktu SLO' }}
-                    </span>
-                    <span v-if="log.slo_stage_key" class="timeline-slo-stage">
-                      ({{ formatStageName(log.slo_stage_key) }})
-                    </span>
-                  </div>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </div>
-
-        <!-- Right: Approval Status + SLO + PO & BAST -->
-        <div class="detail-col">
-
-          <!-- Approval Status -->
-          <div class="card">
-            <div class="card-header">
-              <h2 style="font-size:0.95rem;font-weight:700;">✅ Status Persetujuan</h2>
-            </div>
-            <div class="approval-steps">
-              <!-- ASP Review -->
-              <div class="approval-step" :class="aspStepClass">
-                <div class="approval-step-icon">
-                  <svg v-if="ticket.asp_approval_status === 'approved'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                  <svg v-else-if="ticket.asp_approval_status === 'rejected'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  <svg v-else-if="ticket.asp_approval_status === 'bypass'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                  <span v-else style="font-size:0.7rem;font-weight:700;">ASP</span>
-                </div>
-                <div class="approval-step-info">
-                  <p class="approval-step-title">Review ASP Wilayah</p>
-                  <p class="approval-step-status">{{ formatApprovalStatus(ticket.asp_approval_status) }}</p>
-                  <p v-if="ticket.asp_approval_at" class="approval-step-date">{{ formatDate(ticket.asp_approval_at) }}</p>
-                  <p v-if="ticket.asp_notes" class="approval-step-notes">{{ ticket.asp_notes }}</p>
-                </div>
-              </div>
-
-              <!-- KD Approval -->
-              <div class="approval-step" :class="kdStepClass">
-                <div class="approval-step-icon">
-                  <svg v-if="ticket.kd_approval_status === 'approved'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                  <svg v-else-if="ticket.kd_approval_status === 'rejected'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  <span v-else style="font-size:0.7rem;font-weight:700;">KD</span>
-                </div>
-                <div class="approval-step-info">
-                  <p class="approval-step-title">Approval KD Sarpras</p>
-                  <p class="approval-step-status">{{ formatApprovalStatus(ticket.kd_approval_status) }}</p>
-                  <p v-if="ticket.kd_approval_at" class="approval-step-date">{{ formatDate(ticket.kd_approval_at) }}</p>
-                  <p v-if="ticket.kd_notes" class="approval-step-notes">{{ ticket.kd_notes }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- SLO Tracking Card (Hand-Off Based) -->
-          <div class="card slo-tracking-card" v-if="ticket.submitted_at">
-            <div class="card-header">
-              <h2 style="font-size:0.95rem;font-weight:700;">⏱️ SLO Tracking</h2>
-              <span :class="['slo-status-pill', sloStatusClass]">{{ sloStatusLabel }}</span>
-            </div>
-            <div class="slo-body">
-              <div class="slo-row" v-if="sloMeta.stageLabel">
-                <span class="slo-lbl">Tangan / Tahap</span>
-                <span class="slo-val" :style="sloMeta.isRevision ? 'color:#6d28d9;' : ''">{{ sloMeta.stageLabel }}</span>
-              </div>
-              <div class="slo-row">
-                <span class="slo-lbl">Target Tahap Ini</span>
-                <span class="slo-val">{{ ticket.slo_target_hours ? `${formatHoursCompact(ticket.slo_target_hours)} (${ticket.slo_target_hours} Jam)` : '—' }}</span>
-              </div>
-              <div class="slo-row">
-                <span class="slo-lbl">Mulai Tangan Ini</span>
-                <span class="slo-val">{{ formatDatetime(ticket.slo_started_at || ticket.submitted_at) }}</span>
-              </div>
-              <div class="slo-row" v-if="ticket.slo_deadline_at && !ticket.kd_decision_at && ['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status)">
-                <span class="slo-lbl">Batas Waktu</span>
-                <span class="slo-val" :style="sloStatusClass === 'slo-breached' ? 'color:#dc2626;font-weight:700;' : (sloMeta.isRevision ? 'color:#6d28d9;font-weight:700;' : '')">
-                  {{ formatDatetime(ticket.slo_deadline_at) }}
-                  <span v-if="sloRemainingLabel" style="font-size:0.75rem;margin-left:0.35rem;font-weight:700;" :style="sloStatusClass === 'slo-breached' ? 'color:#dc2626;' : (sloMeta.isRevision ? 'color:#6d28d9;' : 'color:#15803d;')">
-                    ({{ sloRemainingLabel }})
-                  </span>
-                </span>
-              </div>
-              <div class="slo-row" v-if="ticket.kd_decision_at">
-                <span class="slo-lbl">Keputusan KD</span>
-                <span class="slo-val">{{ formatDatetime(ticket.kd_decision_at) }}</span>
-              </div>
-              <!-- Progress bar (untuk tiket yang belum final) -->
-              <div class="slo-progress-wrap" v-if="ticket.slo_target_hours && !ticket.kd_decision_at && ['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status)">
-                <div class="slo-progress-bar">
-                  <div
-                    class="slo-progress-fill"
-                    :style="{ width: sloProgressPct + '%', background: sloProgressColor }"
-                  ></div>
-                </div>
-                <span class="slo-progress-pct">{{ sloProgressPct }}%</span>
-              </div>
-              <!-- Final state -->
-              <div v-if="!['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status) && ticket.slo_status === 'met_sla'" class="slo-final slo-final-met">
-                ✅ Diselesaikan Tepat Waktu
-              </div>
-              <div v-else-if="!['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status) && ticket.slo_status === 'breached_sla'" class="slo-final slo-final-breach">
-                ⚠️ Melewati Batas SLO
-              </div>
-
-              <!-- Riwayat Clock Per Perpindahan Tangan -->
-              <div v-if="ticket.slo_stages && ticket.slo_stages.length > 0" class="slo-stages-box">
-                <div class="slo-stages-title">Riwayat Perpindahan Tangan</div>
-                <div v-for="st in ticket.slo_stages" :key="st.id" class="slo-stage-item">
-                  <div class="slo-stage-left">
-                    <span class="slo-stage-name">{{ formatStageName(st.stage_key) }}</span>
-                    <span class="slo-stage-meta">{{ st.holder_user?.name || st.holder_role }} • Target {{ formatHoursCompact(st.target_hours) }}</span>
-                  </div>
-                  <span
-                    class="slo-stage-pill"
-                    :class="st.outcome === 'active' ? 'pill-active' : (st.outcome === 'breached_sla' ? 'pill-breached' : 'pill-met')"
-                  >
-                    {{ st.outcome === 'active' ? 'Berjalan' : (st.outcome === 'breached_sla' ? '⚠ Terlewat' : '✓ Tepat') }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <!-- PO & BAST Info -->
           <div class="card" v-if="purchaseOrders.length > 0 || bastDoc || isBastEligible || canCreatePoForTicket">
-            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+            <div class="card-header">
               <div>
                 <h2 style="font-size:0.95rem;font-weight:700;">📄 Dokumen PO & BAST</h2>
                 <p style="font-size:0.72rem;color:var(--text-muted);margin-top:0.15rem;">Alur: Pengajuan ➔ PO ➔ BAST</p>
               </div>
-              <button
-                v-if="canCreatePoForTicket"
-                type="button"
-                class="btn btn-primary btn-sm"
-                @click="showCreatePoModal = true"
-              >
-                + Buat Draf PO
-              </button>
             </div>
             <div style="display:flex;flex-direction:column;gap:0.75rem;">
-              <div v-if="purchaseOrders.length === 0 && canCreatePoForTicket" class="doc-item" style="border-style:dashed;">
+              <div v-if="purchaseOrders.length === 0 && canCreatePoForTicket" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.5rem;border-style:dashed;">
                 <div>
                   <p style="font-weight:700;font-size:0.85rem;">Belum ada Purchase Order (PO)</p>
                   <p style="font-size:0.75rem;color:var(--text-muted);">Buat draf PO ke vendor untuk memulai proses pengadaan / pengerjaan.</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-start;">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    @click="showCreatePoModal = true"
+                  >
+                    + Buat Draf PO
+                  </button>
                 </div>
               </div>
               <div v-for="po in purchaseOrders" :key="po.id" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.35rem;">
@@ -1012,7 +1010,23 @@
                     >
                       📤 Upload
                     </button>
-                    <button class="btn btn-pdf btn-xs" @click="downloadPoPdf(po)" :disabled="downloadingDocId === `po-${po.id}`" title="Unduh PDF PO">
+                    <button
+                      v-if="po.scan_document_path"
+                      type="button"
+                      class="btn btn-info btn-xs"
+                      @click="downloadPoScan(po)"
+                      :disabled="downloadingDocId === `po-scan-${po.id}`"
+                      title="Cek & unduh berkas scan fisik PO bertanda tangan"
+                    >
+                      {{ downloadingDocId === `po-scan-${po.id}` ? '...' : '📄 Cek Scan' }}
+                    </button>
+                    <button
+                      v-if="po.po_status !== 'rejected' && !(po.po_status === 'signed_archived' && po.scan_document_path)"
+                      class="btn btn-pdf btn-xs"
+                      @click="downloadPoPdf(po)"
+                      :disabled="downloadingDocId === `po-${po.id}`"
+                      title="Unduh PDF PO"
+                    >
                       {{ downloadingDocId === `po-${po.id}` ? '...' : '⬇ PDF' }}
                     </button>
                     <button
@@ -1034,15 +1048,59 @@
                   </div>
                 </div>
               </div>
-              <div v-if="bastDoc" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.5rem;">
+              <div v-if="purchaseOrders.length > 0 && canCreatePoForTicket" style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-start;">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  @click="showCreatePoModal = true"
+                >
+                  + Buat Draf PO
+                </button>
+              </div>
+              <div v-if="bastDoc" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.55rem;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
                   <div>
-                    <p style="font-weight:700;font-size:0.875rem;">BAST {{ formatType(bastDoc.bast_type) }}</p>
-                    <p style="font-size:0.78rem;color:var(--text-muted);">{{ formatDate(bastDoc.handover_date) }}</p>
+                    <p style="font-weight:700;font-size:0.875rem;">{{ bastCategoryMeta.shortTitle }}</p>
+                    <p style="font-size:0.78rem;color:var(--text-muted);">{{ formatDateOnly(bastDoc.handover_date) }}</p>
                   </div>
-                  <span class="badge" :class="bastDoc.status === 'signed_archived' ? 'badge-success' : 'badge-warning'">{{ bastDoc.status }}</span>
+                  <span class="badge" :class="bastDoc.status === 'signed_archived' ? 'badge-success' : 'badge-warning'">
+                    {{ formatBastStatusLabel(bastDoc.status) }}
+                  </span>
                 </div>
-                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
+                <div style="font-size:0.76rem;color:var(--text-secondary);background:var(--bg-page);border:1px solid var(--border-color);border-radius:6px;padding:0.45rem 0.6rem;display:flex;flex-direction:column;gap:0.2rem;">
+                  <div v-if="bastDoc.bast_type !== 'pemutihan'" style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+                    <span>Pelaksana: <strong>{{ bastDoc.executor_or_vendor_name || 'Tim Internal Sarpras' }}</strong></span>
+                    <strong style="color:var(--color-primary);">{{ formatRp(bastDoc.actual_cost) }}</strong>
+                  </div>
+                  <div v-else style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+                    <span v-if="bastDoc.disposal_recipient">Pihak/Lokasi: <strong>{{ bastDoc.disposal_recipient }}</strong></span>
+                    <strong v-if="Number(bastDoc.actual_salvage_value || 0) > 0" style="color:var(--color-success, #15803d);">{{ formatRp(bastDoc.actual_salvage_value) }}</strong>
+                  </div>
+                  <div v-if="bastDoc.result_status" style="color:var(--text-muted);">
+                    Hasil: <strong>{{ bastDoc.result_status }}</strong>
+                  </div>
+                  <div v-if="bastDoc.work_details" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" :title="bastDoc.work_details">
+                    {{ bastDoc.work_details }}
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-start;">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    @click="openBastModal('detail')"
+                    title="Lihat rincian &amp; foto Berita Acara (Read-Only)"
+                  >
+                    👁 Detail
+                  </button>
+                  <button
+                    v-if="canGenerateBast && bastDoc.status !== 'signed_archived'"
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    @click="openBastModal('edit')"
+                    title="Isi atau ubah rincian &amp; foto Berita Acara"
+                  >
+                    ✏️ Edit
+                  </button>
                   <button
                     v-if="canUploadScan && bastDoc.status !== 'signed_archived'"
                     type="button"
@@ -1052,30 +1110,42 @@
                   >
                     📤 Upload
                   </button>
-                  <button class="btn btn-pdf btn-sm" @click="downloadBastPdf" :disabled="downloadingDocId === 'bast'" title="Unduh PDF BAST">
+                  <button
+                    v-if="bastDoc.scan_document_path"
+                    type="button"
+                    class="btn btn-info btn-sm"
+                    @click="downloadBastScan"
+                    :disabled="downloadingDocId === 'bast-scan'"
+                    title="Unduh berkas scan fisik BAST bertanda tangan"
+                  >
+                    {{ downloadingDocId === 'bast-scan' ? '...' : '📄 Cek Scan' }}
+                  </button>
+                  <button
+                    v-if="!(bastDoc.status === 'signed_archived' && bastDoc.scan_document_path)"
+                    class="btn btn-pdf btn-sm"
+                    @click="downloadBastPdf"
+                    :disabled="downloadingDocId === 'bast'"
+                    title="Unduh PDF Berita Acara"
+                  >
                     {{ downloadingDocId === 'bast' ? '...' : '⬇ PDF' }}
                   </button>
                 </div>
               </div>
               <div v-else-if="isBastEligible" class="doc-item" style="flex-direction:column;align-items:stretch;gap:0.5rem;">
                 <div>
-                  <p style="font-weight:700;font-size:0.875rem;">Berita Acara Serah Terima (BAST)</p>
+                  <p style="font-weight:700;font-size:0.875rem;">{{ bastCategoryMeta.shortTitle }}</p>
                   <p style="font-size:0.78rem;color:var(--text-muted);">
-                    {{ purchaseOrders.length > 0 ? 'Setelah pekerjaan/pengiriman selesai, terbitkan BAST.' : 'Siap dicetak untuk serah terima penyelesaian.' }}
+                    {{ canGenerateBast ? 'Isi rincian pengerjaan, realisasi biaya, &amp; foto hasil untuk menerbitkan BA sebelum mengunduh PDF resmi.' : 'Menunggu pengelola Sarpras mengisi dan menerbitkan Berita Acara sebelum PDF resmi dapat diunduh.' }}
                   </p>
                 </div>
-                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
-                  <button v-if="canGenerateBast" class="btn btn-primary btn-sm" @click="generateBast" :disabled="isGeneratingBast">
-                    {{ isGeneratingBast ? 'Membuat...' : 'Terbitkan BAST' }}
-                  </button>
-                  <button class="btn btn-pdf btn-sm" @click="downloadBastPdf" :disabled="downloadingDocId === 'bast'" title="Unduh Pratinjau PDF BAST">
-                    {{ downloadingDocId === 'bast' ? '...' : '⬇ PDF' }}
+                <div v-if="canGenerateBast" style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-start;">
+                  <button class="btn btn-primary btn-sm" @click="openBastModal('edit')">
+                    📝 Isi &amp; Terbitkan BA
                   </button>
                 </div>
               </div>
             </div>
           </div>
-        </div>
       </div>
     </div>
 
@@ -1110,29 +1180,244 @@
       @created="loadTicketDetail"
     />
 
-    <!-- Modal Upload Scan TTD (PO / BAST) -->
-    <div v-if="scanModal.show" class="photo-lightbox-overlay">
-      <div class="photo-lightbox-card" style="max-width:460px;">
-        <div class="photo-lightbox-head">
-          <span style="font-weight:700;font-size:0.95rem;">📤 Upload Scan TTD — {{ scanModal.label }}</span>
-          <button type="button" class="btn btn-ghost btn-sm" @click="scanModal.show = false">✕</button>
+    <!-- Modal Form Berita Acara (BA) -->
+    <BastFormModal
+      :show="showBastFormModal"
+      :ticket-id="ticket?.id"
+      :initial-mode="bastModalMode"
+      @close="showBastFormModal = false"
+      @saved="loadTicketDetail"
+      @photos-updated="loadTicketDetail"
+    />
+
+    <!-- Modal Upload Scan TTD (PO / BAST Seragam) -->
+    <UploadScanModal
+      v-bind="activeScanModalProps"
+      :loading="isUploadingScan"
+      @close="scanModal.show = false"
+      @submit="submitScanUpload"
+      @edit-ba="switchScanToEditBast"
+    />
+
+    <!-- Pop-Up Modal: SLO, Tracking Persetujuan & Riwayat Perubahan Tiket -->
+    <div
+      v-if="showMonitoringModal && ticket"
+      class="monitoring-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="monitoring-modal-title"
+    >
+      <div class="monitoring-modal-card">
+        <!-- Modal Header -->
+        <div class="monitoring-modal-head">
+          <div class="monitoring-modal-title-wrap">
+            <h2 id="monitoring-modal-title" class="monitoring-modal-title">📊 SLO, Tracking &amp; Riwayat Tiket</h2>
+            <p class="monitoring-modal-subtitle">
+              #{{ String(ticket.id).padStart(4, '0') }} · {{ ticket.title }}
+            </p>
+          </div>
+          <div class="monitoring-modal-head-right">
+            <span v-if="ticket.submitted_at" :class="['slo-status-pill', sloStatusClass]">{{ sloStatusLabel }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="closeMonitoringModal" aria-label="Tutup modal monitoring">✕ Tutup</button>
+          </div>
         </div>
-        <form @submit.prevent="submitScanUpload" style="padding:1.25rem;display:flex;flex-direction:column;gap:0.875rem;">
-          <div>
-            <label class="form-label">Berkas Scan (PDF / JPG / PNG, maks. 10 MB)</label>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-input" required @change="onScanFileChange" />
-          </div>
-          <div v-if="scanModal.type === 'bast'">
-            <label class="form-label">Realisasi Biaya Nota Riil (Rp)</label>
-            <input v-model.number="scanModal.actualCost" type="number" min="0" step="1000" class="form-input" placeholder="Opsional" />
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
-            <button type="button" class="btn btn-outline btn-sm" @click="scanModal.show = false" :disabled="isUploadingScan">Batal</button>
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="isUploadingScan || !scanModal.file">
-              {{ isUploadingScan ? 'Mengunggah...' : 'Simpan & Arsipkan' }}
-            </button>
-          </div>
-        </form>
+
+        <!-- Tab Navigation -->
+        <div class="monitoring-modal-tabs">
+          <button
+            type="button"
+            class="monitoring-tab-btn"
+            :class="{ active: monitoringTab === 'all' }"
+            @click="monitoringTab = 'all'"
+          >
+            Semua Bagian
+          </button>
+          <button
+            type="button"
+            class="monitoring-tab-btn"
+            :class="{ active: monitoringTab === 'tracking_slo' }"
+            @click="monitoringTab = 'tracking_slo'"
+          >
+            ⏱️ Tracking &amp; SLO
+          </button>
+          <button
+            type="button"
+            class="monitoring-tab-btn"
+            :class="{ active: monitoringTab === 'history' }"
+            @click="monitoringTab = 'history'"
+          >
+            <span>🕐 Riwayat Perubahan</span>
+            <span class="monitoring-tab-count">{{ timeline.length }}</span>
+          </button>
+        </div>
+
+        <!-- Modal Body (Scrollable) -->
+        <div class="monitoring-modal-body">
+          <!-- 1. Tracking Persetujuan -->
+          <section v-if="monitoringTab === 'all' || monitoringTab === 'tracking_slo'" class="monitoring-section">
+            <div class="monitoring-section-head">
+              <h3 class="monitoring-section-title">✅ Tracking Persetujuan</h3>
+              <span class="badge badge-info">{{ formatRouting(ticket.routing_path) }}</span>
+            </div>
+            <div class="approval-steps monitoring-approval-grid">
+              <!-- ASP Review -->
+              <div class="approval-step" :class="aspStepClass">
+                <div class="approval-step-icon">
+                  <svg v-if="ticket.asp_approval_status === 'approved'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <svg v-else-if="ticket.asp_approval_status === 'rejected'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <svg v-else-if="ticket.asp_approval_status === 'bypass'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span v-else style="font-size:0.7rem;font-weight:700;">ASP</span>
+                </div>
+                <div class="approval-step-info">
+                  <p class="approval-step-title">Review ASP Wilayah</p>
+                  <p class="approval-step-status">{{ formatApprovalStatus(ticket.asp_approval_status) }}</p>
+                  <p v-if="ticket.asp_approval_at" class="approval-step-date">{{ formatDate(ticket.asp_approval_at) }}</p>
+                  <p v-if="ticket.asp_notes" class="approval-step-notes">{{ ticket.asp_notes }}</p>
+                </div>
+              </div>
+
+              <!-- KD Approval -->
+              <div class="approval-step" :class="kdStepClass">
+                <div class="approval-step-icon">
+                  <svg v-if="ticket.kd_approval_status === 'approved'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  <svg v-else-if="ticket.kd_approval_status === 'rejected'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <span v-else style="font-size:0.7rem;font-weight:700;">KD</span>
+                </div>
+                <div class="approval-step-info">
+                  <p class="approval-step-title">Approval KD Sarpras</p>
+                  <p class="approval-step-status">{{ formatApprovalStatus(ticket.kd_approval_status) }}</p>
+                  <p v-if="ticket.kd_approval_at" class="approval-step-date">{{ formatDate(ticket.kd_approval_at) }}</p>
+                  <p v-if="ticket.kd_notes" class="approval-step-notes">{{ ticket.kd_notes }}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. SLO Tracking (Hand-Off Based) -->
+          <section v-if="monitoringTab === 'all' || monitoringTab === 'tracking_slo'" class="monitoring-section slo-tracking-card">
+            <div class="monitoring-section-head">
+              <h3 class="monitoring-section-title">⏱️ SLO Tracking</h3>
+              <span v-if="ticket.submitted_at" :class="['slo-status-pill', sloStatusClass]">{{ sloStatusLabel }}</span>
+            </div>
+            <div v-if="ticket.submitted_at" class="slo-body" style="padding:0;">
+              <div class="slo-row" v-if="sloMeta.stageLabel">
+                <span class="slo-lbl">Tangan / Tahap</span>
+                <span class="slo-val" :style="sloMeta.isRevision ? 'color:#6d28d9;' : ''">{{ sloMeta.stageLabel }}</span>
+              </div>
+              <div class="slo-row">
+                <span class="slo-lbl">Target Tahap Ini</span>
+                <span class="slo-val">{{ ticket.slo_target_hours ? `${formatHoursCompact(ticket.slo_target_hours)} (${ticket.slo_target_hours} Jam)` : '—' }}</span>
+              </div>
+              <div class="slo-row">
+                <span class="slo-lbl">Mulai Tangan Ini</span>
+                <span class="slo-val">{{ formatDatetime(ticket.slo_started_at || ticket.submitted_at) }}</span>
+              </div>
+              <div class="slo-row" v-if="ticket.slo_deadline_at && !ticket.kd_decision_at && ['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status)">
+                <span class="slo-lbl">Batas Waktu</span>
+                <span class="slo-val" :style="sloStatusClass === 'slo-breached' ? 'color:#dc2626;font-weight:700;' : (sloMeta.isRevision ? 'color:#6d28d9;font-weight:700;' : '')">
+                  {{ formatDatetime(ticket.slo_deadline_at) }}
+                  <span v-if="sloRemainingLabel" style="font-size:0.75rem;margin-left:0.35rem;font-weight:700;" :style="sloStatusClass === 'slo-breached' ? 'color:#dc2626;' : (sloMeta.isRevision ? 'color:#6d28d9;' : 'color:#15803d;')">
+                    ({{ sloRemainingLabel }})
+                  </span>
+                </span>
+              </div>
+              <div class="slo-row" v-if="ticket.kd_decision_at">
+                <span class="slo-lbl">Keputusan KD</span>
+                <span class="slo-val">{{ formatDatetime(ticket.kd_decision_at) }}</span>
+              </div>
+              <!-- Progress bar (untuk tiket yang belum final) -->
+              <div class="slo-progress-wrap" v-if="ticket.slo_target_hours && !ticket.kd_decision_at && ['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status)">
+                <div class="slo-progress-bar">
+                  <div
+                    class="slo-progress-fill"
+                    :style="{ width: sloProgressPct + '%', background: sloProgressColor }"
+                  ></div>
+                </div>
+                <span class="slo-progress-pct">{{ sloProgressPct }}%</span>
+              </div>
+              <!-- Final state -->
+              <div v-if="!['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status) && ticket.slo_status === 'met_sla'" class="slo-final slo-final-met">
+                ✅ Diselesaikan Tepat Waktu
+              </div>
+              <div v-else-if="!['submitted_to_asp','submitted_to_kd','revision_required'].includes(ticket.status) && ticket.slo_status === 'breached_sla'" class="slo-final slo-final-breach">
+                ⚠️ Melewati Batas SLO
+              </div>
+
+              <!-- Riwayat Clock Per Perpindahan Tangan -->
+              <div v-if="ticket.slo_stages && ticket.slo_stages.length > 0" class="slo-stages-box">
+                <div class="slo-stages-title">Riwayat Perpindahan Tangan</div>
+                <div v-for="st in ticket.slo_stages" :key="st.id" class="slo-stage-item">
+                  <div class="slo-stage-left">
+                    <span class="slo-stage-name">{{ formatStageName(st.stage_key) }}</span>
+                    <span class="slo-stage-meta">{{ st.holder_user?.name || st.holder_role }} • Target {{ formatHoursCompact(st.target_hours) }}</span>
+                  </div>
+                  <span
+                    class="slo-stage-pill"
+                    :class="st.outcome === 'active' ? 'pill-active' : (st.outcome === 'breached_sla' ? 'pill-breached' : 'pill-met')"
+                  >
+                    {{ st.outcome === 'active' ? 'Berjalan' : (st.outcome === 'breached_sla' ? '⚠ Terlewat' : '✓ Tepat') }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <p v-else class="monitoring-empty-note">Tiket ini belum memiliki catatan waktu SLO pengajuan.</p>
+          </section>
+
+          <!-- 3. Riwayat Perubahan & Aktivitas Tiket -->
+          <section v-if="monitoringTab === 'all' || monitoringTab === 'history'" class="monitoring-section">
+            <div class="monitoring-section-head">
+              <div>
+                <h3 class="monitoring-section-title">🕐 Riwayat Perubahan Tiket</h3>
+                <p class="monitoring-section-desc">Kronologi perubahan status &amp; aktivitas lintas peran</p>
+              </div>
+              <span v-if="timeline.length > 0" class="timeline-count-badge">{{ timeline.length }} Aktivitas</span>
+            </div>
+            <div v-if="timeline.length === 0" style="text-align:center;padding:1.25rem;color:var(--text-muted);">
+              <p>Belum ada riwayat perubahan tiket.</p>
+            </div>
+            <ol class="timeline" v-else>
+              <li v-for="log in timeline" :key="log.id" class="timeline-item">
+                <div class="timeline-dot" :class="actionColor(log.action)"></div>
+                <div class="timeline-content">
+                  <div class="timeline-top-row">
+                    <div class="timeline-actor-wrap">
+                      <span class="timeline-actor">{{ log.actor_name || log.user?.name || formatRoleName(log.role) }}</span>
+                      <span class="timeline-role-badge" :class="`role-badge--${log.actor_role || log.role}`">
+                        {{ log.actor_role_label || formatRoleName(log.role) }}
+                      </span>
+                    </div>
+                    <span class="timeline-date">{{ formatDate(log.created_at) }}</span>
+                  </div>
+
+                  <p class="timeline-action">{{ log.description }}</p>
+
+                  <div v-if="log.status_from || log.status_to" class="timeline-transition">
+                    <span v-if="log.status_from" class="timeline-status-chip chip-from">
+                      {{ formatTimelineStatus(log.status_from) }}
+                    </span>
+                    <span v-if="log.status_from && log.status_to" class="timeline-arrow">➔</span>
+                    <span v-if="log.status_to" class="timeline-status-chip chip-to">
+                      {{ formatTimelineStatus(log.status_to) }}
+                    </span>
+                  </div>
+
+                  <blockquote v-if="log.notes" class="timeline-notes">
+                    “{{ log.notes }}”
+                  </blockquote>
+
+                  <div v-if="log.slo_outcome" class="timeline-slo-row">
+                    <span :class="log.slo_outcome === 'breached_sla' ? 'timeline-slo-breached' : 'timeline-slo-met'">
+                      {{ log.slo_outcome === 'breached_sla' ? '⚠ Terlewat SLO' : '✓ Tepat Waktu SLO' }}
+                    </span>
+                    <span v-if="log.slo_stage_key" class="timeline-slo-stage">
+                      ({{ formatStageName(log.slo_stage_key) }})
+                    </span>
+                  </div>
+                </div>
+              </li>
+            </ol>
+          </section>
+        </div>
       </div>
     </div>
   </div>
@@ -1149,8 +1434,16 @@ import { canDeleteTicket } from '@/utils/ticketWorkflow';
 import { downloadApiFile } from '@/utils/downloadFile';
 import { computeSloMeta, formatHoursCompact, STAGE_LABELS } from '@/utils/sloFormat';
 import CreatePoModal from '@/components/CreatePoModal.vue';
+import BastFormModal from '@/components/BastFormModal.vue';
+import UploadScanModal from '@/components/UploadScanModal.vue';
 import RoomSelectorField from '@/components/RoomSelectorField.vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import {
+  getBastCategoryMeta,
+  formatBastStatusLabel,
+  buildPoScanModalProps,
+  buildBastScanModalProps,
+} from '@/utils/bastMeta';
 import api from '@/services/api';
 
 const urgencyRevisionOptions = [
@@ -1188,12 +1481,13 @@ const isLoading = ref(true);
 const isPdfLoading = ref(false);
 const isDeleting = ref(false);
 const downloadingDocId = ref(null);
-const isGeneratingBast = ref(false);
+const showBastFormModal = ref(false);
+const bastModalMode = ref('edit');
 const showCreatePoModal = ref(false);
 const issuingPoId = ref(null);
 const deletingPoId = ref(null);
 const isUploadingScan = ref(false);
-const scanModal = ref({ show: false, type: 'po', targetId: null, label: '', file: null, actualCost: null });
+const scanModal = ref({ show: false, type: 'po', targetId: null, po: null });
 const decisionNotes = ref('');
 const decisionError = ref('');
 const decisionNotesInput = ref(null);
@@ -1202,16 +1496,19 @@ const activeDecision = ref('');
 const isSubmittingRevision = ref(false);
 const isDeletingPhotoId = ref(null);
 const isUploadingRevisionPhotos = ref(false);
-const isUploadingHandoverPhotos = ref(false);
 const photoUrls = ref({});
 const photosLoaded = ref(false);
 const previewPhoto = ref(null);
+const showMonitoringModal = ref(false);
+const monitoringTab = ref('all');
+const revisionUnits = ref([]);
 const revisionForm = ref({
   title: '',
   urgency_level: 'sedang',
   room_id: null,
   is_custom_location: false,
   location_name: '',
+  target_unit_id: '',
   target_room_id: null,
   is_custom_target_location: false,
   target_location_name: '',
@@ -1228,14 +1525,81 @@ const revisionForm = ref({
   items: [],
 });
 
+const revisionTargetUnitOptions = computed(() =>
+  revisionUnits.value
+    .filter(u => !ticket.value || Number(u.id) !== Number(ticket.value.unit_id))
+    .map(u => ({
+      value: u.id,
+      label: u.name,
+      keywords: `${u.unit_code || ''} ${u.name}`,
+    }))
+);
+
+function onRevisionTargetUnitChange() {
+  revisionForm.value.target_room_id = null;
+  if (!revisionForm.value.is_custom_target_location) {
+    revisionForm.value.target_location_name = '';
+  }
+}
+
+async function loadRevisionUnits() {
+  try {
+    const res = await api.get('/master/units', { params: { per_page: 100 } });
+    revisionUnits.value = res.data?.data || res.data || [];
+  } catch {
+    revisionUnits.value = [];
+  }
+}
+
 const purchaseOrders = computed(() => ticket.value?.purchase_orders || ticket.value?.purchaseOrders || []);
 const bastDoc = computed(() => ticket.value?.bast_document || ticket.value?.bastDocument || null);
+const bastHasCustomDetails = computed(() =>
+  Boolean(bastDoc.value && (bastDoc.value.location_override || (Array.isArray(bastDoc.value.items_snapshot) && bastDoc.value.items_snapshot.length > 0)))
+);
+const targetRoomObj = computed(() => ticket.value?.target_room || ticket.value?.targetRoom || null);
+const preventiveMeta = computed(() => ticket.value?.preventive_schedule || ticket.value?.preventiveSchedule || null);
+const showItemIdentityRows = computed(() => {
+  const t = ticket.value;
+  if (!t) return false;
+  return Boolean(
+    t.item_name ||
+    t.target_object_category === 'barang_inventaris' ||
+    (t.inventory_code && t.inventory_code !== '-') ||
+    t.procedure_type === 'pemeliharaan'
+  );
+});
+const causeFieldLabel = computed(() => ({
+  perbaikan: 'Akar Masalah / Uraian Kerusakan',
+  pengadaan: 'Justifikasi / Urgensi Kebutuhan',
+  mutasi: 'Alasan Pemindahan',
+  pemutihan: 'Alasan Pemutihan / Kondisi Aset',
+  pemeliharaan: 'Alasan Perawatan / Gejala',
+}[ticket.value?.procedure_type] || 'Deskripsi / Justifikasi'));
+
+const formatDisposalAction = (act) => ({
+  dimusnahkan: '🗑️ Dimusnahkan / Dibuang',
+  dijual: '💰 Dijual / Dilelang',
+  dialihkan_disumbangkan: '🤝 Dialihkan / Disumbangkan',
+}[act] || (act ? act.replace(/_/g, ' ') : '—'));
+
+const formatConditionLabel = (c) => ({
+  baik: 'Baik',
+  rusak_ringan: 'Rusak Ringan',
+  rusak_berat: 'Rusak Berat',
+  afkir: 'Afkir',
+}[c] || (c ? c.replace(/_/g, ' ') : '—'));
+const bastCategoryMeta = computed(() => getBastCategoryMeta(ticket.value?.procedure_type));
 const isBastEligible = computed(() =>
   ['approved', 'in_progress', 'completed', 'signed_archived'].includes(ticket.value?.status)
 );
 const canGenerateBast = computed(() =>
   ['superadmin', 'asp_wilayah', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role)
 );
+function openBastModal(mode = 'edit') {
+  bastModalMode.value = mode;
+  showBastFormModal.value = true;
+}
+
 const canCreatePoForTicket = computed(() =>
   ['superadmin', 'asp_wilayah', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role) &&
   ['approved', 'in_progress'].includes(ticket.value?.status)
@@ -1274,33 +1638,17 @@ const canApproveKd = computed(() => {
 const canSubmitRevision = computed(() => {
   if (!ticket.value || ticket.value.status !== 'revision_required') return false;
   const role = authStore.user?.role;
-  if (['kepsek', 'dept_ygpkb'].includes(role)) {
+  if (role === 'kepsek') {
     return Number(ticket.value.unit_id) === Number(authStore.user?.unit_id) ||
            Number(ticket.value.user_id) === Number(authStore.user?.id);
+  }
+  if (role === 'dept_ygpkb') {
+    return Number(ticket.value.user_id) === Number(authStore.user?.id);
   }
   if (role === 'asp_wilayah') {
     return Number(ticket.value.user_id) === Number(authStore.user?.id);
   }
   return ['superadmin', 'admin_sarpras'].includes(role);
-});
-
-const canUploadHandoverPhoto = computed(() => {
-  if (!ticket.value || !authStore.user) return false;
-  const statusOk = ['approved', 'in_progress', 'completed', 'signed_archived'].includes(ticket.value.status);
-  if (!statusOk) return false;
-  const role = authStore.user.role;
-  if (['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(role)) return true;
-  if (role === 'asp_wilayah') {
-    const userTerritory = authStore.user?.asp_territory;
-    const ticketTerritory = ticket.value?.unit?.asp_territory;
-    if (!userTerritory || !ticketTerritory) return true;
-    return userTerritory === ticketTerritory || Number(ticket.value.user_id) === Number(authStore.user.id);
-  }
-  if (['kepsek', 'dept_ygpkb'].includes(role)) {
-    return Number(ticket.value.unit_id) === Number(authStore.user.unit_id) ||
-           Number(ticket.value.user_id) === Number(authStore.user.id);
-  }
-  return false;
 });
 
 function isAfterPhoto(photo) {
@@ -1384,8 +1732,8 @@ const photoSectionLabels = computed(() => {
 });
 
 function canDeletePhoto(photo) {
-  if (canSubmitRevision.value && !isAfterPhoto(photo)) return true;
-  if (canUploadHandoverPhoto.value && isAfterPhoto(photo)) return true;
+  if (isAfterPhoto(photo)) return false;
+  if (canSubmitRevision.value) return true;
   return ['superadmin', 'admin_sarpras'].includes(authStore.user?.role);
 }
 
@@ -1491,6 +1839,7 @@ function syncRevisionForm(t) {
     room_id: t.room_id || null,
     is_custom_location: t.room_id ? false : Boolean(t.is_custom_location || t.location_name),
     location_name: t.location_name || '',
+    target_unit_id: t.target_unit_id || '',
     target_room_id: t.target_room_id || null,
     is_custom_target_location: t.target_room_id ? false : Boolean(t.is_custom_target_location || t.target_location_name),
     target_location_name: t.target_location_name || '',
@@ -1593,6 +1942,9 @@ async function loadTicketDetail() {
   try {
     ticket.value = await ticketStore.fetchTicket(id);
     syncRevisionForm(ticket.value);
+    if (ticket.value?.status === 'revision_required' && ticket.value?.procedure_type === 'mutasi' && revisionUnits.value.length === 0) {
+      loadRevisionUnits();
+    }
     timeline.value = await ticketStore.fetchAuditTimeline(id);
     await loadPhotoBlobs(ticket.value);
   } catch {
@@ -1601,6 +1953,20 @@ async function loadTicketDetail() {
     isLoading.value = false;
   }
 }
+
+function openMonitoringModal(tab = 'all') {
+  monitoringTab.value = tab;
+  showMonitoringModal.value = true;
+}
+
+function closeMonitoringModal() {
+  showMonitoringModal.value = false;
+}
+
+watch(() => route.params.id, () => {
+  showMonitoringModal.value = false;
+  monitoringTab.value = 'all';
+});
 
 let sloTickTimer = null;
 onMounted(() => {
@@ -1707,13 +2073,33 @@ async function handleSubmitRevision() {
       action_plan: revisionForm.value.action_plan,
       estimated_cost: ['pemutihan', 'mutasi'].includes(ticket.value?.procedure_type) ? 0 : revisionForm.value.estimated_cost,
       target_object_category: revisionForm.value.target_object_category,
-      item_name: revisionForm.value.item_name,
-      inventory_code: revisionForm.value.inventory_code,
+      item_name: ticket.value?.procedure_type === 'perbaikan' && revisionForm.value.target_object_category !== 'barang_inventaris'
+        ? null
+        : revisionForm.value.item_name,
+      inventory_code: ticket.value?.procedure_type === 'perbaikan' && revisionForm.value.target_object_category !== 'barang_inventaris'
+        ? '-'
+        : revisionForm.value.inventory_code,
       disposal_action: revisionForm.value.disposal_action,
       disposal_destination_or_notes: revisionForm.value.disposal_destination_or_notes,
       estimated_salvage_value: revisionForm.value.disposal_action === 'dijual' ? (Number(revisionForm.value.estimated_salvage_value) || 0) : 0,
     };
     if (ticket.value?.procedure_type === 'mutasi') {
+      if (!revisionForm.value.target_unit_id) {
+        toast.error('Unit tujuan mutasi wajib dipilih.');
+        isSubmittingRevision.value = false;
+        return;
+      }
+      if (!revisionForm.value.is_custom_target_location && !revisionForm.value.target_room_id) {
+        toast.error('Silakan pilih Ruangan Tujuan Terdaftar atau aktifkan opsi Di Luar Terdaftar.');
+        isSubmittingRevision.value = false;
+        return;
+      }
+      if (revisionForm.value.is_custom_target_location && !revisionForm.value.target_location_name?.trim()) {
+        toast.error('Nama ruangan/lokasi tujuan wajib diisi.');
+        isSubmittingRevision.value = false;
+        return;
+      }
+      payload.target_unit_id = Number(revisionForm.value.target_unit_id);
       payload.target_room_id = revisionForm.value.is_custom_target_location ? null : (revisionForm.value.target_room_id || null);
       payload.is_custom_target_location = Boolean(revisionForm.value.is_custom_target_location);
       payload.target_location_name = revisionForm.value.target_location_name;
@@ -1816,46 +2202,6 @@ async function handleUploadRevisionPhotos(event) {
   }
 }
 
-async function handleUploadHandoverPhotos(event) {
-  const files = event.target.files;
-  if (!files || files.length === 0 || !ticket.value?.id) return;
-
-  const currentCount = afterPhotos.value?.length || 0;
-  if (currentCount + files.length > 5) {
-    toast.error(`Maksimal 5 foto untuk tahap serah terima (BAST). Saat ini sudah ada ${currentCount} foto.`);
-    event.target.value = '';
-    return;
-  }
-
-  isUploadingHandoverPhotos.value = true;
-  try {
-    const formData = new FormData();
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(`Ukuran file "${file.name}" melebihi 5 MB.`);
-        isUploadingHandoverPhotos.value = false;
-        event.target.value = '';
-        return;
-      }
-      formData.append(`photos[${i}]`, file);
-    }
-    formData.append('photo_type', 'photo_after');
-
-    const res = await api.post(`/tickets/${ticket.value.id}/photos`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-
-    toast.success(res?.message || 'Foto serah terima fisik berhasil diunggah.');
-    await loadTicketDetail();
-  } catch (err) {
-    toast.error(err?.message || err?.response?.data?.message || 'Gagal mengunggah foto serah terima.');
-  } finally {
-    isUploadingHandoverPhotos.value = false;
-    event.target.value = '';
-  }
-}
-
 async function downloadPdf() {
   if (!ticket.value) return;
   isPdfLoading.value = true;
@@ -1884,6 +2230,20 @@ async function downloadPoPdf(po) {
   }
 }
 
+async function downloadPoScan(po) {
+  if (!po?.scan_document_path) return;
+  downloadingDocId.value = `po-scan-${po.id}`;
+  try {
+    const ext = po.scan_document_path.split('.').pop() || 'pdf';
+    const baseName = (po.po_number || `PO-${String(po.id).padStart(4, '0')}`).replace(/[/\\]+/g, '-');
+    await downloadApiFile(`/purchase-orders/${po.id}/scan`, {}, `SCAN-${baseName}.${ext}`);
+  } catch (err) {
+    toast.error(err.message || 'Gagal mengunduh berkas scan PO.');
+  } finally {
+    downloadingDocId.value = null;
+  }
+}
+
 async function downloadBastPdf() {
   if (!ticket.value) return;
   downloadingDocId.value = 'bast';
@@ -1901,17 +2261,21 @@ async function downloadBastPdf() {
   }
 }
 
-async function generateBast() {
-  if (!ticket.value) return;
-  isGeneratingBast.value = true;
+async function downloadBastScan() {
+  if (!ticket.value || !bastDoc.value?.scan_document_path) return;
+  downloadingDocId.value = 'bast-scan';
   try {
-    await api.post('/bast-documents/generate', { ticket_id: ticket.value.id });
-    toast.success('Dokumen BAST berhasil diterbitkan.');
-    await loadTicketDetail();
+    const ext = bastDoc.value.scan_document_path.split('.').pop() || 'pdf';
+    const type = (bastDoc.value.bast_type || ticket.value.procedure_type || 'DOKUMEN').toUpperCase();
+    await downloadApiFile(
+      `/bast-documents/${ticket.value.id}/scan`,
+      {},
+      `SCAN-BAST-${type}-Tiket-${String(ticket.value.id).padStart(4, '0')}.${ext}`
+    );
   } catch (err) {
-    toast.error(err?.response?.data?.message || err?.message || 'Gagal menerbitkan BAST.');
+    toast.error(err.message || 'Gagal mengunduh berkas scan BAST.');
   } finally {
-    isGeneratingBast.value = false;
+    downloadingDocId.value = null;
   }
 }
 
@@ -1952,30 +2316,37 @@ async function deleteDraftPo(po) {
   }
 }
 
+const activeScanModalProps = computed(() => {
+  if (!scanModal.value.show) return { show: false };
+  if (scanModal.value.type === 'po') {
+    return buildPoScanModalProps(scanModal.value.po, ticket.value);
+  }
+  return {
+    ...buildBastScanModalProps(bastDoc.value, ticket.value, purchaseOrders.value),
+    showEditBaButton: canGenerateBast.value,
+  };
+});
+
+function switchScanToEditBast() {
+  scanModal.value.show = false;
+  openBastModal('edit');
+}
+
 function openScanModal(type, item) {
   scanModal.value = {
     show: true,
     type,
     targetId: type === 'po' ? item.id : ticket.value?.id,
-    label: type === 'po' ? (item.po_number || `PO #${item.id}`) : `BAST Tiket #${ticket.value?.id}`,
-    file: null,
-    actualCost: type === 'bast' ? Number(item.actual_cost || ticket.value?.actual_cost || ticket.value?.estimated_cost || 0) : null,
+    po: type === 'po' ? item : null,
   };
 }
 
-function onScanFileChange(e) {
-  scanModal.value.file = e.target.files?.[0] || null;
-}
-
-async function submitScanUpload() {
-  if (!scanModal.value.file || !scanModal.value.targetId) return;
+async function submitScanUpload(file) {
+  if (!file || !scanModal.value.targetId) return;
   isUploadingScan.value = true;
   try {
     const formData = new FormData();
-    formData.append('scan', scanModal.value.file);
-    if (scanModal.value.type === 'bast' && scanModal.value.actualCost != null) {
-      formData.append('actual_cost', String(scanModal.value.actualCost));
-    }
+    formData.append('scan', file);
     const endpoint = scanModal.value.type === 'po'
       ? `/purchase-orders/${scanModal.value.targetId}/upload-scan`
       : `/bast-documents/${scanModal.value.targetId}/upload-scan`;
@@ -2010,6 +2381,7 @@ const itemsTableTitle = computed(() => {
 });
 
 const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+const formatDateOnly = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' }) : '—';
 const formatDatetime = (d) => d ? new Date(d).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
 
 // ── SLO Computed ──
@@ -2077,19 +2449,84 @@ const kdStepClass = computed(() => {
 </script>
 
 <style scoped>
-.detail-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 1.25rem;
+.detail-header-top {
+  display: flex;
   align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
 }
-.detail-col {
+.detail-header-main {
+  min-width: 0;
+  flex: 1;
+}
+.detail-header-status {
+  text-align: right;
+  flex-shrink: 0;
+}
+.detail-status-label,
+.detail-routing-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+.detail-status-label {
+  display: block;
+  margin-bottom: 0.375rem;
+}
+.detail-routing-label::after {
+  content: ':';
+}
+.detail-status-badge {
+  font-size: 0.875rem;
+  padding: 0.375rem 1rem;
+}
+.header-routing-bar {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.header-routing-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.header-monitoring-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.btn-monitoring-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+}
+.monitoring-count-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.detail-single-col {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
   min-width: 0;
 }
-@media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
 
 /* Detail list */
 .detail-list { display: flex; flex-direction: column; gap: 0.875rem; }
@@ -2097,6 +2534,76 @@ const kdStepClass = computed(() => {
 .detail-row dt { font-weight: 600; color: var(--text-muted); }
 .detail-row dd { color: var(--text-primary); }
 @media (max-width: 500px) { .detail-row { grid-template-columns: 1fr; } }
+
+.inv-code-pill {
+  display: inline-block;
+  font-family: monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: rgba(26, 58, 107, 0.08);
+  padding: 0.14rem 0.48rem;
+  border-radius: 5px;
+}
+
+.detail-items-mobile { display: none; }
+.bast-sync-card { border-color: rgba(26, 58, 107, 0.25); }
+.bast-sync-loc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.75rem;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+@media (max-width: 640px) {
+  .detail-items-desktop { display: none; }
+  .detail-items-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .detail-item-card {
+    background: var(--bg-page);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 0.7rem 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+    font-size: 0.8rem;
+  }
+  .dic-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+  .dic-title { font-size: 0.84rem; color: var(--text-primary); line-height: 1.3; }
+  .dic-meta,
+  .dic-price-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3rem 0.65rem;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+  }
+  .dic-notes { font-size: 0.74rem; color: var(--text-muted); margin: 0; }
+  .dic-total-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 0.75rem;
+    background: rgba(26, 58, 107, 0.06);
+    border-radius: var(--radius-md);
+    font-size: 0.84rem;
+    color: var(--color-primary);
+  }
+}
 
 /* Foto Awal di dalam Informasi Tiket */
 .detail-row-photos { align-items: start; }
@@ -2206,6 +2713,156 @@ const kdStepClass = computed(() => {
   background: var(--bg-page);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
+}
+
+/* Monitoring Pop-Up Modal */
+.monitoring-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.monitoring-modal-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  width: 100%;
+  max-width: 820px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+.monitoring-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+.monitoring-modal-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.monitoring-modal-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.monitoring-modal-subtitle {
+  margin: 0.2rem 0 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.monitoring-modal-head-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.monitoring-modal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--bg-page);
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+.monitoring-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.monitoring-tab-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+.monitoring-tab-btn.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+.monitoring-tab-count {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.14);
+  color: inherit;
+}
+.monitoring-tab-btn.active .monitoring-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+.monitoring-modal-body {
+  padding: 1.1rem 1.25rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background: var(--bg-page);
+}
+.monitoring-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 10px);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.monitoring-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.monitoring-section-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.monitoring-section-desc {
+  margin: 0.15rem 0 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.monitoring-approval-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.monitoring-empty-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
 }
 .timeline-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.28rem; }
 .timeline-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; }
@@ -2351,10 +3008,76 @@ const kdStepClass = computed(() => {
   grid-template-columns: repeat(2, 1fr);
   gap: 0.75rem;
 }
+@media (max-width: 768px) {
+  .detail-header-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .detail-header-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--border-color);
+  }
+  .detail-status-label {
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+  .detail-routing-label::after {
+    content: '';
+  }
+  .detail-status-badge {
+    font-size: 0.8rem;
+    padding: 0.3rem 0.85rem;
+  }
+  .header-routing-bar {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+  .header-routing-left {
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .header-monitoring-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+  .header-monitoring-actions .slo-status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 0.38rem 0.75rem;
+  }
+  .btn-monitoring-trigger {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 640px) {
   .revision-grid { grid-template-columns: 1fr; }
   .decision-actions .btn { width: 100%; justify-content: center; }
   .photo-lightbox-head { padding: 0.75rem 1rem; flex-wrap: wrap; }
+  .monitoring-modal-overlay { padding: 0.5rem; }
+  .monitoring-modal-card { max-height: 94vh; }
+  .monitoring-modal-head { padding: 0.85rem 1rem; flex-wrap: wrap; }
+  .monitoring-modal-tabs { padding: 0.55rem 1rem; }
+  .monitoring-modal-body { padding: 0.85rem 1rem; }
+  .monitoring-approval-grid { grid-template-columns: 1fr; }
 }
 
 /* ── REVISION ITEMS SECTION ── */
@@ -2685,4 +3408,15 @@ const kdStepClass = computed(() => {
 .slo-stage-pill.pill-active   { background: #dbeafe; color: #1e40af; }
 .slo-stage-pill.pill-met      { background: #dcfce7; color: #15803d; }
 .slo-stage-pill.pill-breached { background: #fee2e2; color: #991b1b; }
+
+.bast-photo-view-note {
+  margin: 0.7rem 0 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--bg-page);
+  border: 1px dashed var(--border-color);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
 </style>

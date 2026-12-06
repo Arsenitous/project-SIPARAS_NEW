@@ -26,18 +26,24 @@ class PreventiveScheduleController extends Controller
     public function index(Request $request)
     {
         $user  = $request->user();
+        if ($user->role === 'dept_ygpkb') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Jadwal Pemeliharaan Preventif ditangani langsung oleh Divisi Sarpras.',
+            ], 403);
+        }
+
         $query = PreventiveSchedule::with([
             'unit',
-            'room:id,unit_id,area_category,origin_location,name,floor_level',
-            'defaultVendor',
+            'room:id,unit_id,area_category,name,floor_level',
         ]);
 
         // Role-based data isolation
         match ($user->role) {
-            'kepsek', 'dept_ygpkb' => $query->where('unit_id', $user->unit_id),
-            'asp_wilayah'          => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
-            'koordinator_ski'      => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
-            default                => null,
+            'kepsek'          => $query->where('unit_id', $user->unit_id),
+            'asp_wilayah'     => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski' => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
+            default           => null,
         };
 
         if ($request->filled('unit_id') && $request->unit_id !== 'semua') {
@@ -48,8 +54,7 @@ class PreventiveScheduleController extends Controller
             $q = trim($request->q);
             $query->where(function($sub) use ($q) {
                 $sub->where('facility_name', 'like', "%{$q}%")
-                    ->orWhere('location_name', 'like', "%{$q}%")
-                    ->orWhere('inventory_code', 'like', "%{$q}%");
+                    ->orWhere('location_name', 'like', "%{$q}%");
             });
         }
 
@@ -95,14 +100,10 @@ class PreventiveScheduleController extends Controller
                 'facility_name'     => $s->facility_name,
                 'quantity'          => $s->quantity ?? 1,
                 'unit_metric'       => $s->unit_metric ?? 'Unit',
-                'estimated_cost'    => (float) ($s->estimated_cost ?? 0),
                 'service_scope'     => $s->service_scope,
-                'inventory_code'    => $s->inventory_code,
                 'frequency_months'  => $s->frequency_months,
                 'last_service_date' => $s->last_service_date ? $s->last_service_date->format('Y-m-d') : null,
                 'next_due_date'     => $s->next_due_date ? $s->next_due_date->format('Y-m-d') : null,
-                'default_vendor_id' => $s->default_vendor_id,
-                'default_vendor'    => $s->defaultVendor,
                 'is_active'         => $s->is_active,
                 'days_remaining'    => $diffDays,
                 'status_indicator'  => $statusIndicator,
@@ -121,17 +122,14 @@ class PreventiveScheduleController extends Controller
             $filtered = $processed->values();
         }
 
-        $totalProjectedCost = (float) $allSchedules->sum('estimated_cost');
-
         return response()->json([
             'success' => true,
             'data'    => $filtered,
             'summary' => [
-                'total'                => $allSchedules->count(),
-                'safe'                 => $safeCount,
-                'due'                  => $dueCount,
-                'overdue'              => $overdueCount,
-                'total_projected_cost' => $totalProjectedCost,
+                'total'   => $allSchedules->count(),
+                'safe'    => $safeCount,
+                'due'     => $dueCount,
+                'overdue' => $overdueCount,
             ]
         ]);
     }
@@ -152,12 +150,9 @@ class PreventiveScheduleController extends Controller
             'facility_name'         => 'required_without:items|string|max:150',
             'quantity'              => 'required_without:items|integer|min:1',
             'unit_metric'           => 'nullable|string|max:30',
-            'estimated_cost'        => 'nullable|numeric|min:0',
             'service_scope'         => 'nullable|string|max:1000',
-            'inventory_code'        => 'nullable|string|max:80',
             'frequency_months'      => 'required|integer|min:1|max:12',
             'last_service_date'     => 'required|date',
-            'default_vendor_id'     => 'nullable|exists:vendors,id',
         ], [
             'frequency_months.required'           => 'Interval servis rutin wajib diisi.',
             'frequency_months.integer'            => 'Interval servis harus berupa angka bulat bulan.',
@@ -204,12 +199,9 @@ class PreventiveScheduleController extends Controller
                     'facility_name'      => trim((string) $row['facility_name']),
                     'quantity'           => max(1, (int) ($row['quantity'] ?? 1)),
                     'unit_metric'        => !empty($row['unit_metric']) ? (string) $row['unit_metric'] : 'Unit',
-                    'estimated_cost'     => max(0, (float) $request->input('estimated_cost', 0)),
                     'service_scope'      => $request->input('service_scope'),
-                    'inventory_code'     => $request->input('inventory_code') ?: '-',
                     'frequency_months'   => (int) $request->frequency_months,
                     'last_service_date'  => $request->last_service_date,
-                    'default_vendor_id'  => $request->default_vendor_id ?: null,
                     'is_active'          => true,
                 ]);
 
@@ -223,7 +215,7 @@ class PreventiveScheduleController extends Controller
                     'new_values'  => $schedule->toArray(),
                 ], $request);
 
-                $list[] = $schedule->fresh(['unit', 'room', 'defaultVendor']);
+                $list[] = $schedule->fresh(['unit', 'room']);
             }
             return $list;
         });
@@ -257,12 +249,9 @@ class PreventiveScheduleController extends Controller
             'location_name'      => 'nullable|string|max:150',
             'quantity'           => 'required|integer|min:1',
             'unit_metric'        => 'nullable|string|max:30',
-            'estimated_cost'     => 'nullable|numeric|min:0',
             'service_scope'      => 'nullable|string|max:1000',
-            'inventory_code'     => 'nullable|string|max:80',
             'frequency_months'   => 'required|integer|min:1|max:12',
             'last_service_date'  => 'required|date',
-            'default_vendor_id'  => 'nullable|exists:vendors,id',
         ], [
             'frequency_months.required' => 'Interval servis rutin wajib diisi.',
             'frequency_months.integer'  => 'Interval servis harus berupa angka bulat bulan.',
@@ -295,12 +284,9 @@ class PreventiveScheduleController extends Controller
             'location_name'      => $loc['location_name'],
             'quantity'           => max(1, (int) $request->input('quantity', 1)),
             'unit_metric'        => $request->input('unit_metric', 'Unit') ?: 'Unit',
-            'estimated_cost'     => max(0, (float) $request->input('estimated_cost', 0)),
             'service_scope'      => $request->input('service_scope'),
-            'inventory_code'     => $request->inventory_code ?: '-',
             'frequency_months'   => $request->frequency_months,
             'last_service_date'  => $request->last_service_date,
-            'default_vendor_id'  => $request->default_vendor_id ?: null,
             'is_active'          => $request->boolean('is_active', true),
         ]);
 
@@ -318,7 +304,7 @@ class PreventiveScheduleController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Jadwal servis preventif berhasil diperbarui.',
-            'data'    => $schedule->fresh(['unit', 'room', 'defaultVendor']),
+            'data'    => $schedule->fresh(['unit', 'room']),
         ]);
     }
 
@@ -374,7 +360,6 @@ class PreventiveScheduleController extends Controller
         $isOverdue = $schedule->next_due_date && Carbon::parse($schedule->next_due_date)->isPast();
         $qtyLabel = ($schedule->quantity && $schedule->quantity > 0) ? " ({$schedule->quantity} {$schedule->unit_metric})" : "";
         $actionPlan = $schedule->service_scope ?: "Pembersihan menyeluruh, pengecekan fungsi kerja komponen utama, dan servis perawatan berkala.";
-        $estimatedCost = (float) ($schedule->estimated_cost ?? 0);
 
         $ticket = Ticket::create([
             'user_id'                => $user->id,
@@ -390,12 +375,12 @@ class PreventiveScheduleController extends Controller
             'asp_approval_status'    => $routing['asp_approval_status'],
             'kd_approval_status'     => $routing['kd_approval_status'],
             'item_name'              => $schedule->facility_name,
-            'inventory_code'         => $schedule->inventory_code ?: '-',
+            'inventory_code'         => '-',
             'title'                  => "Servis Rutin Berkala — {$schedule->facility_name}{$qtyLabel}",
             'urgency_level'          => $isOverdue ? 'tinggi_darurat' : 'sedang',
             'problem_cause'          => "Jadwal servis preventif rutin ({$schedule->frequency_months} bulanan) telah jatuh tempo pada tanggal " . ($schedule->next_due_date ? Carbon::parse($schedule->next_due_date)->format('d M Y') : 'hari ini') . ". Perlu perawatan berkala untuk menjaga performa fasilitas.",
             'action_plan'            => $actionPlan,
-            'estimated_cost'         => $estimatedCost,
+            'estimated_cost'         => 0,
         ]);
 
         // Inisialisasi target SLO tangan pertama & kirim notifikasi pergerakan

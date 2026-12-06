@@ -419,11 +419,11 @@
     <td class="info-value">{{ $ticket->user?->name ?? '—' }} ({{ $roleLabels[$ticket->user?->role] ?? str_replace('_',' ',$ticket->user?->role) }})</td>
   </tr>
   <tr>
-    <td class="info-label">Unit / Sekolah</td>
+    <td class="info-label">{{ $ticket->procedure_type === 'mutasi' ? 'Unit Kerja Asal' : 'Unit / Sekolah' }}</td>
     <td class="info-value">{{ $ticket->unit?->name ?? '—' }}</td>
   </tr>
   <tr>
-    <td class="info-label">Ruangan / Lokasi</td>
+    <td class="info-label">{{ $ticket->procedure_type === 'mutasi' ? 'Ruangan / Lokasi Asal' : 'Ruangan / Lokasi' }}</td>
     <td class="info-value">
       {{ $ticket->location_name ?? '—' }}
       @if($ticket->room)
@@ -440,57 +440,107 @@
     <td class="info-label">Tanggal Ajukan</td>
     <td class="info-value">{{ $createdAt }}</td>
   </tr>
-  @if($ticket->item_name)
+  @if($ticket->procedure_type === 'perbaikan' && $ticket->target_object_category)
+  <tr>
+    <td class="info-label">Kategori Objek</td>
+    <td class="info-value">{{ $ticket->target_object_category === 'barang_inventaris' ? 'Barang Inventaris / Alat' : 'Fasilitas / Bangunan Ruangan' }}</td>
+  </tr>
+  @endif
+  @if($ticket->item_name || $ticket->target_object_category === 'barang_inventaris' || ($ticket->inventory_code && $ticket->inventory_code !== '-') || $ticket->procedure_type === 'pemeliharaan')
   <tr>
     <td class="info-label">{{ $ticket->procedure_type === 'pemeliharaan' ? 'Fasilitas / Mesin' : 'Nama Barang' }}</td>
+    <td class="info-value">{{ $ticket->item_name ?: '—' }}</td>
+  </tr>
+  <tr>
+    <td class="info-label">Kode Inventaris / Label</td>
+    <td class="info-value">{{ ($ticket->inventory_code && $ticket->inventory_code !== '-') ? $ticket->inventory_code : '—' }}</td>
+  </tr>
+  @endif
+  @if($ticket->procedure_type === 'pemeliharaan' && $ticket->preventiveSchedule)
+  <tr>
+    <td class="info-label">Jadwal Preventif</td>
     <td class="info-value">
-      {{ $ticket->item_name }}
-      @if($ticket->inventory_code && $ticket->inventory_code !== '-')
-        ({{ $ticket->inventory_code }})
+      Rutin Setiap {{ $ticket->preventiveSchedule->frequency_months }} Bulan
+      @if($ticket->preventiveSchedule->quantity)
+        · {{ $ticket->preventiveSchedule->quantity }} {{ $ticket->preventiveSchedule->unit_metric ?? 'Unit' }}
       @endif
     </td>
   </tr>
   @endif
   @if($ticket->problem_cause)
+  @php
+    $causeLabel = match($ticket->procedure_type) {
+      'perbaikan'    => 'Akar Masalah / Kerusakan',
+      'pengadaan'    => 'Justifikasi / Urgensi',
+      'mutasi'       => 'Alasan Pemindahan',
+      'pemutihan'    => 'Alasan Pemutihan / Kondisi',
+      'pemeliharaan' => 'Alasan Perawatan / Gejala',
+      default        => 'Uraian / Justifikasi',
+    };
+  @endphp
   <tr>
-    <td class="info-label">{{ $ticket->procedure_type === 'pemeliharaan' ? 'Alasan Perawatan / Gejala' : 'Uraian / Justifikasi' }}</td>
+    <td class="info-label">{{ $causeLabel }}</td>
     <td class="info-value">{{ $ticket->problem_cause }}</td>
   </tr>
   @endif
   @if($ticket->procedure_type === 'perbaikan' || $ticket->procedure_type === 'pemeliharaan' || $ticket->action_plan)
   <tr>
     <td class="info-label">{{ $ticket->procedure_type === 'pemeliharaan' ? 'Rencana Tindakan Servis' : 'Rencana Pengerjaan' }}</td>
-    <td class="info-value">{{ $ticket->action_plan ?: '-' }}</td>
+    <td class="info-value">{{ $ticket->action_plan ?: '—' }}</td>
   </tr>
   @endif
   @if($ticket->procedure_type === 'mutasi')
   <tr>
-    <td class="info-label">Unit & Lokasi Tujuan</td>
-    <td class="info-value">{{ $ticket->targetUnit->name ?? '-' }} — {{ $ticket->target_location_name ?? '-' }}</td>
+    <td class="info-label">Unit Kerja Tujuan</td>
+    <td class="info-value">{{ $ticket->targetUnit->name ?? '—' }}</td>
+  </tr>
+  <tr>
+    <td class="info-label">Ruangan / Lokasi Tujuan</td>
+    <td class="info-value">
+      {{ $ticket->targetRoom->name ?? ($ticket->target_location_name ?? '—') }}
+      @if($ticket->targetRoom)
+        ({{ $ticket->targetRoom->area_category === 'area_luar' ? 'Area Luar' : 'Ruangan' }}{{ $ticket->targetRoom->floor_level ? ' · ' . $ticket->targetRoom->floor_level : '' }})
+      @elseif($ticket->is_custom_target_location)
+        (Lokasi Lain-lain)
+      @endif
+    </td>
   </tr>
   @endif
   @if($ticket->procedure_type === 'pemutihan')
+  @php
+    $disposalActionLabel = match($ticket->disposal_action) {
+      'dimusnahkan'            => 'Dimusnahkan / Dibuang',
+      'dijual'                 => 'Dijual / Dilelang',
+      'dialihkan_disumbangkan' => 'Dialihkan / Disumbangkan',
+      default                  => ucfirst(str_replace('_', ' ', $ticket->disposal_action ?? '—')),
+    };
+    $disposalNoteLabel = match($ticket->disposal_action) {
+      'dialihkan_disumbangkan' => 'Penerima Sumbangan / Hibah',
+      'dijual'                 => 'Calon Pembeli / Lelang',
+      default                  => 'Lokasi / Keterangan Pemusnahan',
+    };
+  @endphp
   <tr>
     <td class="info-label">Tindakan Disposal</td>
-    <td class="info-value">{{ ucfirst(str_replace('_', ' ', $ticket->disposal_action ?? '-')) }}</td>
+    <td class="info-value">{{ $disposalActionLabel }}</td>
   </tr>
-  @if($ticket->estimated_salvage_value > 0)
+  @if($ticket->disposal_action === 'dijual')
   <tr>
     <td class="info-label">Estimasi Nilai Sisa</td>
-    <td class="info-value" style="font-weight:bold;color:#1a3a6b;">Rp {{ number_format($ticket->estimated_salvage_value, 0, ',', '.') }}</td>
+    <td class="info-value" style="font-weight:bold;color:#1a3a6b;">Rp {{ number_format($ticket->estimated_salvage_value ?? 0, 0, ',', '.') }}</td>
   </tr>
   @endif
   @if($ticket->disposal_destination_or_notes)
   <tr>
-    <td class="info-label">Keterangan Disposal</td>
+    <td class="info-label">{{ $disposalNoteLabel }}</td>
     <td class="info-value">{{ $ticket->disposal_destination_or_notes }}</td>
   </tr>
   @endif
   @endif
-  @if($ticket->estimated_cost > 0 && !in_array($ticket->procedure_type, ['pemutihan', 'mutasi']))
+  @if(in_array($ticket->procedure_type, ['perbaikan', 'pengadaan', 'pemeliharaan']))
   <tr>
     <td class="info-label">Estimasi Biaya</td>
-    <td class="info-value" style="font-weight:bold;color:#1a3a6b;">Rp {{ number_format($ticket->estimated_cost, 0, ',', '.') }}</td>
+    <td class="info-value" style="font-weight:bold;color:#1a3a6b;">Rp {{ number_format($ticket->estimated_cost ?? 0, 0, ',', '.') }}</td>
   </tr>
   @endif
 </table>
@@ -511,6 +561,7 @@
         <th style="width: 105px;" class="text-right">Subtotal</th>
       @endif
       @if($ticket->procedure_type === 'mutasi') <th style="width: 85px;">Kondisi</th> @endif
+      <th>Catatan</th>
     </tr>
   </thead>
   <tbody>
@@ -526,6 +577,7 @@
         <td class="text-right" style="white-space:nowrap;">Rp {{ number_format($item->estimated_subtotal, 0, ',', '.') }}</td>
       @endif
       @if($ticket->procedure_type === 'mutasi') <td>{{ ucfirst(str_replace('_',' ',$item->condition_status)) }}</td> @endif
+      <td>{{ $item->item_notes ?: '—' }}</td>
     </tr>
     @endforeach
   </tbody>
@@ -534,6 +586,7 @@
     <tr>
       <td colspan="5" class="text-right">Total Estimasi Biaya</td>
       <td class="text-right" style="font-weight:bold;color:#1a3a6b;white-space:nowrap;">Rp {{ number_format($ticket->estimated_cost, 0, ',', '.') }}</td>
+      <td></td>
     </tr>
   </tfoot>
   @endif

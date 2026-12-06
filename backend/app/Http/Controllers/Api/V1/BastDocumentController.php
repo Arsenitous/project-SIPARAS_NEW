@@ -22,7 +22,7 @@ class BastDocumentController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $query = BastDocument::with(['ticket.unit', 'ticket.user', 'createdBy'])
+        $query = BastDocument::with(['ticket.unit', 'ticket.targetUnit', 'ticket.user', 'ticket.purchaseOrders', 'createdBy', 'updatedBy'])
             ->latest('id');
 
         if ($user->role === 'asp_wilayah') {
@@ -32,10 +32,14 @@ class BastDocumentController extends Controller
                     $q->where('asp_territory', $territory);
                 }
             });
-        } elseif (in_array($user->role, ['kepsek', 'dept_ygpkb'])) {
+        } elseif ($user->role === 'kepsek') {
             $query->whereHas('ticket', function ($q) use ($user) {
                 $q->where('unit_id', $user->unit_id)
                   ->orWhere('target_unit_id', $user->unit_id);
+            });
+        } elseif ($user->role === 'dept_ygpkb') {
+            $query->whereHas('ticket', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
             });
         } elseif ($user->role === 'koordinator_ski') {
             $query->whereHas('ticket.unit', function ($q) {
@@ -73,7 +77,11 @@ class BastDocumentController extends Controller
             ], 403);
         }
 
-        $bast = BastDocument::with(['ticket.unit', 'createdBy'])
+        $bast = BastDocument::with([
+            'ticket.unit', 'ticket.targetUnit', 'ticket.room',
+            'ticket.items', 'ticket.photos', 'ticket.purchaseOrders.items',
+            'createdBy', 'updatedBy',
+        ])
             ->where('ticket_id', $ticket_id)
             ->first();
 
@@ -93,15 +101,30 @@ class BastDocumentController extends Controller
 
     /**
      * POST /bast-documents/generate
+     * Buat atau perbarui isi Berita Acara sebelum/saat dicetak PDF.
      */
     public function generate(Request $request)
     {
         $validated = $request->validate([
-            'ticket_id'               => 'required|exists:tickets,id',
-            'handover_date'           => 'nullable|date',
-            'executor_or_vendor_name' => 'nullable|string|max:150',
-            'actual_cost'             => 'nullable|numeric|min:0',
-            'general_notes'           => 'nullable|string|max:2000',
+            'ticket_id'                         => 'required|exists:tickets,id',
+            'handover_date'                     => 'nullable|date',
+            'executor_or_vendor_name'           => 'nullable|string|max:150',
+            'is_executor_manual'                => 'nullable|boolean',
+            'actual_cost'                       => 'nullable|numeric|min:0',
+            'work_details'                      => 'nullable|string|max:4000',
+            'result_status'                     => 'nullable|string|max:100',
+            'actual_salvage_value'              => 'nullable|numeric|min:0',
+            'disposal_recipient'                => 'nullable|string|max:255',
+            'general_notes'                     => 'nullable|string|max:2000',
+            'location_override'                 => 'nullable|string|max:255',
+            'reset_custom_details'              => 'nullable|boolean',
+            'items_snapshot'                    => 'nullable|array',
+            'items_snapshot.*.inventory_code'   => 'nullable|string|max:80',
+            'items_snapshot.*.item_description' => 'required_with:items_snapshot|string|max:255',
+            'items_snapshot.*.quantity'         => 'required_with:items_snapshot|integer|min:1',
+            'items_snapshot.*.unit_metric'      => 'nullable|string|max:30',
+            'items_snapshot.*.condition_status' => 'nullable|string|max:50',
+            'items_snapshot.*.item_notes'       => 'nullable|string|max:255',
         ]);
 
         $user   = $request->user();
@@ -110,34 +133,102 @@ class BastDocumentController extends Controller
         if (!$this->canAccessTicket($ticket, $user)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas membuat BAST untuk unit ini.',
+                'message' => 'Akses Ditolak: Anda tidak memiliki otoritas membuat atau mengedit Berita Acara untuk unit ini.',
             ], 403);
         }
 
         if (!in_array($ticket->status, ['approved', 'in_progress', 'completed', 'signed_archived'])) {
             return response()->json([
                 'success' => false,
-                'message' => 'BAST hanya dapat diterbitkan untuk tiket yang sudah disetujui.',
+                'message' => 'Berita Acara hanya dapat dibuat untuk tiket yang sudah disetujui.',
             ], 422);
         }
 
-        $bast = DB::transaction(function () use ($validated, $ticket, $user, $request) {
-            $existing = BastDocument::where('ticket_id', $ticket->id)->first();
-            $executor = $this->resolveBastExecutor($ticket, $validated['executor_or_vendor_name'] ?? null);
+        $existing = BastDocument::where('ticket_id', $ticket->id)->first();
+        if ($existing && $existing->status === 'signed_archived') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dokumen Berita Acara ini sudah diarsipkan dengan scan bertanda tangan basah dan terkunci permanen.',
+            ], 422);
+        }
+
+        $wasExisting = $existing !== null;
+
+        $bast = DB::transaction(function () use ($validated, $ticket, $user, $request, $existing) {
+            $autoExecutor = $this->resolveBastExecutor($ticket);
+
+            if (array_key_exists('executor_or_vendor_name', $validated)) {
+                $trimmedExecutor = trim((string) ($validated['executor_or_vendor_name'] ?? ''));
+                if ($trimmedExecutor === '') {
+                    $executor = $autoExecutor;
+                    $isExecutorManual = false;
+                } else {
+                    $executor = $trimmedExecutor;
+                    $isExecutorManual = array_key_exists('is_executor_manual', $validated)
+                        ? (bool) $validated['is_executor_manual']
+                        : ($trimmedExecutor !== $autoExecutor);
+                }
+            } elseif ($existing && $existing->is_executor_manual && !empty($existing->executor_or_vendor_name)) {
+                $executor = $existing->executor_or_vendor_name;
+                $isExecutorManual = true;
+            } else {
+                $executor = $autoExecutor;
+                $isExecutorManual = false;
+            }
 
             $actualCost = array_key_exists('actual_cost', $validated) && $validated['actual_cost'] !== null
                 ? (float) $validated['actual_cost']
-                : ($existing?->actual_cost ?? $ticket->actual_cost ?? ($ticket->purchaseOrders->sum('grand_total') ?: $ticket->estimated_cost));
+                : ($ticket->procedure_type === 'pemutihan'
+                    ? 0.0
+                    : ($existing?->actual_cost ?? ($ticket->purchaseOrders->where('po_status', '!=', 'rejected')->sum('grand_total') ?: $ticket->estimated_cost)));
 
             $handoverDate = $validated['handover_date']
                 ?? $existing?->handover_date?->toDateString()
                 ?? now()->toDateString();
 
-            $generalNotes = array_key_exists('general_notes', $validated)
-                ? $validated['general_notes']
-                : ($existing?->general_notes ?? $ticket->action_plan);
+            $workDetails = array_key_exists('work_details', $validated)
+                ? (trim((string) ($validated['work_details'] ?? '')) ?: null)
+                : ($existing?->work_details ?? $ticket->action_plan);
 
-            $status = $existing?->status === 'signed_archived' ? 'signed_archived' : 'pending_signature';
+            $resultStatus = array_key_exists('result_status', $validated)
+                ? (trim((string) ($validated['result_status'] ?? '')) ?: null)
+                : $existing?->result_status;
+
+            $actualSalvageValue = array_key_exists('actual_salvage_value', $validated)
+                ? ($validated['actual_salvage_value'] !== null ? (float) $validated['actual_salvage_value'] : null)
+                : ($existing?->actual_salvage_value ?? ($ticket->procedure_type === 'pemutihan' && $ticket->disposal_action === 'dijual' ? $ticket->estimated_salvage_value : null));
+
+            $disposalRecipient = array_key_exists('disposal_recipient', $validated)
+                ? (trim((string) ($validated['disposal_recipient'] ?? '')) ?: null)
+                : ($existing?->disposal_recipient ?? ($ticket->procedure_type === 'pemutihan' ? $ticket->disposal_destination_or_notes : null));
+
+            $generalNotes = array_key_exists('general_notes', $validated)
+                ? (trim((string) ($validated['general_notes'] ?? '')) ?: null)
+                : $existing?->general_notes;
+
+            if (!empty($validated['reset_custom_details'])) {
+                $locationOverride = null;
+                $itemsSnapshot = null;
+            } else {
+                $locationOverride = array_key_exists('location_override', $validated)
+                    ? (trim((string) ($validated['location_override'] ?? '')) ?: null)
+                    : $existing?->location_override;
+
+                if (array_key_exists('items_snapshot', $validated)) {
+                    $itemsSnapshot = $validated['items_snapshot'] !== null
+                        ? collect($validated['items_snapshot'])->map(fn ($row) => [
+                            'inventory_code'   => trim((string) ($row['inventory_code'] ?? '-')) ?: '-',
+                            'item_description' => trim((string) $row['item_description']),
+                            'quantity'         => max(1, (int) $row['quantity']),
+                            'unit_metric'      => trim((string) ($row['unit_metric'] ?? 'Unit')) ?: 'Unit',
+                            'condition_status' => trim((string) ($row['condition_status'] ?? 'baik')) ?: 'baik',
+                            'item_notes'       => trim((string) ($row['item_notes'] ?? '')) ?: null,
+                        ])->values()->all()
+                        : null;
+                } else {
+                    $itemsSnapshot = $existing?->items_snapshot;
+                }
+            }
 
             $bast = BastDocument::updateOrCreate(
                 ['ticket_id' => $ticket->id],
@@ -145,31 +236,40 @@ class BastDocumentController extends Controller
                     'bast_type'               => $ticket->procedure_type,
                     'handover_date'           => $handoverDate,
                     'executor_or_vendor_name' => $executor,
+                    'is_executor_manual'      => $isExecutorManual,
                     'actual_cost'             => $actualCost ?? 0,
+                    'work_details'            => $workDetails,
+                    'result_status'           => $resultStatus,
+                    'actual_salvage_value'    => $actualSalvageValue,
+                    'disposal_recipient'      => $disposalRecipient,
                     'general_notes'           => $generalNotes,
-                    'status'                  => $status,
+                    'location_override'       => $locationOverride,
+                    'items_snapshot'          => $itemsSnapshot,
+                    'status'                  => 'pending_signature',
                     'created_by'              => $existing?->created_by ?? $user->id,
+                    'updated_by'              => $user->id,
                 ]
             );
 
-            if (array_key_exists('actual_cost', $validated) && $validated['actual_cost'] !== null) {
-                $ticket->update(['actual_cost' => $actualCost]);
-            } elseif ($ticket->actual_cost === null && $bast->actual_cost !== null && $bast->status === 'signed_archived') {
-                $ticket->update(['actual_cost' => $bast->actual_cost]);
-            }
+            // Biaya riil disimpan sebagai Draf BAST dulu (tickets.actual_cost baru diisi final saat uploadScan() / signed_archived)
+            $action = $existing ? 'BAST_UPDATED' : 'BAST_ISSUED';
+            $actionVerb = $existing ? 'memperbarui' : 'menerbitkan';
 
             $this->audit->log([
                 'module'      => $ticket->procedure_type,
                 'record_id'   => $ticket->id,
                 'user_id'     => $user->id,
                 'role'        => $user->role,
-                'action'      => 'BAST_ISSUED',
-                'description' => "{$user->name} menerbitkan dokumen BAST ({$ticket->procedure_type}) untuk Tiket #{$ticket->id}.",
+                'action'      => $action,
+                'description' => "{$user->name} {$actionVerb} Berita Acara ({$ticket->procedure_type}) untuk Tiket #{$ticket->id}.",
                 'new_values'  => [
-                    'bast_id'       => $bast->id,
-                    'bast_type'     => $bast->bast_type,
-                    'handover_date' => $handoverDate,
-                    'actual_cost'   => $bast->actual_cost,
+                    'bast_id'              => $bast->id,
+                    'bast_type'            => $bast->bast_type,
+                    'handover_date'        => $handoverDate,
+                    'executor'             => $executor,
+                    'actual_cost'          => $bast->actual_cost,
+                    'result_status'        => $resultStatus,
+                    'actual_salvage_value' => $actualSalvageValue,
                 ],
             ], $request);
 
@@ -178,8 +278,12 @@ class BastDocumentController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'BAST berhasil di-generate',
-            'data'    => $bast->load(['ticket.unit', 'createdBy']),
+            'message' => $wasExisting ? 'Isi Berita Acara berhasil diperbarui.' : 'Berita Acara berhasil disimpan.',
+            'data'    => $bast->load([
+                'ticket.unit', 'ticket.targetUnit', 'ticket.room',
+                'ticket.items', 'ticket.photos', 'ticket.purchaseOrders',
+                'createdBy', 'updatedBy',
+            ]),
         ], 201);
     }
 
@@ -189,8 +293,8 @@ class BastDocumentController extends Controller
     public function downloadPdf(Request $request, $ticket_id)
     {
         $ticket = Ticket::with([
-            'unit', 'targetUnit', 'user', 'items', 'photos',
-            'purchaseOrders', 'aspApprovalBy', 'kdApprovalBy', 'bastDocument',
+            'unit', 'targetUnit', 'targetRoom', 'room', 'user', 'items', 'photos',
+            'purchaseOrders.items', 'aspApprovalBy', 'kdApprovalBy', 'bastDocument',
         ])->findOrFail($ticket_id);
 
         if (!$this->canAccessTicket($ticket, $request->user())) {
@@ -211,22 +315,27 @@ class BastDocumentController extends Controller
                 ], 404);
             }
 
+            $activePoTotal = $ticket->purchaseOrders->where('po_status', '!=', 'rejected')->sum('grand_total');
             $bast = new BastDocument([
                 'ticket_id'               => $ticket->id,
                 'bast_type'               => $ticket->procedure_type,
                 'handover_date'           => $ticket->completed_at?->toDateString() ?? now()->toDateString(),
                 'executor_or_vendor_name' => $expectedExecutor,
-                'actual_cost'             => $ticket->actual_cost ?? ($ticket->purchaseOrders->sum('grand_total') ?: $ticket->estimated_cost),
-                'general_notes'           => $ticket->action_plan,
+                'is_executor_manual'      => false,
+                'actual_cost'             => $ticket->procedure_type === 'pemutihan'
+                    ? 0.0
+                    : ($ticket->actual_cost ?? ($activePoTotal ?: $ticket->estimated_cost)),
+                'work_details'            => $ticket->action_plan,
+                'actual_salvage_value'    => $ticket->procedure_type === 'pemutihan' && $ticket->disposal_action === 'dijual' ? $ticket->estimated_salvage_value : null,
+                'disposal_recipient'      => $ticket->procedure_type === 'pemutihan' ? $ticket->disposal_destination_or_notes : null,
+                'general_notes'           => null,
                 'status'                  => 'draft',
             ]);
-        } else {
-            // Pastikan pelaksana BAST selalu sinkron dengan status PO tiket (atau Tim Internal Sarpras jika belum ada PO)
-            if ($bast->executor_or_vendor_name !== $expectedExecutor) {
-                $bast->executor_or_vendor_name = $expectedExecutor;
-                if ($bast->exists) {
-                    $bast->save();
-                }
+        } elseif (!$bast->is_executor_manual && $bast->status !== 'signed_archived' && $bast->executor_or_vendor_name !== $expectedExecutor) {
+            // Hanya sinkronkan pelaksana otomatis bila belum diisi manual oleh user dan belum diarsipkan
+            $bast->executor_or_vendor_name = $expectedExecutor;
+            if ($bast->exists) {
+                $bast->save();
             }
         }
 
@@ -251,15 +360,12 @@ class BastDocumentController extends Controller
 
     /**
      * POST /bast-documents/{ticket_id}/upload-scan
+     * Mengarsipkan scan TTD basah dengan mengacu penuh pada data final Berita Acara (BA).
      */
     public function uploadScan(Request $request, $ticket_id)
     {
-        $validated = $request->validate([
-            'scan'                    => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            'actual_cost'             => 'nullable|numeric|min:0',
-            'handover_date'           => 'nullable|date',
-            'executor_or_vendor_name' => 'nullable|string|max:150',
-            'general_notes'           => 'nullable|string|max:2000',
+        $request->validate([
+            'scan' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
         ]);
 
         $ticket = Ticket::with(['unit', 'purchaseOrders'])->findOrFail($ticket_id);
@@ -272,42 +378,42 @@ class BastDocumentController extends Controller
             ], 403);
         }
 
+        $existing = BastDocument::where('ticket_id', $ticket->id)->first();
+        if (!$existing) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Berita Acara harus diisi dan disimpan terlebih dahulu melalui menu Isi / Edit BA sebelum mengunggah berkas scan TTD.',
+            ], 422);
+        }
+
+        if ($existing->status === 'signed_archived') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dokumen Berita Acara sudah diarsipkan dengan scan bertanda tangan basah dan terkunci permanen.',
+            ], 422);
+        }
+
         $path = $request->file('scan')->store('bast-scans', 'public');
 
-        $bast = DB::transaction(function () use ($validated, $ticket, $user, $path, $request) {
-            $existing = BastDocument::where('ticket_id', $ticket->id)->first();
+        $bast = DB::transaction(function () use ($ticket, $user, $path, $request, $existing) {
+            $handoverDate = $existing->handover_date?->toDateString() ?? now()->toDateString();
+            $finalActualCost = $ticket->procedure_type === 'pemutihan'
+                ? 0.0
+                : (float) ($existing->actual_cost ?? 0);
 
-            $actualCost = array_key_exists('actual_cost', $validated) && $validated['actual_cost'] !== null
-                ? (float) $validated['actual_cost']
-                : ($existing?->actual_cost ?? $ticket->actual_cost ?? ($ticket->purchaseOrders->sum('grand_total') ?: $ticket->estimated_cost));
+            $existing->update([
+                'actual_cost'        => $finalActualCost,
+                'scan_document_path' => $path,
+                'status'             => 'signed_archived',
+                'updated_by'         => $user->id,
+            ]);
 
-            $handoverDate = $validated['handover_date']
-                ?? $existing?->handover_date?->toDateString()
-                ?? now()->toDateString();
-
-            $executor = $this->resolveBastExecutor($ticket, $validated['executor_or_vendor_name'] ?? null);
-
-            $bast = BastDocument::updateOrCreate(
-                ['ticket_id' => $ticket->id],
-                [
-                    'bast_type'               => $ticket->procedure_type,
-                    'handover_date'           => $handoverDate,
-                    'executor_or_vendor_name' => $executor,
-                    'actual_cost'             => $actualCost ?? 0,
-                    'general_notes'           => $validated['general_notes'] ?? $existing?->general_notes ?? $ticket->action_plan,
-                    'scan_document_path'      => $path,
-                    'status'                  => 'signed_archived',
-                    'created_by'              => $existing?->created_by ?? $user->id,
-                ]
-            );
-
-            $ticketUpdates = [
+            $ticket->update([
                 'status'       => 'signed_archived',
                 'completed_at' => $ticket->completed_at ?? now(),
                 'completed_by' => $ticket->completed_by ?? $user->id,
-                'actual_cost'  => $bast->actual_cost,
-            ];
-            $ticket->update($ticketUpdates);
+                'actual_cost'  => $existing->actual_cost,
+            ]);
 
             if ($ticket->preventive_schedule_id) {
                 PreventiveSchedule::where('id', $ticket->preventive_schedule_id)
@@ -324,11 +430,11 @@ class BastDocumentController extends Controller
                 'new_values'  => [
                     'scan_document_path' => $path,
                     'status'             => 'signed_archived',
-                    'actual_cost'        => $bast->actual_cost,
+                    'actual_cost'        => $existing->actual_cost,
                 ],
             ], $request);
 
-            return $bast;
+            return $existing->fresh();
         });
 
         return response()->json([
@@ -380,31 +486,25 @@ class BastDocumentController extends Controller
         }
 
         return match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->target_unit_id === (int) $user->unit_id,
-            'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory,
-            'koordinator_ski'      => $ticket->unit?->category === 'persekolahan',
-            default                => true,
+            'kepsek'          => (int) $ticket->unit_id === (int) $user->unit_id
+                || (int) $ticket->target_unit_id === (int) $user->unit_id
+                || (int) $ticket->user_id === (int) $user->id,
+            'dept_ygpkb'      => (int) $ticket->user_id === (int) $user->id,
+            'asp_wilayah'     => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
+            'koordinator_ski' => $ticket->unit?->category === 'persekolahan',
+            default           => true,
         };
     }
 
     private function getBastTitle(string $bastType, ?Ticket $ticket = null): string
     {
-        if ($bastType === 'pemutihan' && $ticket) {
-            return match ($ticket->disposal_action) {
-                'dimusnahkan'              => 'BERITA ACARA PEMUSNAHAN ASET',
-                'dijual'                   => 'BERITA ACARA PENJUALAN / LELANG ASET',
-                'dialihkan_disumbangkan'   => 'BERITA ACARA HIBAH / PENYERAHAN SUMBANGAN ASET',
-                default                    => 'BERITA ACARA PEMUTIHAN / PENGHAPUSAN ASET',
-            };
-        }
-
         return match ($bastType) {
-            'perbaikan'    => 'BERITA ACARA SERAH TERIMA HASIL PERBAIKAN',
-            'pemeliharaan' => 'BERITA ACARA PEMELIHARAAN PREVENTIF',
-            'pengadaan'    => 'BERITA ACARA SERAH TERIMA PENGADAAN BARANG',
-            'mutasi'       => 'BERITA ACARA SERAH TERIMA MUTASI BARANG',
-            'pemutihan'    => 'BERITA ACARA PEMUTIHAN / PENGHAPUSAN ASET',
-            default        => 'BERITA ACARA SERAH TERIMA (BAST)',
+            'pengadaan'    => 'BERITA ACARA SERAH TERIMA PENGADAAN',
+            'perbaikan'    => 'BERITA ACARA HASIL PERBAIKAN',
+            'pemeliharaan' => 'BERITA ACARA HASIL PEMELIHARAAN',
+            'pemutihan'    => 'BERITA ACARA HASIL PEMUTIHAN',
+            'mutasi'       => 'BERITA ACARA SERAH TERIMA MUTASI',
+            default        => 'BERITA ACARA SERAH TERIMA',
         };
     }
 
@@ -503,10 +603,11 @@ class BastDocumentController extends Controller
         // 2. PEMUTIHAN (Pemusnahan, Penjualan/Lelang, atau Sumbangan/Hibah Aset Afkir)
         if ($bastType === 'pemutihan') {
             $disposalAction = $ticket->disposal_action;
+            $customRecipient = $bast->disposal_recipient ?: $ticket->disposal_destination_or_notes;
 
             // Kategori A: DISUMBANGKAN / HIBAH
             if ($disposalAction === 'dialihkan_disumbangkan') {
-                $recipientName = $ticket->disposal_destination_or_notes ?: '( Pihak / Lembaga Penerima Hibah )';
+                $recipientName = $customRecipient ?: '( Pihak / Lembaga Penerima Hibah )';
                 return [
                     'signatoryLeftLabel'   => 'Diserahkan Oleh,',
                     'signatoryLeftName'    => $aspName,
@@ -522,7 +623,7 @@ class BastDocumentController extends Controller
 
             // Kategori B: DIJUAL / LELANG
             if ($disposalAction === 'dijual') {
-                $buyerName = $ticket->disposal_destination_or_notes ?: '( Pembeli / Penampung Lelang )';
+                $buyerName = $customRecipient ?: '( Pembeli / Penampung Lelang )';
                 return [
                     'signatoryLeftLabel'   => 'Diserahkan Oleh,',
                     'signatoryLeftName'    => $aspName,

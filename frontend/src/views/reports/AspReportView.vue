@@ -570,16 +570,15 @@ const rawTickets = computed(() => {
   return previewData.value?.tickets || [];
 });
 
-// Helper vendor extraction
+// Helper vendor extraction (prioritaskan data final Berita Acara sebelum PO/Tiket)
 const getVendorName = (t) => {
+  const activePo = (t.purchaseOrders || t.purchase_orders || []).find(po => po.po_status !== 'rejected');
   return (
-    t.purchaseOrders?.[0]?.vendor_name_snapshot ||
-    t.purchase_orders?.[0]?.vendor_name_snapshot ||
-    t.purchaseOrders?.[0]?.vendor?.name ||
-    t.purchase_orders?.[0]?.vendor?.name ||
-    t.actual_vendor_name ||
     t.bastDocument?.executor_or_vendor_name ||
     t.bast_document?.executor_or_vendor_name ||
+    activePo?.vendor_name_snapshot ||
+    activePo?.vendor?.name ||
+    t.actual_vendor_name ||
     '—'
   );
 };

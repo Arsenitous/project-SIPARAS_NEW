@@ -31,8 +31,10 @@ class User extends Authenticatable
     ];
 
     protected $casts = [
-        'password' => 'hashed',
-        'is_active' => 'boolean',
+        'password'             => 'hashed',
+        'password_changed_at'  => 'datetime',
+        'password_must_change' => 'boolean',
+        'is_active'            => 'boolean',
     ];
 
     const ROLE_KEPSEK = 'kepsek';

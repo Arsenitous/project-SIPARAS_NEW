@@ -14,8 +14,8 @@ class SloConfigurationController extends Controller
      */
     public function index(Request $request)
     {
-        $configs = SloConfiguration::orderByRaw("FIELD(procedure_type, 'perbaikan','pengadaan','mutasi','pemutihan','pemeliharaan')")
-            ->orderByRaw("FIELD(urgency_level, 'tinggi_darurat','sedang','rendah')")
+        $configs = SloConfiguration::orderByRaw("CASE procedure_type WHEN 'perbaikan' THEN 1 WHEN 'pengadaan' THEN 2 WHEN 'mutasi' THEN 3 WHEN 'pemutihan' THEN 4 WHEN 'pemeliharaan' THEN 5 ELSE 6 END")
+            ->orderByRaw("CASE urgency_level WHEN 'tinggi_darurat' THEN 1 WHEN 'sedang' THEN 2 WHEN 'rendah' THEN 3 ELSE 4 END")
             ->get()
             ->map(fn (SloConfiguration $cfg) => $this->formatConfig($cfg));
 

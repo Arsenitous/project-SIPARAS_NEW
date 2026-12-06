@@ -275,6 +275,17 @@ body {
   box-shadow: var(--shadow-md);
 }
 
+.btn-info {
+  background: var(--color-info, #2563eb);
+  color: #fff;
+}
+
+.btn-info:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
 .btn-pdf {
   background: var(--color-primary, #1a3a6b);
   color: #fff;
@@ -324,6 +335,10 @@ body {
   line-height: 1.25;
   gap: 0.3rem;
   border-radius: 6px;
+}
+
+.btn-outline.btn-xs {
+  padding: calc(0.28rem - 1.5px) calc(0.6rem - 1.5px);
 }
 
 .btn-sm {

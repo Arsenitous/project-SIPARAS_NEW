@@ -8,10 +8,10 @@
     />
   </transition>
 
-  <aside class="sidebar" :class="{ 'sidebar--collapsed': isCollapsed, 'sidebar--mobile-open': isMobileOpen }">
-    <!-- Floating Edge Toggle Button (HANYA tampil saat sidebar di-minimize) -->
+  <aside class="sidebar" :class="{ 'sidebar--collapsed': effectiveCollapsed, 'sidebar--mobile-open': isMobileOpen }">
+    <!-- Floating Edge Toggle Button (HANYA tampil di desktop saat sidebar di-minimize) -->
     <button
-      v-if="isCollapsed"
+      v-if="effectiveCollapsed"
       class="sidebar-collapse-btn"
       @click="toggleCollapse"
       title="Perluas Sidebar"
@@ -25,14 +25,14 @@
     <!-- Logo Area -->
     <div
       class="sidebar-logo"
-      :class="{ 'sidebar-logo--collapsed': isCollapsed, 'cursor-pointer': isCollapsed }"
-      @click="isCollapsed && toggleCollapse()"
-      :title="isCollapsed ? 'Klik untuk memperluas sidebar' : ''"
+      :class="{ 'sidebar-logo--collapsed': effectiveCollapsed, 'cursor-pointer': effectiveCollapsed }"
+      @click="effectiveCollapsed && toggleCollapse()"
+      :title="effectiveCollapsed ? 'Klik untuk memperluas sidebar' : ''"
     >
       <div class="sidebar-logo-inner">
         <img src="/logo-ygpkb.png" alt="YGPKB Logo" class="sidebar-logo-img" />
         <transition name="fade-text">
-          <div v-if="!isCollapsed" class="sidebar-logo-text">
+          <div v-if="!effectiveCollapsed" class="sidebar-logo-text">
             <span class="sidebar-appname">SIPARAS</span>
             <span class="sidebar-tagline">Sarpras YGPKB</span>
           </div>
@@ -40,40 +40,59 @@
       </div>
 
       <transition name="fade-text">
-        <button v-if="!isCollapsed" class="sidebar-collapse-btn-header" @click.stop="toggleCollapse" title="Ciutkan Sidebar">
+        <button v-if="!effectiveCollapsed && !isMobileViewport" class="sidebar-collapse-btn-header" @click.stop="toggleCollapse" title="Ciutkan Sidebar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
       </transition>
+
+      <button v-if="isMobileViewport" class="sidebar-mobile-close-btn" @click.stop="$emit('close')" title="Tutup Menu" aria-label="Tutup Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
 
     <!-- Navigation -->
     <nav class="sidebar-nav">
       <div class="sidebar-nav-section">
-        <p v-if="!isCollapsed" class="sidebar-section-label">Menu Utama</p>
+        <p v-if="!effectiveCollapsed" class="sidebar-section-label">Menu Utama</p>
 
-        <router-link
-          v-for="item in menuItems"
-          :key="item.to"
-          :to="item.to"
-          class="sidebar-link"
-          :class="{ active: isActive(item.to) }"
-          :title="isCollapsed ? item.label : ''"
-        >
-          <span class="sidebar-link-icon" v-html="item.icon"></span>
-          <transition name="fade-text">
-            <span v-if="!isCollapsed" class="sidebar-link-label">{{ item.label }}</span>
-          </transition>
-          <!-- Badge -->
-          <transition name="fade-text">
-            <span v-if="!isCollapsed && item.badge" class="sidebar-badge">{{ item.badge }}</span>
-          </transition>
-          <span v-if="isCollapsed && item.badge" class="sidebar-badge-dot"></span>
-        </router-link>
+        <template v-for="item in menuItems" :key="item.to">
+          <button
+            v-if="item.requiresConfirm"
+            type="button"
+            class="sidebar-link sidebar-link--confirm"
+            :class="{ active: isActive(item.to) }"
+            :title="effectiveCollapsed ? item.label : ''"
+            @click="handleManualBookClick"
+          >
+            <span class="sidebar-link-icon" v-html="item.icon"></span>
+            <transition name="fade-text">
+              <span v-if="!effectiveCollapsed" class="sidebar-link-label">{{ item.label }}</span>
+            </transition>
+          </button>
+
+          <router-link
+            v-else
+            :to="item.to"
+            class="sidebar-link"
+            :class="{ active: isActive(item.to) }"
+            :title="effectiveCollapsed ? item.label : ''"
+          >
+            <span class="sidebar-link-icon" v-html="item.icon"></span>
+            <transition name="fade-text">
+              <span v-if="!effectiveCollapsed" class="sidebar-link-label">{{ item.label }}</span>
+            </transition>
+            <!-- Badge -->
+            <transition name="fade-text">
+              <span v-if="!effectiveCollapsed && item.badge" class="sidebar-badge">{{ item.badge }}</span>
+            </transition>
+            <span v-if="effectiveCollapsed && item.badge" class="sidebar-badge-dot"></span>
+          </router-link>
+        </template>
       </div>
 
       <!-- Admin Section -->
       <div v-if="hasMasterAccess || hasUserMgmtAccess" class="sidebar-nav-section">
-        <p v-if="!isCollapsed" class="sidebar-section-label">Administrasi</p>
+        <p v-if="!effectiveCollapsed" class="sidebar-section-label">Administrasi</p>
 
         <!-- Master Data Dropdown -->
         <div v-if="hasMasterAccess">
@@ -81,14 +100,14 @@
             class="sidebar-link sidebar-group-btn"
             :class="{ active: isMasterActive }"
             @click="toggleMasterGroup"
-            :title="isCollapsed ? 'Master Data' : ''"
+            :title="effectiveCollapsed ? 'Master Data' : ''"
           >
             <span class="sidebar-link-icon" v-html="icons.master"></span>
             <transition name="fade-text">
-              <span v-if="!isCollapsed" class="sidebar-link-label">Master Data</span>
+              <span v-if="!effectiveCollapsed" class="sidebar-link-label">Master Data</span>
             </transition>
             <transition name="fade-text">
-              <span v-if="!isCollapsed" class="sidebar-group-chevron" :class="{ rotated: masterOpen }">
+              <span v-if="!effectiveCollapsed" class="sidebar-group-chevron" :class="{ rotated: masterOpen }">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:13px;height:13px;"><polyline points="6 9 12 15 18 9"/></svg>
               </span>
             </transition>
@@ -96,7 +115,7 @@
 
           <!-- Sub items -->
           <transition name="sub-expand">
-            <div v-if="!isCollapsed && masterOpen" class="sidebar-sub-group">
+            <div v-if="!effectiveCollapsed && masterOpen" class="sidebar-sub-group">
               <router-link to="/master-data/units" class="sidebar-sub-link" :class="{ active: isActive('/master-data/units') }">
                 <span class="sub-icon">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -124,8 +143,8 @@
             </div>
           </transition>
 
-          <!-- Collapsed: show direct links with icons only -->
-          <template v-if="isCollapsed">
+          <!-- Collapsed: show direct links with icons only (desktop only) -->
+          <template v-if="effectiveCollapsed">
             <router-link to="/master-data/units" class="sidebar-link" :class="{ active: isActive('/master-data/units') }" title="Unit Operasional">
               <span class="sidebar-link-icon">🏫</span>
             </router-link>
@@ -147,11 +166,11 @@
           to="/admin/users"
           class="sidebar-link"
           :class="{ active: isActive('/admin/users') }"
-          :title="isCollapsed ? 'Manajemen Pengguna' : ''"
+          :title="effectiveCollapsed ? 'Manajemen Pengguna' : ''"
         >
           <span class="sidebar-link-icon" v-html="icons.users"></span>
           <transition name="fade-text">
-            <span v-if="!isCollapsed" class="sidebar-link-label">Manajemen Pengguna</span>
+            <span v-if="!effectiveCollapsed" class="sidebar-link-label">Manajemen Pengguna</span>
           </transition>
         </router-link>
       </div>
@@ -163,14 +182,14 @@
         <svg v-if="isDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
         <transition name="fade-text">
-          <span v-if="!isCollapsed">{{ isDark ? 'Mode Terang' : 'Mode Gelap' }}</span>
+          <span v-if="!effectiveCollapsed">{{ isDark ? 'Mode Terang' : 'Mode Gelap' }}</span>
         </transition>
       </button>
     </div>
 
     <!-- User Profile Card -->
-    <div class="sidebar-profile" :class="{ 'sidebar-profile--collapsed': isCollapsed }">
-      <template v-if="!isCollapsed">
+    <div class="sidebar-profile" :class="{ 'sidebar-profile--collapsed': effectiveCollapsed }">
+      <template v-if="!effectiveCollapsed">
         <div class="sidebar-profile-avatar">
           {{ userInitials }}
         </div>
@@ -205,10 +224,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
+import { useConfirm } from '@/composables/useConfirm';
 
 const props = defineProps({
   pendingCount: { type: Number, default: 0 },
@@ -222,9 +242,36 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const toast = useToast();
+const { confirm } = useConfirm();
 const isCollapsed = ref(false);
+const isMobileViewport = ref(typeof window !== 'undefined' ? window.innerWidth <= 768 : false);
+let mobileMq = null;
+
+const syncViewport = (e) => {
+  isMobileViewport.value = e ? e.matches : window.innerWidth <= 768;
+};
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    mobileMq = window.matchMedia('(max-width: 768px)');
+    syncViewport(mobileMq);
+    if (mobileMq.addEventListener) mobileMq.addEventListener('change', syncViewport);
+    else if (mobileMq.addListener) mobileMq.addListener(syncViewport);
+  }
+});
+
+onUnmounted(() => {
+  if (mobileMq) {
+    if (mobileMq.removeEventListener) mobileMq.removeEventListener('change', syncViewport);
+    else if (mobileMq.removeListener) mobileMq.removeListener(syncViewport);
+  }
+});
+
+// Drawer mobile selalu full-width tanpa mode collapsed agar semua label terbaca jelas
+const effectiveCollapsed = computed(() => !isMobileViewport.value && isCollapsed.value);
 
 const toggleCollapse = () => {
+  if (isMobileViewport.value) return;
   isCollapsed.value = !isCollapsed.value;
   emit('toggle-collapse', isCollapsed.value);
 };
@@ -281,6 +328,7 @@ const icons = {
   ticketPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`,
   review: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>`,
   bell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>`,
+  manual: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>`,
   approval: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
   po: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
   preventive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M11 14l2 2 4-4"/></svg>`,
@@ -324,8 +372,8 @@ const menuItems = computed(() => {
     items.push({ to: '/purchase-orders', label: 'Manajemen PO & BAST', icon: icons.po });
   }
 
-  // Modul Pemeliharaan Preventif (Semua Role Terkait)
-  if (['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'dept_ygpkb', 'koordinator_ski', 'koordinator_utama'].includes(role)) {
+  // Modul Pemeliharaan Preventif (Tanpa dept_ygpkb — pemeliharaan gedung ditangani Divisi Sarpras)
+  if (['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'koordinator_ski', 'koordinator_utama'].includes(role)) {
     items.push({ to: '/preventive', label: 'Jadwal Preventif', icon: icons.preventive });
   }
 
@@ -350,6 +398,14 @@ const menuItems = computed(() => {
     badge: props.notifNewCount > 0 ? props.notifNewCount : null,
   });
 
+  // Manual Book SIPARAS — disisipkan tepat di bawah Inbox Notifikasi (semua role)
+  items.push({
+    to: '/manual-book',
+    label: 'Manual Book',
+    icon: icons.manual,
+    requiresConfirm: true,
+  });
+
   return items;
 });
 
@@ -359,7 +415,7 @@ const isMasterActive = computed(() => route.path.startsWith('/master-data'));
 
 const masterOpen = ref(false);
 const toggleMasterGroup = () => {
-  if (!isCollapsed.value) masterOpen.value = !masterOpen.value;
+  if (!effectiveCollapsed.value) masterOpen.value = !masterOpen.value;
   else router.push('/master-data/units');
 };
 // Auto-open when on master data pages
@@ -368,6 +424,20 @@ watch(() => route.path, (p) => {
   // Auto-close mobile drawer on navigation
   emit('close');
 }, { immediate: true });
+
+const handleManualBookClick = async () => {
+  const ok = await confirm({
+    title: 'Buka Halaman Manual Book SIPARAS?',
+    message: 'Anda akan diarahkan ke halaman khusus Manual Book (tampilan penuh tanpa sidebar agar lebih mudah dibaca). Pastikan pengisian form yang belum disimpan sudah selesai, atau tekan Batal jika tidak sengaja menekan menu ini.',
+    confirmLabel: 'Ya, Buka Manual Book',
+    cancelLabel: 'Batal',
+    type: 'info',
+  });
+  if (ok) {
+    emit('close');
+    router.push('/manual-book');
+  }
+};
 
 const handleLogout = async () => {
   try {
@@ -459,8 +529,9 @@ const handleLogout = async () => {
   height: 14px;
 }
 @media (max-width: 768px) {
-  .sidebar-collapse-btn {
-    display: none;
+  .sidebar-collapse-btn,
+  .sidebar-collapse-btn-header {
+    display: none !important;
   }
 }
 
@@ -547,6 +618,31 @@ const handleLogout = async () => {
 }
 .sidebar-collapse-btn-header svg { width: 16px; height: 16px; }
 
+.sidebar-mobile-close-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.14);
+  color: rgba(255,255,255,0.85);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.18s, color 0.18s;
+}
+.sidebar-mobile-close-btn:hover {
+  background: rgba(255,255,255,0.18);
+  color: #fff;
+}
+.sidebar-mobile-close-btn svg { width: 16px; height: 16px; }
+@media (max-width: 768px) {
+  .sidebar-mobile-close-btn {
+    display: inline-flex;
+  }
+}
+
 /* ── NAV ── */
 .sidebar-nav {
   flex: 1;
@@ -585,6 +681,14 @@ const handleLogout = async () => {
   position: relative;
   white-space: nowrap;
   overflow: hidden;
+}
+.sidebar-link--confirm {
+  width: 100%;
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
 }
 .sidebar--collapsed .sidebar-link {
   justify-content: center;

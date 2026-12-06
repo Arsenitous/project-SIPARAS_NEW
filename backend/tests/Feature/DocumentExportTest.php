@@ -6,6 +6,7 @@ use App\Models\BastDocument;
 use App\Models\PoItem;
 use App\Models\PreventiveSchedule;
 use App\Models\PurchaseOrder;
+use App\Models\SloConfiguration;
 use App\Models\Ticket;
 use App\Models\TicketItem;
 use App\Models\Unit;
@@ -51,6 +52,19 @@ class DocumentExportTest extends TestCase
             $table->softDeletes();
         });
 
+        Schema::create('rooms', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('unit_id');
+            $table->string('area_category')->default('ruangan');
+            $table->string('name');
+            $table->string('floor_level')->nullable();
+            $table->text('notes')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('unit_id')->nullable();
@@ -85,11 +99,9 @@ class DocumentExportTest extends TestCase
             $table->unsignedBigInteger('unit_id');
             $table->string('location_name')->nullable();
             $table->string('facility_name');
-            $table->string('inventory_code')->nullable();
             $table->unsignedTinyInteger('frequency_months')->default(3);
             $table->date('last_service_date');
             $table->date('next_due_date')->nullable();
-            $table->unsignedBigInteger('default_vendor_id')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
@@ -97,6 +109,7 @@ class DocumentExportTest extends TestCase
         Schema::create('tickets', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('unit_id');
+            $table->unsignedBigInteger('room_id')->nullable();
             $table->string('location_name')->nullable();
             $table->unsignedBigInteger('user_id');
             $table->unsignedBigInteger('preventive_schedule_id')->nullable();
@@ -172,8 +185,11 @@ class DocumentExportTest extends TestCase
             $table->string('proposed_vendor_specialty')->nullable();
             $table->decimal('subtotal', 15, 2)->default(0);
             $table->decimal('discount_amount', 15, 2)->default(0);
+            $table->decimal('ppn_percent', 5, 2)->default(0);
+            $table->decimal('ppn_amount', 15, 2)->default(0);
             $table->decimal('grand_total', 15, 2)->default(0);
             $table->text('terbilang_text');
+            $table->json('notes')->nullable();
             $table->string('po_status')->default('draft');
             $table->string('scan_document_path')->nullable();
             $table->unsignedBigInteger('created_by');
@@ -200,11 +216,49 @@ class DocumentExportTest extends TestCase
             $table->string('bast_type');
             $table->date('handover_date');
             $table->string('executor_or_vendor_name')->nullable();
+            $table->boolean('is_executor_manual')->default(false);
             $table->decimal('actual_cost', 15, 2)->nullable();
+            $table->text('work_details')->nullable();
+            $table->string('result_status', 100)->nullable();
+            $table->decimal('actual_salvage_value', 15, 2)->nullable();
+            $table->string('disposal_recipient')->nullable();
             $table->text('general_notes')->nullable();
+            $table->string('location_override')->nullable();
+            $table->json('items_snapshot')->nullable();
             $table->string('scan_document_path')->nullable();
             $table->string('status')->default('draft');
             $table->unsignedBigInteger('created_by');
+            $table->unsignedBigInteger('updated_by')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('ticket_slo_stages', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('ticket_id');
+            $table->string('stage_key', 40);
+            $table->string('holder_role', 40);
+            $table->unsignedBigInteger('holder_user_id')->nullable();
+            $table->unsignedInteger('target_hours')->default(24);
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('deadline_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+            $table->string('action_taken', 40)->nullable();
+            $table->string('outcome', 30)->default('active');
+            $table->timestamps();
+        });
+
+        Schema::create('slo_configurations', function (Blueprint $table) {
+            $table->id();
+            $table->string('procedure_type', 40);
+            $table->string('urgency_level', 40);
+            $table->unsignedInteger('target_hours')->default(72);
+            $table->unsignedInteger('asp_target_hours')->default(24);
+            $table->unsignedInteger('kd_target_hours')->default(48);
+            $table->unsignedInteger('revision_target_hours')->default(24);
+            $table->string('description')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestamps();
         });
 
@@ -326,7 +380,7 @@ class DocumentExportTest extends TestCase
             'vendor_id'               => $this->vendor->id,
             'year'                    => now()->year,
             'sequence_number'         => 1,
-            'po_number'               => 'PO-' . now()->year . '-0001',
+            'po_number'               => PurchaseOrder::formatPoNumber(1, now()->month, now()->year),
             'vendor_name_snapshot'    => $this->vendor->name,
             'vendor_pic_snapshot'     => $this->vendor->pic_name,
             'vendor_phone_snapshot'   => $this->vendor->phone,
@@ -362,6 +416,36 @@ class DocumentExportTest extends TestCase
         // Another unit kepsek is blocked with 403
         $forbidden = $this->actingAs($this->kepsekB)->get("/api/v1/purchase-orders/{$this->po->id}/pdf");
         $forbidden->assertStatus(403);
+    }
+
+    public function test_purchase_order_scan_upload_download_and_lock_workflow(): void
+    {
+        Storage::fake('public');
+
+        // Sebelum scan diunggah -> GET scan mengembalikan 404
+        $this->actingAs($this->kepsekA)->get("/api/v1/purchase-orders/{$this->po->id}/scan")->assertStatus(404);
+
+        // Terbitkan nomor PO terlebih dahulu (po_status = pending_approval), lalu upload scan
+        $this->po->update(['po_number' => '001/PO/YGPKB/XII/2026', 'po_status' => 'pending_approval']);
+
+        $scan = UploadedFile::fake()->create('po-signed.pdf', 120, 'application/pdf');
+        $uploadRes = $this->actingAs($this->adminUser)->postJson("/api/v1/purchase-orders/{$this->po->id}/upload-scan", [
+            'scan' => $scan,
+        ]);
+        $uploadRes->assertStatus(200)->assertJsonPath('data.po_status', 'signed_archived');
+
+        // Cek Scan PO berhasil diunduh oleh unit pemilik & ditolak 403 untuk unit lain
+        $scanRes = $this->actingAs($this->kepsekA)->get("/api/v1/purchase-orders/{$this->po->id}/scan");
+        $scanRes->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', (string) $scanRes->headers->get('content-type'));
+
+        $this->actingAs($this->kepsekB)->get("/api/v1/purchase-orders/{$this->po->id}/scan")->assertStatus(403);
+
+        // Re-upload scan ditolak 422 karena sudah Arsip Scan (terkunci)
+        $scan2 = UploadedFile::fake()->create('po-signed-2.pdf', 120, 'application/pdf');
+        $this->actingAs($this->adminUser)->postJson("/api/v1/purchase-orders/{$this->po->id}/upload-scan", [
+            'scan' => $scan2,
+        ])->assertStatus(422);
     }
 
     public function test_bast_generate_download_pdf_and_upload_scan_workflow(): void
@@ -401,17 +485,20 @@ class DocumentExportTest extends TestCase
         // Cross-unit isolation check
         $this->actingAs($this->kepsekB)->get("/api/v1/bast-documents/{$this->ticket->id}/pdf")->assertStatus(403);
 
-        // 3. Upload signed scan BAST
+        // 3. Upload signed scan BAST tanpa mengirim biaya/catatan ulang — harus ikut data BA final
         $scan = UploadedFile::fake()->create('bast-signed.pdf', 120, 'application/pdf');
         $uploadRes = $this->actingAs($this->adminUser)->postJson("/api/v1/bast-documents/{$this->ticket->id}/upload-scan", [
             'scan'        => $scan,
-            'actual_cost' => 750000,
+            'actual_cost' => 9999999, // harus diabaikan, tetap pakai 750000 dari BA
         ]);
-        $uploadRes->assertStatus(200)->assertJsonPath('data.status', 'signed_archived');
+        $uploadRes->assertStatus(200)
+            ->assertJsonPath('data.status', 'signed_archived');
+        $this->assertSame(750000.0, (float) $uploadRes->json('data.actual_cost'));
 
         $this->ticket->refresh();
         $schedule->refresh();
         $this->assertSame('signed_archived', $this->ticket->status);
+        $this->assertSame(750000.0, (float) $this->ticket->actual_cost);
         $this->assertSame('2026-11-11', $schedule->last_service_date->toDateString());
     }
 
@@ -698,7 +785,6 @@ class DocumentExportTest extends TestCase
             'facility_name'     => 'AC Split Panasonic 2 PK',
             'frequency_months'  => 3,
             'last_service_date' => '2026-01-01',
-            'default_vendor_id' => $this->vendor->id,
         ]);
 
         $prevTicket = Ticket::create([
@@ -755,6 +841,428 @@ class DocumentExportTest extends TestCase
         // Hapus draf PO -> BAST otomatis kembali ke Tim Internal Sarpras
         $this->actingAs($this->kdUser)->deleteJson("/api/v1/purchase-orders/{$po->id}")->assertStatus(200);
         $this->assertSame('Tim Internal Sarpras', $bast->fresh()->executor_or_vendor_name);
+    }
+
+    public function test_bast_category_titles_editable_fields_collapse_draft_lock_and_permissions(): void
+    {
+        Storage::fake('public');
+
+        // 1. Kepsek tidak boleh isi/edit form BAST (403)
+        $this->actingAs($this->kepsekA)->postJson('/api/v1/bast-documents/generate', [
+            'ticket_id'    => $this->ticket->id,
+            'work_details' => 'Dicoba kepsek',
+        ])->assertStatus(403);
+
+        // 2. Pengajuan awal estimasi 650.000 & item awal, tetapi user edit BAST jadi 800.000 + pelaksana manual + Collapse item
+        $this->ticket->update(['estimated_cost' => 650000, 'actual_cost' => null]);
+        TicketItem::create([
+            'ticket_id'        => $this->ticket->id,
+            'inventory_code'   => 'INV-01',
+            'item_description' => 'MCB Awal',
+            'quantity'         => 1,
+            'unit_metric'      => 'Unit',
+            'condition_status' => 'rusak_berat',
+        ]);
+
+        $gen = $this->actingAs($this->adminUser)->postJson('/api/v1/bast-documents/generate', [
+            'ticket_id'               => $this->ticket->id,
+            'handover_date'           => '2026-12-03',
+            'executor_or_vendor_name' => 'Teknisi Budi (Manual)',
+            'is_executor_manual'      => true,
+            'actual_cost'             => 800000,
+            'work_details'            => 'Ganti MCB 16A + tambah kabel NYM 10m.',
+            'result_status'           => 'Selesai — Berfungsi Normal',
+            'general_notes'           => 'Nota tambahan dilampirkan.',
+            'location_override'       => 'Ruang Kelas 8B — Panel Sisi Barat',
+            'items_snapshot'          => [
+                [
+                    'inventory_code'   => 'INV-01-REV',
+                    'item_description' => 'MCB Schneider 16A + Kabel NYM',
+                    'quantity'         => 2,
+                    'unit_metric'      => 'Set',
+                    'condition_status' => 'baik',
+                    'item_notes'       => 'Terpasang rapi',
+                ],
+            ],
+        ]);
+        $gen->assertStatus(201);
+
+        // Belum di-upload scan -> dicatat sebagai Draf BAST (tickets.actual_cost masih null)
+        $this->ticket->refresh();
+        $this->assertNull($this->ticket->actual_cost);
+
+        $bast = BastDocument::where('ticket_id', $this->ticket->id)->first();
+        $this->assertTrue((bool) $bast->is_executor_manual);
+        $this->assertSame('Teknisi Budi (Manual)', $bast->executor_or_vendor_name);
+        $this->assertSame(800000.0, (float) $bast->actual_cost);
+
+        // Download PDF: pelaksana manual tidak tertimpa balik ke vendor PO, & judul Perbaikan sesuai baru
+        $this->actingAs($this->adminUser)->get("/api/v1/bast-documents/{$this->ticket->id}/pdf")->assertStatus(200);
+        $this->assertSame('Teknisi Budi (Manual)', $bast->fresh()->executor_or_vendor_name);
+
+        // Reset custom details -> kembali ke null (ikut tiket asli)
+        $this->actingAs($this->adminUser)->postJson('/api/v1/bast-documents/generate', [
+            'ticket_id'            => $this->ticket->id,
+            'work_details'         => 'Update detail sebelum scan.',
+            'reset_custom_details' => true,
+        ])->assertStatus(201);
+        $bast->refresh();
+        $this->assertNull($bast->items_snapshot);
+        $this->assertNull($bast->location_override);
+
+        // Upload scan -> wajib sudah ada BA sebelumnya; mengambil biaya & catatan final dari BA (bukan input ulang di modal scan)
+        $scan = UploadedFile::fake()->create('bast-signed.pdf', 120, 'application/pdf');
+        $this->actingAs($this->adminUser)->postJson("/api/v1/bast-documents/{$this->ticket->id}/upload-scan", [
+            'scan' => $scan,
+        ])->assertStatus(200)->assertJsonPath('data.status', 'signed_archived');
+        $this->assertSame(800000.0, (float) $this->ticket->fresh()->actual_cost);
+
+        // Laporan ASP harus mengikuti data final BAST (cost 800.000, bukan PO 800/atau pelaksana dari BA)
+        $aspRes = $this->actingAs($this->adminUser)->getJson('/api/v1/reports/asp?year=' . now()->year);
+        $aspRes->assertStatus(200);
+        $reported = collect($aspRes->json('tickets'))->firstWhere('id', $this->ticket->id);
+        $this->assertNotNull($reported);
+        $this->assertSame(800000.0, (float) ($reported['cost_meta']['amount'] ?? -1));
+        $this->assertSame('Teknisi Budi (Manual)', $reported['bast_document']['executor_or_vendor_name'] ?? null);
+
+        // Tiket tanpa BastDocument harus ditolak 422 bila langsung mencoba upload scan tanpa isi BA dulu
+        $noBastTicket = Ticket::create([
+            'unit_id'        => $this->unitA->id,
+            'location_name'  => 'Ruang Baru',
+            'user_id'        => $this->kepsekA->id,
+            'procedure_type' => 'perbaikan',
+            'routing_path'   => 'jalur_1_sekolah',
+            'title'          => 'Tiket Belum Isi BA',
+            'urgency_level'  => 'rendah',
+            'status'         => 'approved',
+        ]);
+        $this->actingAs($this->adminUser)->postJson("/api/v1/bast-documents/{$noBastTicket->id}/upload-scan", [
+            'scan' => UploadedFile::fake()->create('no-ba.pdf', 100, 'application/pdf'),
+        ])->assertStatus(422);
+
+        // Setelah signed_archived -> TIDAK BISA diedit / ditambah foto handover oleh siapa pun (termasuk admin/kd)
+        $this->actingAs($this->adminUser)->postJson('/api/v1/bast-documents/generate', [
+            'ticket_id'    => $this->ticket->id,
+            'work_details' => 'Coba ubah setelah arsip',
+        ])->assertStatus(422);
+
+        $extraPhoto = UploadedFile::fake()->image('after.jpg');
+        $this->actingAs($this->adminUser)->post("/api/v1/tickets/{$this->ticket->id}/photos", [
+            'photo_type' => 'photo_after',
+            'photos'     => [$extraPhoto],
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // Pemutihan seragam judul BERITA ACARA HASIL PEMUTIHAN + override hasil jual & pembeli
+        $pemutihanTicket = Ticket::create([
+            'unit_id'                       => $this->unitA->id,
+            'location_name'                 => 'Gudang SMA',
+            'user_id'                       => $this->kepsekA->id,
+            'procedure_type'                => 'pemutihan',
+            'routing_path'                  => 'jalur_1_sekolah',
+            'disposal_action'               => 'dijual',
+            'disposal_destination_or_notes' => 'Penampung Awal',
+            'estimated_salvage_value'       => 1000000,
+            'title'                         => 'Penjualan PC Afkir',
+            'urgency_level'                 => 'rendah',
+            'status'                        => 'approved',
+        ]);
+        $this->actingAs($this->kdUser)->postJson('/api/v1/bast-documents/generate', [
+            'ticket_id'            => $pemutihanTicket->id,
+            'work_details'         => 'Dijual lelang terbatas ke UD Logam Jaya.',
+            'actual_salvage_value' => 2500000,
+            'disposal_recipient'   => 'UD Logam Jaya',
+        ])->assertStatus(201);
+
+        $this->assertDatabaseHas('bast_documents', [
+            'ticket_id'            => $pemutihanTicket->id,
+            'bast_type'            => 'pemutihan',
+            'actual_salvage_value' => 2500000,
+            'disposal_recipient'   => 'UD Logam Jaya',
+        ]);
+        $this->actingAs($this->kdUser)->get("/api/v1/bast-documents/{$pemutihanTicket->id}/pdf")->assertStatus(200);
+    }
+
+    public function test_bast_photo_after_managed_only_by_ba_editors(): void
+    {
+        Storage::fake('public');
+
+        $photo = UploadedFile::fake()->image('hasil-ba.jpg', 400, 300);
+
+        // Kepsek unit pemilik tidak boleh upload photo_after secara langsung (hanya view-only di detail tiket)
+        $this->actingAs($this->kepsekA)->post("/api/v1/tickets/{$this->ticket->id}/photos", [
+            'photo_type' => 'photo_after',
+            'photos'     => [$photo],
+        ], ['Accept' => 'application/json'])->assertStatus(403);
+
+        // Admin / BA editor boleh upload photo_after pada tiket yang sudah disetujui
+        $upRes = $this->actingAs($this->adminUser)->post("/api/v1/tickets/{$this->ticket->id}/photos", [
+            'photo_type' => 'photo_after',
+            'photos'     => [$photo],
+        ], ['Accept' => 'application/json'])->assertStatus(200);
+
+        $photoId = $upRes->json('data.0.id');
+        $this->assertNotNull($photoId);
+
+        // Kepsek pemilik tiket boleh melihat (stream) photo_after dan melihat Detail BA via API show
+        $this->actingAs($this->kepsekA)->get("/api/v1/tickets/{$this->ticket->id}/photos/{$photoId}")
+            ->assertStatus(200);
+
+        // Kepsek tidak boleh menghapus photo_after
+        $this->actingAs($this->kepsekA)->deleteJson("/api/v1/tickets/{$this->ticket->id}/photos/{$photoId}")
+            ->assertStatus(403);
+
+        // Admin Sarpras boleh menghapus photo_after sebelum BAST signed_archived
+        $this->actingAs($this->adminUser)->deleteJson("/api/v1/tickets/{$this->ticket->id}/photos/{$photoId}")
+            ->assertStatus(200);
+
+        // Tiket yang belum disetujui (masih submitted_to_asp) tidak boleh menerima photo_after BAST
+        $pendingTicket = Ticket::create([
+            'unit_id'        => $this->unitA->id,
+            'location_name'  => 'Ruang Guru',
+            'user_id'        => $this->kepsekA->id,
+            'procedure_type' => 'perbaikan',
+            'routing_path'   => 'jalur_1_sekolah',
+            'title'          => 'Tiket Belum Disetujui',
+            'urgency_level'  => 'rendah',
+            'status'         => 'submitted_to_asp',
+        ]);
+
+        $this->actingAs($this->adminUser)->post("/api/v1/tickets/{$pendingTicket->id}/photos", [
+            'photo_type' => 'photo_after',
+            'photos'     => [UploadedFile::fake()->image('too-early.jpg')],
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+    }
+
+    public function test_purchase_order_issue_number_uses_ygpkb_roman_month_format_and_increments_atomically(): void
+    {
+        $this->assertSame('001/PO/YGPKB/I/2026', PurchaseOrder::formatPoNumber(1, 1, 2026));
+        $this->assertSame('006/PO/YGPKB/XII/2026', PurchaseOrder::formatPoNumber(6, 12, 2026));
+        $this->assertSame('1161/PO/YGPKB/VI/2026', PurchaseOrder::formatPoNumber(1161, 6, 2026));
+
+        $expectedRoman = PurchaseOrder::toRomanMonth(now()->month);
+        $expectedYear  = now()->year;
+
+        // Buat 2 draf PO berurutan (setUp sudah memakai sequence_number = 1)
+        $draft1 = $this->actingAs($this->adminUser)->postJson('/api/v1/purchase-orders/draft', [
+            'unit_id'              => $this->unitA->id,
+            'vendor_id'            => $this->vendor->id,
+            'vendor_name_snapshot' => $this->vendor->name,
+            'subtotal'             => 250000,
+            'grand_total'          => 250000,
+        ]);
+        $draft1->assertStatus(201);
+        $poId1 = $draft1->json('data.id');
+
+        $draft2 = $this->actingAs($this->adminUser)->postJson('/api/v1/purchase-orders/draft', [
+            'unit_id'              => $this->unitA->id,
+            'vendor_id'            => $this->vendor->id,
+            'vendor_name_snapshot' => $this->vendor->name,
+            'subtotal'             => 500000,
+            'grand_total'          => 500000,
+        ]);
+        $draft2->assertStatus(201);
+        $poId2 = $draft2->json('data.id');
+
+        $issue1 = $this->actingAs($this->kdUser)->postJson("/api/v1/purchase-orders/{$poId1}/issue-number");
+        $issue1->assertStatus(200)
+            ->assertJsonPath('data.sequence_number', 2)
+            ->assertJsonPath('data.po_number', "002/PO/YGPKB/{$expectedRoman}/{$expectedYear}");
+
+        $issue2 = $this->actingAs($this->kdUser)->postJson("/api/v1/purchase-orders/{$poId2}/issue-number");
+        $issue2->assertStatus(200)
+            ->assertJsonPath('data.sequence_number', 3)
+            ->assertJsonPath('data.po_number', "003/PO/YGPKB/{$expectedRoman}/{$expectedYear}");
+    }
+
+    public function test_dept_ygpkb_can_only_access_own_tickets_and_is_blocked_from_preventive(): void
+    {
+        $unitYgpkb = Unit::create([
+            'unit_code'     => 'YGPKB-PUSAT',
+            'name'          => 'YGPKB',
+            'category'      => 'kantor_pusat',
+            'asp_territory' => 'none',
+        ]);
+
+        $deptGa = User::create([
+            'unit_id'  => $unitYgpkb->id,
+            'name'     => 'Kepala Dept GA',
+            'username' => 'dept_ga_test',
+            'email'    => 'deptga@ygpkb.ac.id',
+            'password' => Hash::make('secret'),
+            'role'     => 'dept_ygpkb',
+        ]);
+
+        $deptKeuangan = User::create([
+            'unit_id'  => $unitYgpkb->id,
+            'name'     => 'Kepala Dept Keuangan',
+            'username' => 'dept_keu_test',
+            'email'    => 'deptkeu@ygpkb.ac.id',
+            'password' => Hash::make('secret'),
+            'role'     => 'dept_ygpkb',
+        ]);
+
+        $ticketGa = Ticket::create([
+            'unit_id'             => $unitYgpkb->id,
+            'location_name'       => 'Ruang GA Lantai 1',
+            'user_id'             => $deptGa->id,
+            'procedure_type'      => 'perbaikan',
+            'routing_path'        => 'jalur_2_kantor_pusat',
+            'title'               => 'Perbaikan Pintu Ruang GA',
+            'urgency_level'       => 'sedang',
+            'asp_approval_status' => 'bypass',
+            'kd_approval_status'  => 'approved',
+            'status'              => 'approved',
+        ]);
+
+        $ticketKeu = Ticket::create([
+            'unit_id'             => $unitYgpkb->id,
+            'location_name'       => 'Ruang Keuangan Lantai 2',
+            'user_id'             => $deptKeuangan->id,
+            'procedure_type'      => 'pengadaan',
+            'routing_path'        => 'jalur_2_kantor_pusat',
+            'title'               => 'Pengadaan Brankas Keuangan',
+            'urgency_level'       => 'sedang',
+            'asp_approval_status' => 'bypass',
+            'kd_approval_status'  => 'pending',
+            'status'              => 'submitted_to_kd',
+        ]);
+
+        $poKeu = PurchaseOrder::create([
+            'ticket_id'               => $ticketKeu->id,
+            'unit_id'                 => $unitYgpkb->id,
+            'vendor_id'               => $this->vendor->id,
+            'year'                    => now()->year,
+            'sequence_number'         => 99,
+            'po_number'               => PurchaseOrder::formatPoNumber(99, now()->month, now()->year),
+            'vendor_name_snapshot'    => $this->vendor->name,
+            'subtotal'                => 100000,
+            'discount_amount'         => 0,
+            'grand_total'             => 100000,
+            'terbilang_text'          => '(Seratus Ribu Rupiah)',
+            'po_status'               => 'pending_approval',
+            'created_by'              => $this->adminUser->id,
+        ]);
+
+        // 1. Index hanya menampilkan tiket dan PO milik user masing-masing
+        $gaList = $this->actingAs($deptGa)->getJson('/api/v1/tickets')->assertStatus(200);
+        $gaIds  = collect($gaList->json('data'))->pluck('id')->all();
+        $this->assertSame([$ticketGa->id], $gaIds);
+
+        $gaPoList = $this->actingAs($deptGa)->getJson('/api/v1/purchase-orders')->assertStatus(200);
+        $this->assertSame([], $gaPoList->json('data'));
+
+        // 2. Detail, PDF, Timeline, PO, BAST milik dept lain harus ditolak 403; milik sendiri 200
+        $this->actingAs($deptGa)->getJson("/api/v1/tickets/{$ticketGa->id}")->assertStatus(200);
+        $this->actingAs($deptGa)->getJson("/api/v1/tickets/{$ticketKeu->id}")->assertStatus(403);
+        $this->actingAs($deptGa)->get("/api/v1/tickets/{$ticketKeu->id}/pdf")->assertStatus(403);
+        $this->actingAs($deptGa)->getJson("/api/v1/audit-logs/timeline/{$ticketKeu->id}")->assertStatus(403);
+        $this->actingAs($deptGa)->getJson("/api/v1/bast-documents/{$ticketKeu->id}")->assertStatus(403);
+        $this->actingAs($deptGa)->get("/api/v1/purchase-orders/{$poKeu->id}/pdf")->assertStatus(403);
+
+        // 3. dept_ygpkb diblokir total dari modul pemeliharaan preventif & prosedur pemeliharaan
+        $this->actingAs($deptGa)->getJson('/api/v1/preventive-schedules')->assertStatus(403);
+        $this->actingAs($deptGa)->postJson('/api/v1/tickets', [
+            'procedure_type'     => 'pemeliharaan',
+            'urgency_level'      => 'sedang',
+            'title'              => 'Servis AC Gedung YGPKB',
+            'unit_id'            => $unitYgpkb->id,
+            'is_custom_location' => true,
+            'location_name'      => 'Ruang GA',
+            'problem_cause'      => 'Rutin',
+            'item_name'          => 'AC Split',
+        ])->assertStatus(403);
+    }
+
+    public function test_all_authenticated_roles_can_read_live_master_slo_configurations_and_see_updates(): void
+    {
+        $cfg = SloConfiguration::create([
+            'procedure_type'        => 'perbaikan',
+            'urgency_level'         => 'tinggi_darurat',
+            'target_hours'          => 72,
+            'asp_target_hours'      => 24,
+            'kd_target_hours'       => 48,
+            'revision_target_hours' => 24,
+            'is_active'             => true,
+        ]);
+
+        // Role pemohon biasa (Kepsek) dapat membaca /api/v1/master/slos untuk Manual Book
+        $this->actingAs($this->kepsekA)
+            ->getJson('/api/v1/master/slos')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.asp_target_hours', 24)
+            ->assertJsonPath('data.0.kd_target_hours', 48)
+            ->assertJsonPath('data.0.revision_target_hours', 24);
+
+        // Setelah Master Data SLO diubah oleh KD Sarpras, endpoint pembacaan langsung tersinkron
+        $this->actingAs($this->kdUser)
+            ->putJson("/api/v1/master/slos/{$cfg->id}", [
+                'asp_target_hours'      => 12,
+                'kd_target_hours'       => 36,
+                'revision_target_hours' => 18,
+                'description'           => 'Penyesuaian Darurat',
+            ])
+            ->assertStatus(200);
+
+        $this->actingAs($this->kepsekA)
+            ->getJson('/api/v1/master/slos')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.asp_target_hours', 12)
+            ->assertJsonPath('data.0.kd_target_hours', 36)
+            ->assertJsonPath('data.0.revision_target_hours', 18);
+    }
+
+    public function test_manual_book_pdf_downloads_real_pdf_synced_with_master_slo(): void
+    {
+        SloConfiguration::create([
+            'procedure_type'        => 'perbaikan',
+            'urgency_level'         => 'tinggi_darurat',
+            'target_hours'          => 54,
+            'asp_target_hours'      => 18,
+            'kd_target_hours'       => 36,
+            'revision_target_hours' => 12,
+            'is_active'             => true,
+        ]);
+
+        // Unauthenticated blocked
+        $this->getJson('/api/v1/manual-book/pdf')->assertStatus(401);
+
+        // Authenticated download returns real %PDF binary attachment
+        $res = $this->actingAs($this->kepsekA)->get('/api/v1/manual-book/pdf');
+        $res->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', (string) $res->headers->get('Content-Type'));
+        $this->assertStringContainsString('Manual-Book-SIPARAS-YGPKB.pdf', (string) $res->headers->get('Content-Disposition'));
+        $pdfBytes = $res->getContent();
+        $this->assertStringStartsWith('%PDF-1.', $pdfBytes);
+        $this->assertGreaterThan(5000, strlen($pdfBytes));
+
+        // Rendered Blade view reflects live Master SLO durations & flowchart images
+        $rendered = view('pdf.manual_book_pdf', [
+            'activeRole'      => 'kepsek',
+            'activeRoleLabel' => 'Kepala Sekolah / PIC Unit',
+            'printedBy'       => 'Kepsek SD 1',
+            'printedAt'       => '04 Desember 2026, 15:45 WIB',
+            'isLiveSynced'    => true,
+            'sloUpdatedAt'    => '04 Des 2026, 15:40 WIB',
+            'mainFlowSvgUri'  => 'data:image/svg+xml;base64,test1',
+            'part2FlowSvgUri' => 'data:image/svg+xml;base64,test2',
+            'sloGrouped'      => [
+                'perbaikan' => [
+                    'label' => 'Perbaikan',
+                    'rows'  => [[
+                        'urgency_label' => 'Darurat / Segera',
+                        'asp'           => '18 Jam',
+                        'kd'            => '1 Hari 12 Jam (36 Jam)',
+                        'revision'      => '12 Jam',
+                        'is_active'     => true,
+                    ]],
+                ],
+            ],
+        ])->render();
+
+        $this->assertStringContainsString('Yayasan Gereja Protestan Kampung Bali', $rendered);
+        $this->assertStringContainsString('18 Jam', $rendered);
+        $this->assertStringContainsString('1 Hari 12 Jam (36 Jam)', $rendered);
+        $this->assertStringContainsString('12 Jam', $rendered);
     }
 }
 

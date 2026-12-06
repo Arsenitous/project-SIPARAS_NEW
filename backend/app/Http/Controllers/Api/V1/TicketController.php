@@ -17,7 +17,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Maatwebsite\Excel\Facades\Excel;
 
 class TicketController extends Controller
 {
@@ -36,17 +35,18 @@ class TicketController extends Controller
         $user  = $request->user();
         $query = Ticket::with([
             'unit',
-            'room:id,unit_id,area_category,origin_location,is_custom_origin,name,floor_level',
-            'targetRoom:id,unit_id,area_category,origin_location,is_custom_origin,name,floor_level',
+            'room:id,unit_id,area_category,name,floor_level',
+            'targetRoom:id,unit_id,area_category,name,floor_level',
             'user',
         ])->withCount(['purchaseOrders', 'bastDocument']);
 
         // Role-based data isolation
         match ($user->role) {
-            'kepsek', 'dept_ygpkb' => $query->where('unit_id', $user->unit_id),
-            'asp_wilayah'          => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
-            'koordinator_ski'      => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
-            default                => null, // kd_sarpras, admin, koordinator_utama, superadmin — lihat semua
+            'kepsek'          => $query->where('unit_id', $user->unit_id),
+            'dept_ygpkb'      => $query->where('user_id', $user->id)->where('procedure_type', '!=', 'pemeliharaan'),
+            'asp_wilayah'     => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski' => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
+            default           => null, // kd_sarpras, admin, koordinator_utama, superadmin — lihat semua
         };
 
         // Filter opsional dari query params
@@ -73,7 +73,7 @@ class TicketController extends Controller
             $query->where(function ($q) use ($s, $cleanId) {
                 $q->where('title', 'like', "%{$s}%")
                   ->orWhere('location_name', 'like', "%{$s}%")
-                  ->orWhereHas('room', fn($rq) => $rq->where('name', 'like', "%{$s}%")->orWhere('origin_location', 'like', "%{$s}%"))
+                  ->orWhereHas('room', fn($rq) => $rq->where('name', 'like', "%{$s}%"))
                   ->orWhereHas('unit', fn($uq) => $uq->where('name', 'like', "%{$s}%"));
                 if (is_numeric($cleanId) && (int)$cleanId > 0) {
                     $q->orWhere('id', (int) $cleanId);
@@ -130,10 +130,11 @@ class TicketController extends Controller
 
         // Role-based data isolation
         match ($user->role) {
-            'kepsek', 'dept_ygpkb' => $query->where('unit_id', $user->unit_id),
-            'asp_wilayah'          => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
-            'koordinator_ski'      => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
-            default                => null,
+            'kepsek'          => $query->where('unit_id', $user->unit_id),
+            'dept_ygpkb'      => $query->where('user_id', $user->id)->where('procedure_type', '!=', 'pemeliharaan'),
+            'asp_wilayah'     => $query->whereHas('unit', fn($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski' => $query->whereHas('unit', fn($q) => $q->where('category', 'persekolahan')),
+            default           => null,
         };
 
         if ($request->filled('unit_id')) {
@@ -159,7 +160,7 @@ class TicketController extends Controller
             $query->where(function ($q) use ($s, $cleanId) {
                 $q->where('title', 'like', "%{$s}%")
                   ->orWhere('location_name', 'like', "%{$s}%")
-                  ->orWhereHas('room', fn($rq) => $rq->where('name', 'like', "%{$s}%")->orWhere('origin_location', 'like', "%{$s}%"))
+                  ->orWhereHas('room', fn($rq) => $rq->where('name', 'like', "%{$s}%"))
                   ->orWhereHas('unit', fn($uq) => $uq->where('name', 'like', "%{$s}%"));
                 if (is_numeric($cleanId) && (int)$cleanId > 0) {
                     $q->orWhere('id', (int) $cleanId);
@@ -176,7 +177,7 @@ class TicketController extends Controller
         $query->orderBy('id', 'desc');
 
         $filename = 'Daftar_Tiket_SIPARAS_' . now()->format('Ymd_His') . '.xlsx';
-        return Excel::download(new TicketsReportExport([], $query), $filename);
+        return TicketsReportExport::streamResponse(new TicketsReportExport([], $query), $filename);
     }
 
     /**
@@ -185,12 +186,19 @@ class TicketController extends Controller
     public function show(Request $request, $id)
     {
         $ticket = Ticket::with([
-            'items', 'photos', 'purchaseOrders.vendor',
+            'items', 'photos', 'purchaseOrders.vendor', 'purchaseOrders.items',
             'bastDocument', 'unit', 'room',
-            'targetUnit', 'targetRoom',
+            'targetUnit', 'targetRoom', 'preventiveSchedule',
             'user', 'aspApprovalBy', 'kdApprovalBy',
             'sloStages.holderUser:id,name,role',
         ])->findOrFail($id);
+
+        if ($request->user() && $request->user()->role === 'dept_ygpkb' && ((int) $ticket->user_id !== (int) $request->user()->id || $ticket->procedure_type === 'pemeliharaan')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Akun Departemen YGPKB hanya dapat melihat tiket yang Anda ajukan sendiri.',
+            ], 403);
+        }
 
         if ($request->user() && $request->user()->role === 'koordinator_ski' && $ticket->unit?->category !== 'persekolahan') {
             return response()->json([
@@ -215,9 +223,13 @@ class TicketController extends Controller
     {
         $ticket = Ticket::with([
             'items', 'photos', 'unit', 'room',
-            'targetUnit', 'targetRoom',
+            'targetUnit', 'targetRoom', 'preventiveSchedule',
             'user', 'aspApprovalBy', 'kdApprovalBy',
         ])->findOrFail($id);
+
+        if (request()->user() && request()->user()->role === 'dept_ygpkb' && ((int) $ticket->user_id !== (int) request()->user()->id || $ticket->procedure_type === 'pemeliharaan')) {
+            abort(403, 'Akses Ditolak: Akun Departemen YGPKB hanya dapat mengunduh tiket yang Anda ajukan sendiri.');
+        }
 
         if (request()->user() && request()->user()->role === 'koordinator_ski' && $ticket->unit?->category !== 'persekolahan') {
             abort(403, 'Akses Ditolak: Koordinator SKI hanya berwenang mengakses data 12 unit persekolahan.');
@@ -241,6 +253,13 @@ class TicketController extends Controller
     public function store(StoreTicketRequest $request)
     {
         $user    = $request->user();
+
+        if ($user->role === 'dept_ygpkb' && $request->input('procedure_type') === 'pemeliharaan') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses Ditolak: Prosedur pemeliharaan rutin dikelola langsung oleh Divisi Sarpras.',
+            ], 403);
+        }
 
         // Pembatasan wilayah: ASP Wilayah hanya dapat membuat tiket untuk unit di wilayah kerjanya
         if ($user->role === 'asp_wilayah' && $request->filled('unit_id')) {
@@ -412,7 +431,8 @@ class TicketController extends Controller
 
         // Otorisasi hak akses upload foto
         $canUpload = match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'kepsek'               => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'dept_ygpkb'           => (int) $ticket->user_id === (int) $user->id,
             'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
             'superadmin', 'admin_sarpras', 'kd_sarpras' => true,
             default                => false,
@@ -439,6 +459,35 @@ class TicketController extends Controller
 
         $photoType = $request->input('photo_type', 'photo_before');
         $isAfter = in_array($photoType, ['photo_after', 'photo_handover', 'sesudah', 'serah_terima']);
+
+        if ($isAfter) {
+            $canEditBastPhoto = match ($user->role) {
+                'superadmin', 'admin_sarpras', 'kd_sarpras' => true,
+                'asp_wilayah' => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
+                default       => false,
+            };
+
+            if (!$canEditBastPhoto) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Foto hasil BAST hanya dapat diunggah melalui menu Detail / Edit Berita Acara oleh pengelola Sarpras.',
+                ], 403);
+            }
+
+            if ($ticket->bastDocument?->status === 'signed_archived' || $ticket->status === 'signed_archived') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Foto dokumentasi Berita Acara tidak dapat ditambahkan karena BAST sudah diarsipkan dan terkunci permanen.',
+                ], 422);
+            }
+
+            if (!in_array($ticket->status, ['approved', 'in_progress', 'completed'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Foto dokumentasi Berita Acara hanya dapat diunggah setelah tiket disetujui KD Sarpras.',
+                ], 422);
+            }
+        }
 
         // Validasi kuota maks 5 foto per kategori (sebelum vs sesudah/BAST)
         $existingCount = TicketPhoto::where('ticket_id', $ticket->id)
@@ -496,7 +545,8 @@ class TicketController extends Controller
 
         // Otorisasi: pemilik tiket (khususnya saat revisi atau draft) atau admin/ASP berwenang
         $canDelete = match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'kepsek'               => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'dept_ygpkb'           => (int) $ticket->user_id === (int) $user->id,
             'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
             'superadmin', 'admin_sarpras', 'kd_sarpras' => true,
             default                => false,
@@ -507,6 +557,29 @@ class TicketController extends Controller
         }
 
         $photo = $ticket->photos()->findOrFail($photoId);
+        $isAfter = in_array($photo->photo_type, ['photo_after', 'photo_handover', 'sesudah', 'serah_terima']);
+
+        if ($isAfter) {
+            $canDeleteBastPhoto = match ($user->role) {
+                'superadmin', 'admin_sarpras', 'kd_sarpras' => true,
+                'asp_wilayah' => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
+                default       => false,
+            };
+
+            if (!$canDeleteBastPhoto) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses Ditolak: Foto hasil BAST hanya dapat dihapus melalui menu Detail / Edit Berita Acara oleh pengelola Sarpras.',
+                ], 403);
+            }
+
+            if ($ticket->bastDocument?->status === 'signed_archived' || $ticket->status === 'signed_archived') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Foto hasil BAST tidak dapat dihapus karena Berita Acara sudah diarsipkan dan terkunci permanen.',
+                ], 422);
+            }
+        }
 
         // Hapus fisik berkas dari storage
         if (Storage::disk('public')->exists($photo->file_path)) {
@@ -539,8 +612,11 @@ class TicketController extends Controller
         $user   = $request->user();
 
         $canAccess = match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->target_unit_id === (int) $user->unit_id,
-            'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory,
+            'kepsek'               => (int) $ticket->unit_id === (int) $user->unit_id
+                || (int) $ticket->target_unit_id === (int) $user->unit_id
+                || (int) $ticket->user_id === (int) $user->id,
+            'dept_ygpkb'           => (int) $ticket->user_id === (int) $user->id,
+            'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
             'koordinator_ski'      => $ticket->unit?->category === 'persekolahan',
             default                => true,
         };
@@ -573,7 +649,8 @@ class TicketController extends Controller
 
         // Validasi kepemilikan pengajuan
         $canRevise = match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'kepsek'               => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'dept_ygpkb'           => (int) $ticket->user_id === (int) $user->id,
             'asp_wilayah'          => (int) $ticket->user_id === (int) $user->id,
             default                => true,
         };
@@ -619,6 +696,15 @@ class TicketController extends Controller
 
         $request->validate($rules);
 
+        if ($ticket->procedure_type === 'mutasi' && $request->filled('target_unit_id')) {
+            if ((int) $request->input('target_unit_id') === (int) $ticket->unit_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unit tujuan mutasi tidak boleh sama dengan unit asal.',
+                ], 422);
+            }
+        }
+
         // Tentukan antrean tujuan setelah revisi
         $returnToKd = in_array($ticket->routing_path, ['jalur_2_kantor_pusat', 'jalur_3_temuan_asp'])
             || in_array($ticket->asp_approval_status, ['approved', 'bypass'])
@@ -630,6 +716,7 @@ class TicketController extends Controller
                 'title', 'urgency_level', 'location_name', 'specific_location',
                 'problem_cause', 'action_plan', 'estimated_cost', 'status',
                 'target_object_category', 'item_name', 'inventory_code',
+                'target_unit_id', 'target_room_id', 'target_location_name',
                 'disposal_action', 'disposal_destination_or_notes', 'estimated_salvage_value'
             ]);
 
@@ -993,9 +1080,9 @@ class TicketController extends Controller
                 $canDelete = true;
             }
         } elseif ($user->role === 'dept_ygpkb') {
-            $isOwner = ((int)$ticket->unit_id === (int)$user->unit_id) || ((int)$ticket->user_id === (int)$user->id);
+            $isOwner = (int)$ticket->user_id === (int)$user->id;
             if (!$isOwner) {
-                $errorMessage = 'Anda hanya dapat menghapus tiket dari departemen Anda.';
+                $errorMessage = 'Anda hanya dapat menghapus tiket yang Anda ajukan sendiri.';
             } elseif ($ticket->kd_approval_status === 'pending' && in_array($ticket->status, ['submitted_to_kd', 'submitted_to_asp'])) {
                 $canDelete = true;
             } else {
@@ -1119,7 +1206,7 @@ class TicketController extends Controller
         }
 
         if ($role === 'dept_ygpkb') {
-            $isOwner = ((int)$ticket->unit_id === (int)$user->unit_id) || ((int)$ticket->user_id === (int)$user->id);
+            $isOwner = (int)$ticket->user_id === (int)$user->id;
             if (!$isOwner) return false;
 
             return $ticket->kd_approval_status === 'pending' && in_array($ticket->status, ['submitted_to_kd', 'submitted_to_asp']);

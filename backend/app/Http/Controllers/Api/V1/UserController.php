@@ -85,11 +85,12 @@ class UserController extends Controller
         // Auto-generate password (8 chars: 2 uppercase, 2 numbers, 4 lowercase)
         $rawPassword = Str::upper(Str::random(2)) . rand(10, 99) . Str::random(4);
 
-        $user = User::create(array_merge($validated, [
-            'password'           => Hash::make($rawPassword),
-            'password_must_change'=> true,
-            'is_active'          => true,
+        $user = (new User())->forceFill(array_merge($validated, [
+            'password'             => Hash::make($rawPassword),
+            'password_must_change' => true,
+            'is_active'            => true,
         ]));
+        $user->save();
 
         $this->audit->log([
             'module'      => 'user_auth',
@@ -204,11 +205,11 @@ class UserController extends Controller
             }
         }
 
-        $target->update([
+        $target->forceFill([
             'password'             => Hash::make($validated['new_password']),
             'password_must_change' => false,
             'password_changed_at'  => now(),
-        ]);
+        ])->save();
 
         $this->audit->log([
             'module'      => 'user_auth',

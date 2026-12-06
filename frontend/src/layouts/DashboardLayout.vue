@@ -285,6 +285,7 @@ const pageTitle = computed(() => {
   const titles = {
     'dashboard': 'Dashboard',
     'notifications-inbox': 'Inbox Notifikasi Pergerakan',
+    'manual-book': 'Manual Book SIPARAS',
     'all-tickets': 'Daftar Semua Tiket',
     'ticket-create': 'Buat Tiket Baru',
     'ticket-detail': 'Detail Tiket',

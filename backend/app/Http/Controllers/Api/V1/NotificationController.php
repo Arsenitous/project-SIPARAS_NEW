@@ -41,11 +41,18 @@ class NotificationController extends Controller
 
         $baseQuery = UserNotification::where('user_id', $user->id);
 
+        if ($user->role === 'dept_ygpkb') {
+            $ownScope = function ($q) use ($user) {
+                $q->whereNull('ticket_id')
+                  ->orWhereHas('ticket', fn ($tq) => $tq->where('user_id', $user->id)->where('procedure_type', '!=', 'pemeliharaan'));
+            };
+            $baseQuery->where($ownScope);
+        }
+
         $totalNotifications = (clone $baseQuery)->count();
         $newCount = (clone $baseQuery)->where('is_seen', false)->count();
 
-        $listQuery = UserNotification::with('actor:id,name,role')
-            ->where('user_id', $user->id);
+        $listQuery = (clone $baseQuery)->with('actor:id,name,role');
 
         if ($filter === 'unseen') {
             $listQuery->where('is_seen', false);
@@ -207,10 +214,11 @@ class NotificationController extends Controller
             ->whereIn('status', SloCalculationService::ACTIVE_TICKET_STATUSES);
 
         match ($role) {
-            'kepsek', 'dept_ygpkb' => $ticketQuery->where('unit_id', $user->unit_id),
-            'asp_wilayah'          => $ticketQuery->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
-            'koordinator_ski'      => $ticketQuery->whereHas('unit', fn ($q) => $q->where('category', 'persekolahan')),
-            default                => null,
+            'kepsek'          => $ticketQuery->where('unit_id', $user->unit_id),
+            'dept_ygpkb'      => $ticketQuery->where('user_id', $user->id)->where('procedure_type', '!=', 'pemeliharaan'),
+            'asp_wilayah'     => $ticketQuery->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
+            'koordinator_ski' => $ticketQuery->whereHas('unit', fn ($q) => $q->where('category', 'persekolahan')),
+            default           => null,
         };
 
         $tickets = $ticketQuery->get([
@@ -237,7 +245,8 @@ class NotificationController extends Controller
 
             if ($ticket->status === 'revision_required') {
                 $revisionCount++;
-                $isRevisionMine = in_array($role, ['kepsek', 'dept_ygpkb'], true)
+                $isRevisionMine = $role === 'kepsek'
+                    || ($role === 'dept_ygpkb' && (int) $ticket->user_id === (int) $user->id)
                     || ($role === 'asp_wilayah' && ((int) $ticket->user_id === (int) $user->id || $ticket->routing_path === 'jalur_3_temuan_asp'));
                 if ($isRevisionMine) {
                     $actionQueueCount++;
@@ -246,7 +255,7 @@ class NotificationController extends Controller
         }
 
         $preventiveOverdueCount = 0;
-        if (in_array($role, ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'dept_ygpkb'], true)) {
+        if (in_array($role, ['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek'], true)) {
             $activeScheduleIds = Ticket::whereNotNull('preventive_schedule_id')
                 ->whereNotIn('status', ['completed', 'signed_archived', 'rejected'])
                 ->pluck('preventive_schedule_id')
@@ -260,9 +269,9 @@ class NotificationController extends Controller
             }
 
             match ($role) {
-                'kepsek', 'dept_ygpkb' => $prevQuery->where('unit_id', $user->unit_id),
-                'asp_wilayah'          => $prevQuery->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
-                default                => null,
+                'kepsek'      => $prevQuery->where('unit_id', $user->unit_id),
+                'asp_wilayah' => $prevQuery->whereHas('unit', fn ($q) => $q->where('asp_territory', $user->asp_territory)),
+                default       => null,
             };
 
             $preventiveOverdueCount = $prevQuery->count();

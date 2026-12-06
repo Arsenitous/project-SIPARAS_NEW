@@ -20,19 +20,15 @@ class PreventiveSchedule extends Model
         'facility_name',
         'quantity',
         'unit_metric',
-        'estimated_cost',
         'service_scope',
-        'inventory_code',
         'frequency_months',
         'last_service_date',
-        'default_vendor_id',
         'is_active',
     ];
 
     protected $casts = [
         'is_custom_location' => 'boolean',
         'quantity'           => 'integer',
-        'estimated_cost'     => 'float',
         'frequency_months'   => 'integer',
         'last_service_date'  => 'date',
         'next_due_date'      => 'date',
@@ -41,7 +37,6 @@ class PreventiveSchedule extends Model
 
     public function unit(): BelongsTo { return $this->belongsTo(Unit::class); }
     public function room(): BelongsTo { return $this->belongsTo(Room::class, 'room_id'); }
-    public function defaultVendor(): BelongsTo { return $this->belongsTo(Vendor::class, 'default_vendor_id'); }
     public function tickets(): HasMany { return $this->hasMany(Ticket::class, 'preventive_schedule_id'); }
     public function latestTicket(): HasOne { return $this->hasOne(Ticket::class, 'preventive_schedule_id')->latestOfMany(); }
 

@@ -52,74 +52,74 @@ class RoomAndDemoResetSeeder extends Seeder
         // 2. Seed 3 Master Ruangan/Area berbeda per setiap dari 14 Unit (Total 42 Ruangan)
         $presetsByCode = [
             'TK-1' => [
-                ['ruangan', 'Gedung Utama', false, 'Ruang Kelas TK A1', 'Lt. 1', 'Ruang belajar kelompok bermain & TK A'],
-                ['ruangan', 'Gedung Utama', false, 'Montessori & Sensory Room', 'Lt. 1', 'Ruang alat peraga motorik'],
-                ['area_luar', 'Area Depan / Gerbang', false, 'Selasar Bermain & Pagar Depan TK 1', 'Area Terbuka', 'Selasar tunggu jemput dan halaman depan'],
+                ['ruangan', 'Ruang Kelas TK A1', 'Lt. 1', 'Ruang belajar kelompok bermain & TK A'],
+                ['ruangan', 'Montessori & Sensory Room', 'Lt. 1', 'Ruang alat peraga motorik'],
+                ['area_luar', 'Selasar Bermain & Pagar Depan TK 1', 'Area Terbuka', 'Selasar tunggu jemput dan halaman depan'],
             ],
             'SD-1' => [
-                ['ruangan', 'Gedung Utama', false, 'Ruang Guru SD 1', 'Lt. 1', 'Ruang kerja wali kelas & administrasi'],
-                ['ruangan', 'Gedung A', false, 'Ruang Kelas 3A', 'Lt. 2', 'Ruang kelas sisi utara'],
-                ['area_luar', 'Area Tengah / Selasar Utama', false, 'Selasar Penghubung Kelas 1–6', 'Lt. 1', 'Koridor selasar depan ruang kelas'],
+                ['ruangan', 'Ruang Guru SD 1', 'Lt. 1', 'Ruang kerja wali kelas & administrasi'],
+                ['ruangan', 'Ruang Kelas 3A', 'Lt. 2', 'Ruang kelas sisi utara'],
+                ['area_luar', 'Selasar Penghubung Kelas 1–6', 'Lt. 1', 'Koridor selasar depan ruang kelas'],
             ],
             'SMP-1' => [
-                ['ruangan', 'Gedung Utama', false, 'Lab Komputer & Multimedia SMP 1', 'Lt. 2', '32 unit PC praktikum TIK'],
-                ['ruangan', 'Gedung Utama', false, 'Perpustakaan SMP 1', 'Lt. 1', 'Ruang baca & koleksi buku'],
-                ['area_luar', 'Area Belakang / Lapangan', false, 'Lapangan Upacara & Panggung', 'Area Terbuka', 'Area upacara & kegiatan luar ruangan'],
+                ['ruangan', 'Lab Komputer & Multimedia SMP 1', 'Lt. 2', '32 unit PC praktikum TIK'],
+                ['ruangan', 'Perpustakaan SMP 1', 'Lt. 1', 'Ruang baca & koleksi buku'],
+                ['area_luar', 'Lapangan Upacara & Panggung', 'Area Terbuka', 'Area upacara & kegiatan luar ruangan'],
             ],
             'SMK-1' => [
-                ['ruangan', 'Gedung Barat', false, 'Bengkel Praktik Teknik Otomotif', 'Lt. 1', 'Area praktik kejuruan otomotif'],
-                ['ruangan', 'Gedung A', false, 'Lab Komputer RPL SMK 1', 'Lt. 2', 'Lab pemrograman perangkat lunak'],
-                ['area_luar', 'Area Tengah / Selasar Utama', false, 'Selasar Koridor Workshop Lt. 1', 'Lt. 1', 'Selasar akses ruang praktik bengkel'],
+                ['ruangan', 'Bengkel Praktik Teknik Otomotif', 'Lt. 1', 'Area praktik kejuruan otomotif'],
+                ['ruangan', 'Lab Komputer RPL SMK 1', 'Lt. 2', 'Lab pemrograman perangkat lunak'],
+                ['area_luar', 'Selasar Koridor Workshop Lt. 1', 'Lt. 1', 'Selasar akses ruang praktik bengkel'],
             ],
             'SMA-REGU' => [
-                ['ruangan', 'Gedung Utama', false, 'Laboratorium Bahasa & Audio Visual', 'Lt. 2', 'Ruang audio bahasa SMA Regu'],
-                ['ruangan', 'Gedung Utama', false, 'Ruang Guru & Tata Usaha SMA Regu', 'Lt. 1', 'Pusat administrasi & pengajar'],
-                ['area_luar', 'Area Depan / Gerbang', false, 'Area Perimeter Gerbang & Pagar Regu', 'Area Terbuka', 'Area gerbang utama sekolah'],
+                ['ruangan', 'Laboratorium Bahasa & Audio Visual', 'Lt. 2', 'Ruang audio bahasa SMA Regu'],
+                ['ruangan', 'Ruang Guru & Tata Usaha SMA Regu', 'Lt. 1', 'Pusat administrasi & pengajar'],
+                ['area_luar', 'Area Perimeter Gerbang & Pagar Regu', 'Area Terbuka', 'Area gerbang utama sekolah'],
             ],
             'TK-2' => [
-                ['ruangan', 'Gedung Utama', false, 'Ruang Kelas TK Bintang & Bulan', 'Lt. 1', 'Ruang belajar siswa TK 2'],
-                ['ruangan', 'Gedung Utama', false, 'Ruang UKS & Bermain Indoor TK 2', 'Lt. 1', 'Ruang istirahat dan kesehatan siswa'],
-                ['area_luar', 'Area Depan / Gerbang', false, 'Selasar & Wastafel Cuci Tangan Luar', 'Area Terbuka', 'Area wastafel luar ruang kelas'],
+                ['ruangan', 'Ruang Kelas TK Bintang & Bulan', 'Lt. 1', 'Ruang belajar siswa TK 2'],
+                ['ruangan', 'Ruang UKS & Bermain Indoor TK 2', 'Lt. 1', 'Ruang istirahat dan kesehatan siswa'],
+                ['area_luar', 'Selasar & Wastafel Cuci Tangan Luar', 'Area Terbuka', 'Area wastafel luar ruang kelas'],
             ],
             'SD-2' => [
-                ['ruangan', 'Gedung Utama', false, 'Ruang Kelas 5B SD 2', 'Lt. 2', 'Ruang belajar kelas 5'],
-                ['ruangan', 'Gedung Timur', false, 'Ruang Musik & Kesenian SD 2', 'Lt. 1', 'Ruang praktik ekstrakurikuler musik'],
-                ['area_luar', 'Area Belakang / Lapangan', false, 'Selasar & Tembok Belakang Lapangan', 'Area Terbuka', 'Koridor belakang dekat lapangan olahraga'],
+                ['ruangan', 'Ruang Kelas 5B SD 2', 'Lt. 2', 'Ruang belajar kelas 5'],
+                ['ruangan', 'Ruang Musik & Kesenian SD 2', 'Lt. 1', 'Ruang praktik ekstrakurikuler musik'],
+                ['area_luar', 'Selasar & Tembok Belakang Lapangan', 'Area Terbuka', 'Koridor belakang dekat lapangan olahraga'],
             ],
             'SMP-2' => [
-                ['ruangan', 'Gedung Utama', false, 'Perpustakaan Utama SMP 2', 'Lt. 1', 'Ruang literasi & referensi siswa'],
-                ['ruangan', 'Gedung A', false, 'Lab Komputer 2 SMP 2', 'Lt. 2', 'Laboratorium komputer praktikum'],
-                ['area_luar', 'Sayap Toilet Gedung Barat', true, 'Selasar Menuju Toilet Gedung Barat', 'Lt. 1', 'Selasar beratap area sanitasi siswa'],
+                ['ruangan', 'Perpustakaan Utama SMP 2', 'Lt. 1', 'Ruang literasi & referensi siswa'],
+                ['ruangan', 'Lab Komputer 2 SMP 2', 'Lt. 2', 'Laboratorium komputer praktikum'],
+                ['area_luar', 'Selasar Menuju Toilet Gedung Barat', 'Lt. 1', 'Selasar beratap area sanitasi siswa'],
             ],
             'SMK-2' => [
-                ['ruangan', 'Gedung Workshop Utama', true, 'Workshop Teknik Pemesinan', 'Lt. 1', 'Mesin bubut dan praktikum industri'],
-                ['ruangan', 'Gedung Workshop Utama', true, 'Bengkel Teknik Kendaraan Ringan (TKR)', 'Lt. 1', 'Area servis otomotif roda empat'],
-                ['area_luar', 'Area Parkir', false, 'Selasar Parkir Praktik SMK 2', 'Area Terbuka', 'Kanopi parkir kendaraan praktik'],
+                ['ruangan', 'Workshop Teknik Pemesinan', 'Lt. 1', 'Mesin bubut dan praktikum industri'],
+                ['ruangan', 'Bengkel Teknik Kendaraan Ringan (TKR)', 'Lt. 1', 'Area servis otomotif roda empat'],
+                ['area_luar', 'Selasar Parkir Praktik SMK 2', 'Area Terbuka', 'Kanopi parkir kendaraan praktik'],
             ],
             'SD-IBC' => [
-                ['ruangan', 'Gedung Utama IBC', true, 'Ruang Kelas Bilingual Smart Class', 'Lt. 1', 'Kelas interaktif proyektor & AC'],
-                ['ruangan', 'Gedung Utama IBC', true, 'Ruang Guru SD IBC', 'Lt. 2', 'Ruang kerja guru SD IBC'],
-                ['area_luar', 'Area Kantin & Wastafel IBC', true, 'Selasar Kantin & Cuci Tangan SD IBC', 'Area Terbuka', 'Selasar makan siswa'],
+                ['ruangan', 'Ruang Kelas Bilingual Smart Class', 'Lt. 1', 'Kelas interaktif proyektor & AC'],
+                ['ruangan', 'Ruang Guru SD IBC', 'Lt. 2', 'Ruang kerja guru SD IBC'],
+                ['area_luar', 'Selasar Kantin & Cuci Tangan SD IBC', 'Area Terbuka', 'Selasar makan siswa'],
             ],
             'SMP-IBC' => [
-                ['ruangan', 'Gedung Utama IBC', true, 'Ruang Server & Jaringan SMP IBC', 'Lt. 2', 'Rak server utama kompleks IBC'],
-                ['ruangan', 'Gedung Utama IBC', true, 'Ruang Sekretariat OSIS SMP IBC', 'Lt. 1', 'Ruang kegiatan siswa'],
-                ['area_luar', 'Area Tengah / Selasar Utama', false, 'Selasar Penghubung Gedung IBC Lt. 1', 'Lt. 1', 'Koridor utama antar ruang kelas'],
+                ['ruangan', 'Ruang Server & Jaringan SMP IBC', 'Lt. 2', 'Rak server utama kompleks IBC'],
+                ['ruangan', 'Ruang Sekretariat OSIS SMP IBC', 'Lt. 1', 'Ruang kegiatan siswa'],
+                ['area_luar', 'Selasar Penghubung Gedung IBC Lt. 1', 'Lt. 1', 'Koridor utama antar ruang kelas'],
             ],
             'SMA-IBC' => [
-                ['ruangan', 'Gedung Utama IBC', true, 'Laboratorium Kimia & Biologi SMA IBC', 'Lt. 3', 'Lab riset sains siswa'],
-                ['ruangan', 'Gedung Utama IBC', true, 'Laboratorium Komputer SMA IBC', 'Lt. 2', 'Lab komputer UTBK & pemrograman'],
-                ['area_luar', 'Area Belakang / Lapangan', false, 'Lapangan Basket Kompleks IBC', 'Area Terbuka', 'Lapangan olahraga terbuka'],
+                ['ruangan', 'Laboratorium Kimia & Biologi SMA IBC', 'Lt. 3', 'Lab riset sains siswa'],
+                ['ruangan', 'Laboratorium Komputer SMA IBC', 'Lt. 2', 'Lab komputer UTBK & pemrograman'],
+                ['area_luar', 'Lapangan Basket Kompleks IBC', 'Area Terbuka', 'Lapangan olahraga terbuka'],
             ],
             'YGPKB' => [
-                ['ruangan', 'Gedung Utama', false, 'Ruang KD Sarpras & Operasional', 'Lt. 1', 'Kantor pelayanan Sarpras Pusat'],
-                ['ruangan', 'Gedung Utama', false, 'Ruang Rapat & Keuangan Yayasan', 'Lt. 2', 'Ruang koordinasi pimpinan & keuangan'],
-                ['area_luar', 'Area Parkir', false, 'Selasar Teras & Parkir Kantor Pusat', 'Lt. 1', 'Selasar depan kantor yayasan'],
+                ['ruangan', 'Ruang KD Sarpras & Operasional', 'Lt. 1', 'Kantor pelayanan Sarpras Pusat'],
+                ['ruangan', 'Ruang Rapat & Keuangan Yayasan', 'Lt. 2', 'Ruang koordinasi pimpinan & keuangan'],
+                ['area_luar', 'Selasar Teras & Parkir Kantor Pusat', 'Lt. 1', 'Selasar depan kantor yayasan'],
             ],
             'ITBSS' => [
-                ['ruangan', 'Gedung Rektorat ITBSS', true, 'Data Center & Ruang Server ITBSS', 'Lt. 2', 'Ruang server kampus ITBSS'],
-                ['ruangan', 'Gedung Rektorat ITBSS', true, 'Auditorium Utama & Sidang Senat', 'Lt. 3', 'Aula utama acara akademik'],
-                ['area_luar', 'Area Tengah / Selasar Utama', false, 'Selasar Koridor Lobi Kampus ITBSS', 'Lt. 1', 'Selasar penghubung lobi utama'],
+                ['ruangan', 'Data Center & Ruang Server ITBSS', 'Lt. 2', 'Ruang server kampus ITBSS'],
+                ['ruangan', 'Auditorium Utama & Sidang Senat', 'Lt. 3', 'Aula utama acara akademik'],
+                ['area_luar', 'Selasar Koridor Lobi Kampus ITBSS', 'Lt. 1', 'Selasar penghubung lobi utama'],
             ],
         ];
 
@@ -128,57 +128,52 @@ class RoomAndDemoResetSeeder extends Seeder
 
         foreach ($units as $unit) {
             $items = $presetsByCode[$unit->unit_code] ?? [
-                ['ruangan', 'Gedung Utama', false, "Ruang Utama {$unit->name}", 'Lt. 1', 'Ruangan operasional utama'],
-                ['ruangan', 'Gedung Utama', false, "Ruang Kerja Staf {$unit->name}", 'Lt. 1', 'Ruang administrasi unit'],
-                ['area_luar', 'Area Depan / Gerbang', false, "Selasar Depan {$unit->name}", 'Area Terbuka', 'Selasar & halaman luar unit'],
+                ['ruangan', "Ruang Utama {$unit->name}", 'Lt. 1', 'Ruangan operasional utama'],
+                ['ruangan', "Ruang Kerja Staf {$unit->name}", 'Lt. 1', 'Ruang administrasi unit'],
+                ['area_luar', "Selasar Depan {$unit->name}", 'Area Terbuka', 'Selasar & halaman luar unit'],
             ];
 
             $roomsByUnitCode[$unit->unit_code] = [];
-            foreach ($items as [$category, $origin, $isCustomOrigin, $name, $floor, $notes]) {
+            foreach ($items as [$category, $name, $floor, $notes]) {
                 $room = Room::create([
-                    'unit_id'          => $unit->id,
-                    'area_category'    => $category,
-                    'origin_location'  => $origin,
-                    'is_custom_origin' => $isCustomOrigin,
-                    'name'             => $name,
-                    'floor_level'      => $floor,
-                    'notes'            => $notes,
-                    'is_active'        => true,
-                    'created_by'       => $creatorId,
+                    'unit_id'       => $unit->id,
+                    'area_category' => $category,
+                    'name'          => $name,
+                    'floor_level'   => $floor,
+                    'notes'         => $notes,
+                    'is_active'     => true,
+                    'created_by'    => $creatorId,
                 ]);
                 $roomsByUnitCode[$unit->unit_code][] = $room;
             }
         }
 
-        // 3. Seed 4 Jadwal Pemeliharaan Preventif terhubung ke Master Data Ruangan (tanpa default vendor agar vendor mengikuti PO bila diperlukan)
+        // 3. Seed 4 Jadwal Pemeliharaan Preventif terhubung ke Master Data Ruangan
         $scheduleDefs = [
-            ['TK-1', 0, 'AC Split Daikin 1.5 PK', 2, 'Unit', 450000, 'INV-AC-TK1-01', 3, 25],
-            ['SD-1', 0, 'AC Split Panasonic 2 PK', 3, 'Unit', 650000, 'INV-AC-SD1-02', 3, 95],
-            ['SMK-1', 0, 'Kompresor Angin Bengkel', 1, 'Unit', 850000, 'INV-KMP-SMK1-01', 6, 170],
-            ['ITBSS', 0, 'UPS & Precision AC Server', 2, 'Unit', 1750000, 'INV-SRV-ITBSS-01', 3, 100],
+            ['TK-1', 0, 'AC Split Daikin 1.5 PK', 2, 'Unit', 3, 25],
+            ['SD-1', 0, 'AC Split Panasonic 2 PK', 3, 'Unit', 3, 95],
+            ['SMK-1', 0, 'Kompresor Angin Bengkel', 1, 'Unit', 6, 170],
+            ['ITBSS', 0, 'UPS & Precision AC Server', 2, 'Unit', 3, 100],
         ];
 
         $sampleSchedule = null;
-        foreach ($scheduleDefs as [$code, $roomIdx, $facility, $qty, $metric, $cost, $inv, $freq, $daysAgo]) {
+        foreach ($scheduleDefs as [$code, $roomIdx, $facility, $qty, $metric, $freq, $daysAgo]) {
             $room = $roomsByUnitCode[$code][$roomIdx] ?? null;
             if (!$room) {
                 continue;
             }
             $sched = PreventiveSchedule::create([
-                'unit_id'           => $room->unit_id,
-                'room_id'           => $room->id,
-                'is_custom_location'=> false,
-                'location_name'     => $room->name,
-                'facility_name'     => $facility,
-                'quantity'          => $qty,
-                'unit_metric'       => $metric,
-                'estimated_cost'    => $cost,
-                'service_scope'     => 'Pembersihan filter, pengecekan tekanan/fungsi kerja, dan kalibrasi rutin.',
-                'inventory_code'    => $inv,
-                'frequency_months'  => $freq,
-                'last_service_date' => Carbon::today()->subDays($daysAgo)->toDateString(),
-                'default_vendor_id' => null,
-                'is_active'         => true,
+                'unit_id'            => $room->unit_id,
+                'room_id'            => $room->id,
+                'is_custom_location' => false,
+                'location_name'      => $room->name,
+                'facility_name'      => $facility,
+                'quantity'           => $qty,
+                'unit_metric'        => $metric,
+                'service_scope'      => 'Pembersihan filter, pengecekan tekanan/fungsi kerja, dan kalibrasi rutin.',
+                'frequency_months'   => $freq,
+                'last_service_date'  => Carbon::today()->subDays($daysAgo)->toDateString(),
+                'is_active'          => true,
             ]);
             if ($code === 'ITBSS') {
                 $sampleSchedule = $sched;

@@ -12,6 +12,7 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -34,7 +35,7 @@ class TicketsReportExport implements FromQuery, WithHeadings, WithMapping, Shoul
     public static function buildFilteredQuery(array $filters, $user = null): EloquentBuilder
     {
         return Ticket::query()
-            ->with(['unit', 'room', 'user', 'purchaseOrders'])
+            ->with(['unit', 'room', 'user', 'purchaseOrders', 'bastDocument'])
             ->when($user && $user->role === 'koordinator_ski', fn ($q) => $q->whereHas('unit', fn ($sub) => $sub->where('category', 'persekolahan')))
             ->when($filters['year'] ?? null, fn ($q, $year) => $q->whereYear('created_at', (int) $year))
             ->when($filters['month'] ?? null, fn ($q, $month) => $q->whereMonth('created_at', (int) $month))
@@ -90,7 +91,7 @@ class TicketsReportExport implements FromQuery, WithHeadings, WithMapping, Shoul
             ucfirst(str_replace('_', ' ', (string) $ticket->urgency_level)),
             $poNumbers ?: '-',
             (float) ($ticket->estimated_cost ?? 0),
-            (float) ($ticket->actual_cost ?? 0),
+            (float) ($ticket->bastDocument?->actual_cost ?? $ticket->actual_cost ?? 0),
             strtoupper(str_replace('_', ' ', (string) $ticket->status)),
         ];
     }
@@ -129,5 +130,19 @@ class TicketsReportExport implements FromQuery, WithHeadings, WithMapping, Shoul
         ]);
 
         return [];
+    }
+
+    /**
+     * Kembalikan XLSX melalui streamDownload (menghindari BinaryFileResponse::isReadable() di Windows).
+     */
+    public static function streamResponse(self $export, string $filename)
+    {
+        $binary = Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX);
+
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 }

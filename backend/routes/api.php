@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\PreventiveScheduleController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\AspReportController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\ManualBookController;
 use App\Http\Controllers\Api\V1\UserController;
 
 /*
@@ -58,7 +59,6 @@ Route::prefix('v1')->group(function () {
 
             // Rooms & Area Luar (Read semua user, CRUD khusus Admin Sarpras / KD Sarpras / Superadmin)
             Route::get('rooms', [MasterDataController::class, 'getRooms']);
-            Route::get('room-origins', [MasterDataController::class, 'getRoomOrigins']);
             Route::post('rooms', [MasterDataController::class, 'addRoom'])
                 ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
             Route::post('rooms/batch', [MasterDataController::class, 'storeRoomBatch'])
@@ -138,6 +138,7 @@ Route::prefix('v1')->group(function () {
                 ->middleware('role:superadmin,admin_sarpras,kd_sarpras');
                 
             Route::get('/{id}/pdf', [PurchaseOrderController::class, 'downloadPdf']);
+            Route::get('/{id}/scan', [PurchaseOrderController::class, 'downloadScan']);
             
             Route::post('/{id}/upload-scan', [PurchaseOrderController::class, 'uploadScan'])
                 ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah');
@@ -163,7 +164,8 @@ Route::prefix('v1')->group(function () {
 
         // 7. Modul Pemeliharaan Preventif
         Route::prefix('preventive-schedules')->group(function () {
-            Route::get('/', [PreventiveScheduleController::class, 'index']);
+            Route::get('/', [PreventiveScheduleController::class, 'index'])
+                ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah,kepsek,koordinator_ski,koordinator_utama');
             
             Route::post('/', [PreventiveScheduleController::class, 'store'])
                 ->middleware('role:superadmin,admin_sarpras,kd_sarpras,asp_wilayah');
@@ -221,6 +223,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/{id}/toggle-active',   [UserController::class, 'toggleActive'])
                 ->middleware('role:superadmin,kd_sarpras,admin_sarpras');
         });
+
+        // 10. Manual Book SIPARAS (Unduh PDF Template Resmi)
+        Route::get('/manual-book/pdf', [ManualBookController::class, 'exportPdf']);
 
     });
 });

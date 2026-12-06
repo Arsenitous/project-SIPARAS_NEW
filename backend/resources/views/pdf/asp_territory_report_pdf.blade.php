@@ -476,9 +476,13 @@
     <tbody>
       @foreach($tickets as $idx => $ticket)
       @php
-        $vendorName = $ticket->purchaseOrders?->first()?->vendor_name_snapshot
-            ?: ($ticket->purchaseOrders?->first()?->vendor?->name
-            ?: ($ticket->actual_vendor_name ?: ($ticket->bastDocument?->executor_or_vendor_name ?: '—')));
+        $bastDoc = $ticket->bastDocument;
+        $activePo = ($ticket->purchaseOrders ?? collect())->where('po_status', '!=', 'rejected')->first();
+        $vendorName = !empty($bastDoc?->executor_or_vendor_name)
+            ? $bastDoc->executor_or_vendor_name
+            : ($activePo?->vendor_name_snapshot
+                ?: ($activePo?->vendor?->name
+                ?: ($ticket->actual_vendor_name ?: '—')));
 
         $statusMap = [
           'submitted_to_asp'  => ['Menunggu ASP', 'badge-info'],

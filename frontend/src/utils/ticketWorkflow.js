@@ -13,8 +13,8 @@
  *    - Jalur 1 (sekolah): bisa hapus SELAMA ASP belum reviu (asp_approval_status === 'pending').
  *      Jika ASP sudah selesai reviu (approved/rejected/revision_required), tak boleh hapus.
  *    - Jalur 2 (kantor pusat / bypass ASP ke KD): bisa hapus SELAMA KD Sarpras belum reviu (kd_approval_status === 'pending').
- * 3. KD Departemen (dept_ygpkb):
- *    - Hanya tiket miliknya / unit departemennya.
+ * 3. Departemen YGPKB (dept_ygpkb):
+ *    - Hanya tiket yang diajukan oleh akunnya sendiri (user_id === user.id).
  *    - Bisa hapus SELAMA KD Sarpras belum reviu (kd_approval_status === 'pending').
  * 4. ASP Wilayah (asp_wilayah):
  *    - Hanya tiket temuan lapangan buatan ASP (Jalur 3).
@@ -67,10 +67,10 @@ export function canDeleteTicket(ticket, user) {
   }
 
   if (role === 'dept_ygpkb') {
-    const isOwner = Number(ticket.unit_id) === Number(user.unit_id) || Number(ticket.user_id) === Number(user.id);
+    const isOwner = Number(ticket.user_id) === Number(user.id);
     if (!isOwner) return false;
 
-    // Kepala Departemen bisa hapus selama masih di KD Sarpras dan KD Sarpras belum reviu
+    // Departemen YGPKB hanya bisa hapus tiket miliknya sendiri selama belum direviu KD Sarpras
     return ['submitted_to_kd', 'submitted_to_asp'].includes(ticket.status) && ticket.kd_approval_status === 'pending';
   }
 

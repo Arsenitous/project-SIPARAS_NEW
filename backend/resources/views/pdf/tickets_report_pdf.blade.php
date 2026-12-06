@@ -118,7 +118,7 @@
           <td class="text-center">{{ ucfirst(str_replace('_', ' ', $ticket->urgency_level)) }}</td>
           <td>{{ $poNumbers ?: '-' }}</td>
           <td class="text-right">{{ number_format($ticket->estimated_cost ?? 0, 0, ',', '.') }}</td>
-          <td class="text-right">{{ number_format($ticket->actual_cost ?? 0, 0, ',', '.') }}</td>
+          <td class="text-right">{{ number_format($ticket->bastDocument?->actual_cost ?? $ticket->actual_cost ?? 0, 0, ',', '.') }}</td>
           <td class="text-center"><span class="badge">{{ strtoupper(str_replace('_', ' ', $ticket->status)) }}</span></td>
         </tr>
       @empty

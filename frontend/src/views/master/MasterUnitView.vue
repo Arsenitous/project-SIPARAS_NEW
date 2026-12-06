@@ -1,57 +1,74 @@
 <template>
   <div>
     <!-- Page Header -->
-    <div class="page-header">
+    <div class="page-header unit-page-header">
       <div>
         <h1 class="page-title">Unit Operasional</h1>
         <p class="page-subtitle">Kelola data 14 unit operasional YGPKB beserta wilayah ASP.</p>
       </div>
-      <button v-if="canEdit" class="btn btn-primary" @click="openCreate">
+      <button v-if="canEdit" class="btn btn-primary unit-add-btn" @click="openCreate">
         <span style="font-size:1.1rem;margin-right:0.25rem;">+</span> Tambah Unit
       </button>
     </div>
 
     <!-- Filter Bar -->
-    <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card unit-filter-card" style="margin-bottom:1.25rem;">
       <div class="unit-filter-bar">
-        <div class="filter-search-wrap">
-          <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input v-model="search" type="text" class="form-input" style="padding-left:2.5rem;" placeholder="Cari kode atau nama unit..." @input="onSearch" />
+        <div class="unit-filter-top">
+          <div class="filter-search-wrap">
+            <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input v-model="search" type="text" class="form-input" style="padding-left:2.5rem;" placeholder="Cari kode atau nama unit..." @input="onSearch" />
+          </div>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm unit-mobile-filter-btn"
+            :class="{ 'is-open': showMobileFilter, 'has-active': activeUnitFilterCount > 0 }"
+            @click="showMobileFilter = !showMobileFilter"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+            </svg>
+            <span>Filter</span>
+            <span v-if="activeUnitFilterCount > 0" class="mobile-filter-dot">{{ activeUnitFilterCount }}</span>
+          </button>
         </div>
-        <SearchableSelect
-          v-model="filterCategory"
-          :options="categoryFilterOptions"
-          size="sm"
-          empty-reset-value=""
-          :show-error-message="false"
-          menu-min-width="185px"
-          class="unit-filter-select"
-          style="width:175px;"
-          placeholder="Semua Kategori"
-          no-data-text="Kategori tidak ada"
-          @change="onSearch"
-        />
-        <SearchableSelect
-          v-model="filterTerritory"
-          :options="territoryFilterOptions"
-          size="sm"
-          empty-reset-value=""
-          :show-error-message="false"
-          menu-min-width="165px"
-          class="unit-filter-select"
-          style="width:160px;"
-          placeholder="Semua Wilayah"
-          no-data-text="Wilayah tidak ada"
-          @change="onSearch"
-        />
-        <button class="btn btn-outline filter-refresh-btn" @click="reset">
-          <span style="font-size:1rem;">↺</span> Refresh
-        </button>
+
+        <div class="unit-filter-secondary" :class="{ 'is-mobile-open': showMobileFilter }">
+          <SearchableSelect
+            v-model="filterCategory"
+            :options="categoryFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="185px"
+            class="unit-filter-select"
+            style="width:175px;"
+            placeholder="Semua Kategori"
+            no-data-text="Kategori tidak ada"
+            @change="onSearch"
+          />
+          <SearchableSelect
+            v-model="filterTerritory"
+            :options="territoryFilterOptions"
+            size="sm"
+            empty-reset-value=""
+            :show-error-message="false"
+            menu-min-width="165px"
+            class="unit-filter-select"
+            style="width:160px;"
+            placeholder="Semua Wilayah"
+            no-data-text="Wilayah tidak ada"
+            @change="onSearch"
+          />
+          <button class="btn btn-outline filter-refresh-btn" @click="reset">
+            <span style="font-size:1rem;">↺</span> Refresh
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- Table -->
-    <div class="card">
+    <!-- Table (Desktop) & Card List (Mobile) -->
+    <div class="card unit-list-card">
       <div v-if="masterStore.isLoading" style="padding:3rem 0;">
         <div class="skeleton" style="height:300px;border-radius:8px;"></div>
       </div>
@@ -60,7 +77,8 @@
         <p style="font-weight:700;color:var(--text-secondary);">Tidak ada unit ditemukan</p>
         <p style="color:var(--text-muted);font-size:0.875rem;margin-top:0.375rem;">Coba ubah kata kunci pencarian atau filter.</p>
       </div>
-      <div v-else class="table-wrapper">
+      <template v-else>
+        <div class="table-wrapper unit-desktop-table">
         <table class="data-table">
           <thead>
             <tr>
@@ -116,6 +134,28 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Mobile Card List -->
+      <div class="unit-mobile-list">
+        <article v-for="(unit, idx) in paginatedUnits" :key="`mu-${unit.id}`" class="unit-mobile-card">
+          <div class="umc-top">
+            <div class="umc-title-wrap">
+              <span class="umc-idx">#{{ pageStart + idx }}</span>
+              <span class="unit-code-badge">{{ unit.unit_code }}</span>
+              <h3 class="umc-name">{{ unit.name }}</h3>
+            </div>
+          </div>
+          <div class="umc-tags">
+            <span class="badge badge-info" style="font-size:0.72rem;">{{ unit.category }}</span>
+            <span v-if="unit.asp_territory" class="territory-tag">ASP: {{ unit.asp_territory }}</span>
+          </div>
+          <div v-if="canEdit || canDelete" class="umc-actions">
+            <button v-if="canEdit" type="button" class="btn btn-outline btn-sm umc-btn" @click="openEdit(unit)">✏️ Edit</button>
+            <button v-if="canDelete" type="button" class="btn btn-outline btn-sm umc-btn umc-btn--danger" @click="handleDelete(unit)">🗑️ Hapus</button>
+          </div>
+        </article>
+      </div>
+      </template>
       <!-- Pagination -->
       <TablePagination
         v-if="!masterStore.isLoading && totalItems > 0"
@@ -227,10 +267,12 @@ const authStore   = useAuthStore();
 const toast       = useToast();
 const { confirm } = useConfirm();
 
-const search          = ref('');
-const filterCategory  = ref('');
-const filterTerritory = ref('');
-const showModal       = ref(false);
+const search           = ref('');
+const filterCategory   = ref('');
+const filterTerritory  = ref('');
+const showMobileFilter = ref(false);
+const activeUnitFilterCount = computed(() => (filterCategory.value ? 1 : 0) + (filterTerritory.value ? 1 : 0));
+const showModal        = ref(false);
 const isEditing       = ref(false);
 const editingId       = ref(null);
 
@@ -342,6 +384,10 @@ onMounted(() => masterStore.fetchUnits());
 
 <style scoped>
 .unit-filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.unit-filter-top,
+.unit-filter-secondary { display: contents; }
+.unit-mobile-filter-btn,
+.unit-mobile-list { display: none; }
 .filter-search-wrap { position: relative; flex: 1; min-width: 200px; }
 .filter-search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
 
@@ -398,11 +444,52 @@ onMounted(() => masterStore.fetchUnits());
 @keyframes modal-in  { from { opacity: 0; transform: scale(0.9) translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes modal-out { from { opacity: 1; } to { opacity: 0; transform: scale(0.94); } }
 
-@media (max-width: 640px) {
-  .filter-search-wrap { min-width: 100%; }
-  .unit-filter-select { flex: 1 1 140px; width: auto !important; }
-  .filter-refresh-btn { width: 100%; justify-content: center; }
+@media (max-width: 768px) {
+  .unit-page-header { gap: 0.65rem; }
+  .unit-add-btn { padding: 0.48rem 0.85rem; font-size: 0.8rem; }
+  .unit-filter-card { padding: 0.75rem 0.85rem !important; margin-bottom: 0.85rem !important; }
+  .unit-filter-bar { flex-direction: column; align-items: stretch; gap: 0.55rem; }
+  .unit-filter-top { display: flex; align-items: center; gap: 0.5rem; width: 100%; }
+  .filter-search-wrap { min-width: 0; flex: 1; }
+  .unit-mobile-filter-btn {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    height: 38px; padding: 0 0.7rem !important; flex-shrink: 0;
+    font-weight: 600; font-size: 0.78rem;
+  }
+  .unit-mobile-filter-btn.is-open,
+  .unit-mobile-filter-btn.has-active {
+    border-color: var(--color-primary); color: var(--color-primary); background: rgba(26, 58, 107, 0.06);
+  }
+  .mobile-filter-dot {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 17px; height: 17px; padding: 0 0.25rem; border-radius: 999px;
+    background: var(--color-primary); color: #fff; font-size: 0.66rem; font-weight: 700;
+  }
+  .unit-filter-secondary {
+    display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem;
+    padding-top: 0.55rem; border-top: 1px dashed var(--border-color);
+  }
+  .unit-filter-secondary.is-mobile-open { display: grid; }
+  .unit-filter-select { width: 100% !important; }
+  .filter-refresh-btn { grid-column: 1 / -1; width: 100%; justify-content: center; height: 36px; font-size: 0.8rem; }
+  .unit-list-card { padding: 0.75rem !important; }
+  .unit-desktop-table { display: none; }
+  .unit-mobile-list { display: flex; flex-direction: column; gap: 0.6rem; }
+  .unit-mobile-card {
+    background: var(--bg-page); border: 1px solid var(--border-color); border-radius: var(--radius-md);
+    padding: 0.8rem 0.85rem; display: flex; flex-direction: column; gap: 0.45rem;
+  }
+  .umc-title-wrap { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+  .umc-idx { font-family: monospace; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); }
+  .umc-name { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin: 0; }
+  .umc-tags { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+  .umc-actions { display: flex; gap: 0.4rem; padding-top: 0.42rem; border-top: 1px solid var(--border-color); }
+  .umc-btn { flex: 1 1 auto; justify-content: center; padding: 0.34rem 0.55rem !important; font-size: 0.76rem !important; }
+  .umc-btn--danger { color: #dc2626; border-color: rgba(220,38,38,0.3); }
   .modal-card-wide { padding: 1.25rem; }
+}
+@media (max-width: 640px) {
+  .unit-filter-secondary { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .form-grid-2 { grid-template-columns: 1fr; }

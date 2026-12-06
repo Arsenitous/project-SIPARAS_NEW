@@ -2,12 +2,12 @@
   <div>
     <!-- Page Header -->
     <div class="page-header">
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+      <div class="all-tickets-header-row">
         <div>
           <h1 class="page-title">Daftar Semua Tiket</h1>
           <p class="page-subtitle">Menampilkan data tiket sesuai hak akses akun Anda (Total: <strong>{{ allTickets.length }}</strong> tiket)</p>
         </div>
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+        <div class="all-tickets-header-actions">
           <button class="btn btn-outline btn-sm" @click="loadAllTickets" :disabled="isLoading" title="Segarkan data tiket">
             <span v-if="!isLoading" style="font-size:0.9rem;">↺</span>
             <span v-else class="spinner-sm"></span>
@@ -41,176 +41,171 @@
       </div>
     </div>
 
-    <!-- Quick Actionable Status Chips -->
-    <div class="status-chips-wrap">
+    <!-- Quick Actionable Status Chips (Desktop selalu tampil; di mobile ringkas di dalam tombol Filter) -->
+    <div class="status-chips-wrap status-chips-wrap--desktop">
       <div class="status-chips">
         <button
+          v-for="chip in statusChipItems"
+          :key="chip.key"
           class="status-chip"
-          :class="{ 'status-chip--active': activeStatusChip === 'semua' }"
-          @click="selectStatusChip('semua')"
-          title="Tampilkan seluruh tiket sesuai hak akses Anda"
+          :class="[chip.activeClass, { 'status-chip--active': activeStatusChip === chip.key }]"
+          @click="selectStatusChip(chip.key)"
+          :title="chip.title"
         >
-          <span class="status-chip-dot dot-all"></span>
-          Semua
-          <span class="status-chip-badge">{{ statusChipCounts.all }}</span>
-        </button>
-        <button
-          class="status-chip"
-          :class="{ 'status-chip--active chip-darurat': activeStatusChip === 'darurat' }"
-          @click="selectStatusChip('darurat')"
-          title="Tiket berurgensi Darurat yang masih menunggu Review ASP atau Approval KD"
-        >
-          🚨 Darurat
-          <span class="status-chip-badge badge-darurat">{{ statusChipCounts.darurat }}</span>
-        </button>
-        <button
-          class="status-chip"
-          :class="{ 'status-chip--active chip-slo': activeStatusChip === 'slo_alert' }"
-          @click="selectStatusChip('slo_alert')"
-          title="Tiket aktif (antrean/revisi) yang melewati batas target SLO"
-        >
-          ⏱️ Batas SLO
-          <span class="status-chip-badge badge-slo">{{ statusChipCounts.slo_alert }}</span>
-        </button>
-        <button
-          class="status-chip"
-          :class="{ 'status-chip--active chip-pending': activeStatusChip === 'pending' }"
-          @click="selectStatusChip('pending')"
-          title="Seluruh tiket yang sedang menunggu Review ASP atau Approval KD"
-        >
-          ⏳ Menunggu
-          <span class="status-chip-badge badge-pending">{{ statusChipCounts.pending }}</span>
-        </button>
-        <button
-          class="status-chip"
-          :class="{ 'status-chip--active chip-in-progress': activeStatusChip === 'in_progress' }"
-          @click="selectStatusChip('in_progress')"
-          title="Tiket yang sudah disetujui KD dan sedang dikerjakan / proses PO"
-        >
-          🔧 Diproses
-          <span class="status-chip-badge badge-in-progress">{{ statusChipCounts.in_progress }}</span>
-        </button>
-        <button
-          class="status-chip"
-          :class="{ 'status-chip--active chip-completed': activeStatusChip === 'completed' }"
-          @click="selectStatusChip('completed')"
-          title="Tiket yang pekerjaannya telah selesai dan/atau sudah diarsipkan BAST"
-        >
-          ✅ Selesai
-          <span class="status-chip-badge badge-completed">{{ statusChipCounts.completed }}</span>
-        </button>
-        <button
-          class="status-chip"
-          :class="{ 'status-chip--active chip-rejected': activeStatusChip === 'rejected_rev' }"
-          @click="selectStatusChip('rejected_rev')"
-          title="Tiket yang dikembalikan untuk revisi pemohon atau ditolak"
-        >
-          ❌ Revisi / Tolak
-          <span class="status-chip-badge badge-rejected">{{ statusChipCounts.rejected_rev }}</span>
+          <span v-if="chip.dotClass" class="status-chip-dot" :class="chip.dotClass"></span>
+          {{ chip.icon }}{{ chip.label }}
+          <span class="status-chip-badge" :class="chip.badgeClass">{{ chip.count }}</span>
         </button>
       </div>
     </div>
 
     <!-- Main Table Card -->
-    <div class="card" style="margin-top:1rem; padding: 0; overflow: hidden;">
+    <div class="card all-tickets-card" style="margin-top:1rem; padding: 0; overflow: hidden;">
       <!-- Filter & Search Toolbar -->
       <div class="table-toolbar">
-        <!-- Search Box -->
-        <div class="toolbar-search">
-          <svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input
-            v-model="search"
-            type="text"
-            class="form-input toolbar-input"
-            placeholder="Cari ID (#0001), judul, ruangan, atau unit..."
-            @input="currentPage = 1"
-          />
-          <button v-if="search" class="clear-search-btn" @click="search = ''; currentPage = 1" title="Hapus pencarian">✕</button>
+        <div class="toolbar-top-row">
+          <!-- Search Box -->
+          <div class="toolbar-search">
+            <svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              v-model="search"
+              type="text"
+              class="form-input toolbar-input"
+              placeholder="Cari ID (#0001), judul, ruangan, atau unit..."
+              @input="currentPage = 1"
+            />
+            <button v-if="search" class="clear-search-btn" @click="search = ''; currentPage = 1" title="Hapus pencarian">✕</button>
+          </div>
+
+          <!-- Tombol Toggle Filter (Hanya Mobile) -->
+          <button
+            type="button"
+            class="btn btn-outline btn-sm mobile-filter-btn"
+            :class="{ 'is-open': showMobileFilters, 'has-active': activeMobileFilterCount > 0 }"
+            @click="showMobileFilters = !showMobileFilters"
+            :aria-expanded="showMobileFilters ? 'true' : 'false'"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;flex-shrink:0;">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+            </svg>
+            <span>Filter</span>
+            <span v-if="activeMobileFilterCount > 0" class="mobile-filter-badge">{{ activeMobileFilterCount }}</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="mobile-filter-caret" :class="{ rotated: showMobileFilters }">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
         </div>
 
-        <!-- Filter Unit Sekolah (Role-Aware) -->
-        <div v-if="isUnitLocked" class="toolbar-filter-item">
-          <div class="form-input toolbar-select readonly-unit" title="Unit Anda Terkunci">
-            🏢 {{ userUnitName }}
+        <div class="toolbar-secondary-filters" :class="{ 'is-mobile-open': showMobileFilters }">
+          <!-- Quick Status Chips di Dalam Drawer Filter Mobile -->
+          <div class="mobile-chips-drawer">
+            <div class="mobile-filter-section-label">Status Cepat</div>
+            <div class="status-chips status-chips--mobile">
+              <button
+                v-for="chip in statusChipItems"
+                :key="chip.key"
+                type="button"
+                class="status-chip"
+                :class="[chip.activeClass, { 'status-chip--active': activeStatusChip === chip.key }]"
+                @click="selectStatusChip(chip.key)"
+              >
+                <span v-if="chip.dotClass" class="status-chip-dot" :class="chip.dotClass"></span>
+                {{ chip.icon }}{{ chip.label }}
+                <span class="status-chip-badge" :class="chip.badgeClass">{{ chip.count }}</span>
+              </button>
+            </div>
+            <div class="mobile-filter-section-label" style="margin-top:0.55rem;">Filter Lanjutan &amp; Urutan</div>
+          </div>
+
+          <div class="toolbar-selects-wrap">
+            <!-- Filter Unit Sekolah (Role-Aware) -->
+            <div v-if="isUnitLocked" class="toolbar-filter-item">
+              <div
+                class="form-input toolbar-select readonly-unit"
+                :title="isDeptYgpkb ? 'Terkunci khusus tiket yang Anda ajukan sendiri' : 'Unit Anda Terkunci'"
+              >
+                {{ isDeptYgpkb ? `👤 Tiket Anda (${authStore.user?.name || 'Dept. YGPKB'})` : `🏢 ${userUnitName}` }}
+              </div>
+            </div>
+            <div v-else class="toolbar-filter-item">
+              <SearchableSelect
+                v-model="filterUnit"
+                :options="unitFilterOptions"
+                size="sm"
+                empty-reset-value=""
+                :show-error-message="false"
+                menu-min-width="190px"
+                placeholder="Ketik atau pilih unit..."
+                no-data-text="Unit tidak ditemukan"
+                @change="currentPage = 1"
+              />
+            </div>
+
+            <!-- Filter Urgensi -->
+            <div class="toolbar-filter-item">
+              <SearchableSelect
+                v-model="filterUrgency"
+                :options="urgencyFilterOptions"
+                size="sm"
+                empty-reset-value=""
+                :show-error-message="false"
+                menu-min-width="170px"
+                placeholder="Ketik / pilih urgensi..."
+                no-data-text="Urgensi tidak ditemukan"
+                @change="currentPage = 1"
+              />
+            </div>
+
+            <!-- Filter Status -->
+            <div class="toolbar-filter-item">
+              <SearchableSelect
+                v-model="filterStatus"
+                :options="statusFilterOptions"
+                size="sm"
+                empty-reset-value=""
+                :show-error-message="false"
+                menu-min-width="195px"
+                placeholder="Ketik / pilih status..."
+                no-data-text="Status tidak ditemukan"
+                @change="currentPage = 1"
+              />
+            </div>
+
+            <!-- Shortcut Sort -->
+            <div class="toolbar-filter-item">
+              <SearchableSelect
+                v-model="sortPreset"
+                :options="sortPresetOptions"
+                size="sm"
+                :clearable="false"
+                :clear-model-on-invalid="false"
+                :show-error-message="false"
+                menu-min-width="195px"
+                placeholder="Urutkan..."
+                no-data-text="Opsi urutan tidak ada"
+                @change="onSortPresetChange"
+              />
+            </div>
+
+            <!-- Reset Button -->
+            <button
+              v-if="hasActiveFilter"
+              class="btn btn-outline btn-sm reset-filter-btn"
+              @click="resetFilter"
+              title="Reset semua filter"
+            >
+              Reset Filter
+            </button>
           </div>
         </div>
-        <div v-else class="toolbar-filter-item">
-          <SearchableSelect
-            v-model="filterUnit"
-            :options="unitFilterOptions"
-            size="sm"
-            empty-reset-value=""
-            :show-error-message="false"
-            menu-min-width="190px"
-            placeholder="Ketik atau pilih unit..."
-            no-data-text="Unit tidak ditemukan"
-            @change="currentPage = 1"
-          />
-        </div>
-
-        <!-- Filter Urgensi -->
-        <div class="toolbar-filter-item">
-          <SearchableSelect
-            v-model="filterUrgency"
-            :options="urgencyFilterOptions"
-            size="sm"
-            empty-reset-value=""
-            :show-error-message="false"
-            menu-min-width="170px"
-            placeholder="Ketik / pilih urgensi..."
-            no-data-text="Urgensi tidak ditemukan"
-            @change="currentPage = 1"
-          />
-        </div>
-
-        <!-- Filter Status -->
-        <div class="toolbar-filter-item">
-          <SearchableSelect
-            v-model="filterStatus"
-            :options="statusFilterOptions"
-            size="sm"
-            empty-reset-value=""
-            :show-error-message="false"
-            menu-min-width="195px"
-            placeholder="Ketik / pilih status..."
-            no-data-text="Status tidak ditemukan"
-            @change="currentPage = 1"
-          />
-        </div>
-
-        <!-- Shortcut Sort -->
-        <div class="toolbar-filter-item">
-          <SearchableSelect
-            v-model="sortPreset"
-            :options="sortPresetOptions"
-            size="sm"
-            :clearable="false"
-            :clear-model-on-invalid="false"
-            :show-error-message="false"
-            menu-min-width="195px"
-            placeholder="Urutkan..."
-            no-data-text="Opsi urutan tidak ada"
-            @change="onSortPresetChange"
-          />
-        </div>
-
-        <!-- Reset Button -->
-        <button
-          v-if="hasActiveFilter"
-          class="btn btn-outline btn-sm reset-filter-btn"
-          @click="resetFilter"
-          title="Reset semua filter"
-        >
-          Reset Filter
-        </button>
       </div>
 
       <!-- Active Filter Info -->
       <div v-if="hasActiveFilter" class="filter-status-info">
-        <span>Menampilkan <strong>{{ filteredTickets.length }}</strong> dari total {{ allTickets.length }} tiket.</span>
-        <button class="btn btn-ghost btn-sm" @click="resetFilter" style="font-size:0.78rem;padding:0.2rem 0.5rem;color:var(--text-muted);cursor:pointer;">
+        <span class="filter-status-count">Menampilkan <strong>{{ filteredTickets.length }}</strong> dari total {{ allTickets.length }} tiket.</span>
+        <button type="button" class="btn btn-ghost btn-sm filter-reset-inline-btn" @click="resetFilter">
           Reset Semua Filter
         </button>
       </div>
@@ -458,6 +453,7 @@ const units = ref([]);
 
 // Role Helpers
 const isKepsek = computed(() => authStore.user?.role === 'kepsek');
+const isDeptYgpkb = computed(() => authStore.user?.role === 'dept_ygpkb');
 const isUnitLocked = computed(() => ['kepsek', 'dept_ygpkb'].includes(authStore.user?.role));
 const isAsp = computed(() => authStore.user?.role === 'asp_wilayah');
 const isKoorSki = computed(() => authStore.user?.role === 'koordinator_ski');
@@ -544,7 +540,7 @@ const selectStatusChip = (key) => {
 const categoryTabs = computed(() => {
   const all = allTickets.value;
   const countOf = (type) => type === 'semua' ? all.length : all.filter(t => t.procedure_type === type).length;
-  return [
+  const tabs = [
     { key: 'semua',        label: 'Semua',        count: countOf('semua') },
     { key: 'perbaikan',    label: 'Perbaikan',    count: countOf('perbaikan') },
     { key: 'pengadaan',    label: 'Pengadaan',    count: countOf('pengadaan') },
@@ -552,12 +548,15 @@ const categoryTabs = computed(() => {
     { key: 'pemeliharaan', label: 'Pemeliharaan', count: countOf('pemeliharaan') },
     { key: 'pemutihan',    label: 'Pemutihan',    count: countOf('pemutihan') },
   ];
+  return isDeptYgpkb.value ? tabs.filter(t => t.key !== 'pemeliharaan') : tabs;
 });
 
 // Live counts for Quick Actionable Status Chips (responsive to unit filter & category tabs)
 const statusChipCounts = computed(() => {
   let list = allTickets.value;
-  if (isKepsek.value && authStore.user?.unit_id) {
+  if (isDeptYgpkb.value && authStore.user?.id) {
+    list = list.filter(t => Number(t.user_id) === Number(authStore.user.id) && t.procedure_type !== 'pemeliharaan');
+  } else if (isKepsek.value && authStore.user?.unit_id) {
     list = list.filter(t => t.unit_id == authStore.user.unit_id || t.unit?.id == authStore.user.unit_id);
   } else if (filterUnit.value) {
     list = list.filter(t => t.unit_id == filterUnit.value || t.unit?.id == filterUnit.value);
@@ -576,12 +575,34 @@ const statusChipCounts = computed(() => {
   };
 });
 
+const statusChipItems = computed(() => [
+  { key: 'semua',        label: 'Semua',          icon: '',    dotClass: 'dot-all', activeClass: '',                 badgeClass: '',                  count: statusChipCounts.value.all,          title: 'Tampilkan seluruh tiket sesuai hak akses Anda' },
+  { key: 'darurat',      label: 'Darurat',        icon: '🚨 ', dotClass: '',        activeClass: 'chip-darurat',     badgeClass: 'badge-darurat',     count: statusChipCounts.value.darurat,      title: 'Tiket berurgensi Darurat yang masih menunggu Review ASP atau Approval KD' },
+  { key: 'slo_alert',    label: 'Batas SLO',      icon: '⏱️ ', dotClass: '',        activeClass: 'chip-slo',         badgeClass: 'badge-slo',         count: statusChipCounts.value.slo_alert,    title: 'Tiket aktif (antrean/revisi) yang melewati batas target SLO' },
+  { key: 'pending',      label: 'Menunggu',       icon: '⏳ ', dotClass: '',        activeClass: 'chip-pending',     badgeClass: 'badge-pending',     count: statusChipCounts.value.pending,      title: 'Seluruh tiket yang sedang menunggu Review ASP atau Approval KD' },
+  { key: 'in_progress',  label: 'Diproses',       icon: '🔧 ', dotClass: '',        activeClass: 'chip-in-progress', badgeClass: 'badge-in-progress', count: statusChipCounts.value.in_progress,  title: 'Tiket yang sudah disetujui KD dan sedang dikerjakan / proses PO' },
+  { key: 'completed',    label: 'Selesai',        icon: '✅ ', dotClass: '',        activeClass: 'chip-completed',   badgeClass: 'badge-completed',   count: statusChipCounts.value.completed,    title: 'Tiket yang pekerjaannya telah selesai dan/atau sudah diarsipkan BAST' },
+  { key: 'rejected_rev', label: 'Revisi / Tolak', icon: '❌ ', dotClass: '',        activeClass: 'chip-rejected',    badgeClass: 'badge-rejected',    count: statusChipCounts.value.rejected_rev, title: 'Tiket yang dikembalikan untuk revisi pemohon atau ditolak' },
+]);
+
+const showMobileFilters = ref(false);
+
+const activeMobileFilterCount = computed(() => {
+  let count = 0;
+  if (activeStatusChip.value !== 'semua') count++;
+  if (!isUnitLocked.value && filterUnit.value) count++;
+  if (filterUrgency.value) count++;
+  if (filterStatus.value) count++;
+  if (sortPreset.value !== 'created_at_desc') count++;
+  return count;
+});
+
 const hasActiveFilter = computed(() =>
   !!(
     search.value.trim() ||
     filterUrgency.value ||
     filterStatus.value ||
-    (!isKepsek.value && filterUnit.value) ||
+    (!isUnitLocked.value && filterUnit.value) ||
     activeCategory.value !== 'semua' ||
     activeStatusChip.value !== 'semua'
   )
@@ -609,7 +630,7 @@ const resetFilter = () => {
   search.value = '';
   filterUrgency.value = '';
   filterStatus.value = '';
-  if (!isKepsek.value) filterUnit.value = '';
+  if (!isUnitLocked.value) filterUnit.value = '';
   activeCategory.value = 'semua';
   activeStatusChip.value = 'semua';
   sortPreset.value = 'created_at_desc';
@@ -689,7 +710,8 @@ const handleExportExcel = async () => {
     const now = new Date();
     const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
     let scopeName = 'Semua_Unit';
-    if (isKepsek.value) scopeName = userUnitName.value.replace(/ /g, '_');
+    if (isDeptYgpkb.value) scopeName = (authStore.user?.name || 'Dept_YGPKB').replace(/ /g, '_');
+    else if (isKepsek.value) scopeName = userUnitName.value.replace(/ /g, '_');
     else if (filterUnit.value) {
       const u = units.value.find(item => item.id == filterUnit.value);
       if (u) scopeName = u.name.replace(/ /g, '_');
@@ -710,8 +732,10 @@ const urgencyRank = (level) => ({ tinggi_darurat: 3, sedang: 2, rendah: 1 }[leve
 const filteredTickets = computed(() => {
   let list = allTickets.value.slice();
 
-  // Unit filter
-  if (isUnitLocked.value && authStore.user?.unit_id) {
+  // Unit / User filter
+  if (isDeptYgpkb.value && authStore.user?.id) {
+    list = list.filter(t => Number(t.user_id) === Number(authStore.user.id) && t.procedure_type !== 'pemeliharaan');
+  } else if (isUnitLocked.value && authStore.user?.unit_id) {
     list = list.filter(t => t.unit_id == authStore.user.unit_id || t.unit?.id == authStore.user.unit_id);
   } else if (filterUnit.value) {
     list = list.filter(t => t.unit_id == filterUnit.value || t.unit?.id == filterUnit.value);
@@ -798,6 +822,21 @@ const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'num
 </script>
 
 <style scoped>
+/* ── Header ── */
+.all-tickets-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.all-tickets-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 /* ── Category Tabs ── */
 .category-tabs-wrap {
   margin-top: 1.25rem;
@@ -978,6 +1017,17 @@ const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'num
   background: none; border: none;
   color: var(--text-muted); cursor: pointer; font-size: 0.85rem; padding: 0.2rem;
 }
+.toolbar-top-row {
+  display: contents;
+}
+.toolbar-secondary-filters,
+.toolbar-selects-wrap {
+  display: contents;
+}
+.mobile-filter-btn,
+.mobile-chips-drawer {
+  display: none;
+}
 .toolbar-filter-item { min-width: 155px; }
 .toolbar-select { width: 100%; }
 
@@ -986,13 +1036,28 @@ const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'num
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.5rem;
   padding: 0.5rem 1.25rem;
   font-size: 0.82rem;
   color: var(--text-muted);
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-hover, rgba(0,0,0,0.02));
+}
+.filter-status-count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filter-reset-inline-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.5rem;
+  color: var(--color-primary, var(--text-muted));
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* ── Empty State ── */
@@ -1105,20 +1170,145 @@ const formatDate = (d) => d ? new Date(d).toLocaleDateString('id-ID', { day:'num
 .slo-met      { background: #dbeafe; color: #1e40af; }
 .slo-none     { background: #f1f5f9; color: #94a3b8; }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .status-chips-wrap--desktop {
+    display: none;
+  }
+  .category-tabs-wrap {
+    margin-top: 0.75rem;
+  }
+  .cat-tab {
+    padding: 0.38rem 0.78rem;
+    font-size: 0.78rem;
+    gap: 0.35rem;
+  }
+  .all-tickets-card {
+    margin-top: 0.65rem !important;
+  }
   .table-toolbar {
-    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    padding: 0.7rem 0.85rem;
+  }
+  .toolbar-top-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
   }
   .toolbar-search {
-    min-width: 100%;
+    min-width: 0;
+    flex: 1;
+  }
+  .mobile-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    height: 36px;
+    padding: 0 0.7rem !important;
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+  .mobile-filter-btn.is-open,
+  .mobile-filter-btn.has-active {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background: rgba(26, 58, 107, 0.06);
+  }
+  .mobile-filter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .mobile-filter-caret {
+    width: 13px;
+    height: 13px;
+    transition: transform 0.18s ease;
+  }
+  .mobile-filter-caret.rotated {
+    transform: rotate(180deg);
+  }
+  .toolbar-secondary-filters {
+    display: none;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--border-color);
+  }
+  .toolbar-secondary-filters.is-mobile-open {
+    display: flex;
+  }
+  .mobile-chips-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .mobile-filter-section-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+  .status-chips--mobile {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .status-chips--mobile .status-chip {
+    padding: 0.28rem 0.55rem;
+    font-size: 0.73rem;
+  }
+  .toolbar-selects-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
   }
   .toolbar-filter-item {
-    flex: 1 1 140px;
     min-width: 0;
   }
   .reset-filter-btn {
+    grid-column: 1 / -1;
     width: 100%;
     justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .all-tickets-header-actions {
+    width: 100%;
+  }
+  .all-tickets-header-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+    font-size: 0.76rem;
+  }
+  .toolbar-selects-wrap {
+    grid-template-columns: 1fr;
+  }
+  .filter-status-info {
+    padding: 0.45rem 0.875rem;
+    font-size: 0.73rem;
+    gap: 0.35rem;
+  }
+  .filter-reset-inline-btn {
+    font-size: 0.72rem;
+    padding: 0.15rem 0.35rem;
   }
   .table-pagination {
     padding: 0.75rem 1rem;

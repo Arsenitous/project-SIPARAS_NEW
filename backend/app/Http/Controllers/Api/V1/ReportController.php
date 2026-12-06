@@ -9,7 +9,6 @@ use App\Models\AuditLog;
 use App\Models\Ticket;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
-use Maatwebsite\Excel\Facades\Excel;
 
 class ReportController extends Controller
 {
@@ -91,10 +90,11 @@ class ReportController extends Controller
         }
 
         return match ($user->role) {
-            'kepsek', 'dept_ygpkb' => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
-            'asp_wilayah'          => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
-            'koordinator_ski'      => $ticket->unit?->category === 'persekolahan',
-            default                => true,
+            'kepsek'          => (int) $ticket->unit_id === (int) $user->unit_id || (int) $ticket->user_id === (int) $user->id,
+            'dept_ygpkb'      => (int) $ticket->user_id === (int) $user->id,
+            'asp_wilayah'     => $ticket->unit?->asp_territory === $user->asp_territory || (int) $ticket->user_id === (int) $user->id,
+            'koordinator_ski' => $ticket->unit?->category === 'persekolahan',
+            default           => true,
         };
     }
 
@@ -190,7 +190,10 @@ class ReportController extends Controller
         $approved  = (clone $base)->whereIn('status', ['approved','completed','signed_archived'])->count();
         $rejected  = (clone $base)->where('status', 'rejected')->count();
         $pending   = (clone $base)->whereIn('status', ['submitted_to_asp','submitted_to_kd','draft'])->count();
-        $totalCost = (clone $base)->sum('actual_cost');
+        $totalCost = (float) (clone $base)
+            ->with('bastDocument:id,ticket_id,actual_cost')
+            ->get(['id', 'actual_cost'])
+            ->sum(fn ($t) => (float) ($t->bastDocument?->actual_cost ?? $t->actual_cost ?? 0));
 
         // ── By procedure type ──────────────────────────────────────
         $byType = (clone $base)
@@ -246,7 +249,7 @@ class ReportController extends Controller
         $filters = $this->extractExportFilters($request);
         $filename = $this->buildExportFilename($filters, 'xlsx');
 
-        return Excel::download(new TicketsReportExport($filters, null, $request->user()), $filename);
+        return TicketsReportExport::streamResponse(new TicketsReportExport($filters, null, $request->user()), $filename);
     }
 
     public function exportPdf(Request $request)
@@ -260,7 +263,7 @@ class ReportController extends Controller
             'pending'         => $tickets->whereIn('status', ['submitted_to_asp', 'submitted_to_kd', 'revision_required', 'in_progress'])->count(),
             'rejected'        => $tickets->where('status', 'rejected')->count(),
             'total_estimated' => (float) $tickets->sum('estimated_cost'),
-            'total_actual'    => (float) $tickets->sum('actual_cost'),
+            'total_actual'    => (float) $tickets->sum(fn ($t) => (float) ($t->bastDocument?->actual_cost ?? $t->actual_cost ?? 0)),
         ];
 
         $periodLabel = $this->buildPeriodLabel($filters);

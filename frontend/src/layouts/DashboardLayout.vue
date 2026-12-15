@@ -18,11 +18,7 @@
         <div class="topbar-left">
           <!-- Hamburger Menu (Mobile Only) -->
           <button class="topbar-hamburger" @click="isMobileOpen = !isMobileOpen" aria-label="Buka Menu" id="hamburger-menu-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <line x1="3" y1="6" x2="21" y2="6"/>
-              <line x1="3" y1="12" x2="21" y2="12"/>
-              <line x1="3" y1="18" x2="21" y2="18"/>
-            </svg>
+            <Menu :size="16" :stroke-width="1.75" />
           </button>
           <h1 class="topbar-title">{{ pageTitle }}</h1>
         </div>
@@ -35,8 +31,8 @@
               title="Notifikasi & Peringatan SLO"
               id="notif-bell-btn"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
-              <span v-if="totalAlertsCount > 0" class="topbar-badge">
+              <Bell :size="16" :stroke-width="1.75" />
+              <span v-if="totalAlertsCount > 0" class="topbar-badge tabular-nums">
                 {{ totalAlertsCount > 99 ? '99+' : totalAlertsCount }}
               </span>
             </button>
@@ -47,8 +43,11 @@
                 <div class="notif-header">
                   <div>
                     <div class="notif-header-title-row">
-                      <h3>🔔 Notifikasi Pergerakan</h3>
-                      <span class="notif-count-badge">
+                      <h3>
+                        <Bell :size="15" :stroke-width="1.75" />
+                        <span>Notifikasi Pergerakan</span>
+                      </h3>
+                      <span class="notif-count-badge tabular-nums">
                         {{ totalAlertsCount }} item ({{ unreadMovementCount }} baru)
                       </span>
                     </div>
@@ -65,7 +64,8 @@
                       @click="deleteAllNotifs"
                       title="Hapus seluruh notifikasi dari inbox"
                     >
-                      {{ deletingAll ? 'Menghapus…' : '🗑️ Hapus Semua' }}
+                      <Trash2 :size="14" :stroke-width="1.75" />
+                      <span>{{ deletingAll ? 'Menghapus…' : 'Hapus Semua' }}</span>
                     </button>
                     <button
                       type="button"
@@ -73,19 +73,26 @@
                       @click="goToFullInbox"
                       title="Buka halaman Inbox Notifikasi penuh (/notifications)"
                     >
-                      Buka Inbox Penuh ↗
+                      <span>Buka Inbox Penuh</span>
+                      <ArrowUpRight :size="14" :stroke-width="1.75" />
                     </button>
                     <button
                       type="button"
-                      class="btn btn-ghost btn-sm"
+                      class="btn btn-ghost btn-icon btn-sm"
                       @click="fetchNotifications"
                       :disabled="notifLoading"
                       title="Segarkan Notifikasi"
-                      style="font-size:0.9rem;padding:0.2rem 0.45rem;"
                     >
-                      <span :class="{ 'notif-spin': notifLoading }">↺</span>
+                      <RefreshCw :size="15" :stroke-width="1.75" :class="{ 'notif-spin': notifLoading }" />
                     </button>
-                    <button type="button" class="btn btn-ghost btn-sm" @click="showNotifPanel = false" style="font-size:1rem;line-height:1;">✕</button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-icon btn-sm"
+                      @click="showNotifPanel = false"
+                      title="Tutup Panel"
+                    >
+                      <X :size="15" :stroke-width="1.75" />
+                    </button>
                   </div>
                 </div>
 
@@ -95,7 +102,7 @@
                     :items="notifItems"
                     :loading="notifLoading"
                     :deleting-id="deletingNotifId"
-                    empty-title="Inbox notifikasi bersih!"
+                    empty-title="Inbox notifikasi bersih"
                     empty-sub="Tidak ada notifikasi pergerakan tiket saat ini. Antrean kerja tetap muncul pada badge Sidebar."
                     @open="openNotifTarget"
                     @delete="deleteNotifItem"
@@ -104,7 +111,7 @@
 
                 <!-- Footer -->
                 <div class="notif-footer">
-                  <span>Klik baris → buka tiket tanpa menghapus</span>
+                  <span>Klik baris untuk membuka tiket tanpa menghapus</span>
                   <span>Riwayat log pada detail tiket tetap tersimpan permanen</span>
                 </div>
               </div>
@@ -117,7 +124,6 @@
           </div>
         </div>
       </header>
-
 
       <!-- Page Content -->
       <main class="page-content">
@@ -132,7 +138,7 @@
       <footer class="app-footer">
         <span>© 2026 Yayasan Gereja Protestan Kampung Bali (YGPKB)</span>
         <span class="footer-sep">·</span>
-        <span>Sistem Informasi Prasarana & Sarana (SIPARAS)</span>
+        <span>Sistem Informasi Prasarana &amp; Sarana (SIPARAS)</span>
       </footer>
     </div>
 
@@ -145,6 +151,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { Menu, Bell, Trash2, ArrowUpRight, RefreshCw, X } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import api from '@/services/api';
 import AppSidebar from '@/components/AppSidebar.vue';
@@ -156,8 +163,15 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 
-// Dark mode
+// Dark mode (sync ke <html> agar body & modal/toast <teleport to="body"> ikut mode gelap)
 const isDark = ref(localStorage.getItem('siparas-dark') === 'true');
+watch(
+  isDark,
+  (val) => {
+    document.documentElement.classList.toggle('dark', val);
+  },
+  { immediate: true }
+);
 const toggleDark = () => {
   isDark.value = !isDark.value;
   localStorage.setItem('siparas-dark', isDark.value);
@@ -283,14 +297,14 @@ const openNotifTarget = async (item) => {
 // Page title from route meta or name
 const pageTitle = computed(() => {
   const titles = {
-    'dashboard': 'Dashboard',
+    'dashboard': 'Beranda',
     'notifications-inbox': 'Inbox Notifikasi Pergerakan',
     'manual-book': 'Manual Book SIPARAS',
     'all-tickets': 'Daftar Semua Tiket',
     'ticket-create': 'Buat Tiket Baru',
     'ticket-detail': 'Detail Tiket',
-    'asp-review-queue': 'Antrean Review ASP',
-    'kd-approval-desk': 'Meja Approval KD',
+    'asp-review-queue': 'Antrean Tinjauan ASP',
+    'kd-approval-desk': 'Meja Persetujuan KD',
     'po-management': 'Manajemen PO & BAST',
     'preventive-schedules': 'Jadwal Pemeliharaan Preventif',
     'master-units': 'Master Unit Operasional',
@@ -364,17 +378,17 @@ onUnmounted(() => {
 /* ── MAIN WRAPPER ── */
 .main-wrapper {
   flex: 1;
-  margin-left: var(--sidebar-width, 180px);
+  margin-left: var(--sidebar-width, 236px);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   min-width: 0;
   max-width: 100%;
 }
 .main-wrapper--collapsed {
-  margin-left: var(--sidebar-collapsed, 68px);
+  margin-left: var(--sidebar-collapsed, 64px);
 }
 
 /* ── TOPBAR ── */
@@ -385,25 +399,25 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--topbar-height, 64px);
-  padding: 0 1.75rem;
+  height: var(--topbar-height, 54px);
+  padding: 0 1.5rem;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-color);
-  backdrop-filter: blur(8px);
   box-shadow: var(--shadow-sm);
 }
 .topbar-title {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   min-width: 0;
   flex: 1;
 }
@@ -413,59 +427,80 @@ onUnmounted(() => {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--bg-page);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
   border: 1px solid var(--border-color);
   cursor: pointer;
   color: var(--text-secondary);
-  transition: all 0.2s;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
   flex-shrink: 0;
 }
-.topbar-hamburger:hover { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
-.topbar-hamburger svg { width: 18px; height: 18px; }
+.topbar-hamburger:hover {
+  background: var(--color-info-bg);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.dark .topbar-hamburger:hover {
+  color: var(--color-info);
+  border-color: var(--color-info);
+}
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 .topbar-icon-btn {
   position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--bg-page);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
   border: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: var(--text-secondary);
-  transition: all 0.2s;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
-.topbar-icon-btn:hover { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
-.topbar-icon-btn svg { width: 18px; height: 18px; }
+.topbar-icon-btn:hover {
+  background: var(--color-info-bg);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.dark .topbar-icon-btn:hover {
+  color: var(--color-info);
+  border-color: var(--color-info);
+}
 .topbar-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
   background: var(--color-error);
   color: #fff;
   font-size: 0.65rem;
   font-weight: 700;
-  border-radius: 999px;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0 4px;
-  border: 2px solid var(--bg-card);
+  border: 1.5px solid var(--bg-card);
+  line-height: 1;
+}
+.topbar-user {
+  display: flex;
+  align-items: center;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--border-subtle);
 }
 .topbar-user-name {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -473,14 +508,14 @@ onUnmounted(() => {
 /* ── NOTIFICATION PANEL ── */
 .notif-panel {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 8px);
   right: 0;
-  width: min(720px, calc(100vw - 24px));
-  max-height: calc(100dvh - 88px);
+  width: min(700px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-lg);
   z-index: 300;
   overflow: hidden;
   display: flex;
@@ -491,8 +526,9 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.85rem 1rem;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-surface-subtle);
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
@@ -502,17 +538,29 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.notif-header h3 { font-size: 0.92rem; font-weight: 800; margin: 0; }
+.notif-header h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
 .notif-count-badge {
   font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.12rem 0.52rem;
-  border-radius: 999px;
+  font-weight: 600;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-sm);
   background: var(--color-info-bg);
   color: var(--color-info);
   border: 1px solid var(--color-info-border);
 }
-.notif-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+.notif-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
 .notif-header-actions {
   display: flex;
   align-items: center;
@@ -520,31 +568,37 @@ onUnmounted(() => {
   gap: 0.35rem;
 }
 .btn-notif-delete-all {
-  padding: 0.28rem 0.62rem;
-  border-radius: 6px;
-  border: 1px solid var(--color-error-border, #fecaca);
-  background: var(--color-error-bg, #fef2f2);
-  color: var(--color-error, #dc2626);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-error-border);
+  background: var(--color-error-bg);
+  color: var(--color-error);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: opacity var(--transition-fast);
 }
-.btn-notif-delete-all:hover:not(:disabled) { background: #fee2e2; color: #991b1b; }
+.btn-notif-delete-all:hover:not(:disabled) { opacity: 0.85; }
 .btn-notif-delete-all:disabled { opacity: 0.55; cursor: wait; }
 .btn-notif-fullpage {
-  padding: 0.28rem 0.62rem;
-  border-radius: 6px;
-  border: 1px solid var(--color-info-border, #bfdbfe);
-  background: var(--color-info-bg, #eff6ff);
-  color: var(--color-info, #2563eb);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-info-border);
+  background: var(--color-info-bg);
+  color: var(--color-info);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: opacity var(--transition-fast);
 }
-.btn-notif-fullpage:hover { opacity: 0.88; }
-.notif-spin { display: inline-block; animation: spinNotif 0.8s linear infinite; }
+.btn-notif-fullpage:hover { opacity: 0.85; }
+.notif-spin { animation: spinNotif 0.8s linear infinite; }
 @keyframes spinNotif { to { transform: rotate(360deg); } }
 
 .notif-list {
@@ -560,8 +614,8 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.4rem;
-  padding: 0.55rem 1rem;
-  background: var(--bg-page);
+  padding: 0.5rem 1rem;
+  background: var(--bg-surface-subtle);
   border-top: 1px solid var(--border-color);
   font-size: 0.7rem;
   color: var(--text-muted);
@@ -571,20 +625,21 @@ onUnmounted(() => {
 /* ── PAGE CONTENT ── */
 .page-content {
   flex: 1;
-  padding: 1.75rem;
-  max-width: 1280px;
+  padding: 1.25rem 1.5rem;
+  max-width: 1360px;
   width: 100%;
   margin: 0 auto;
 }
 
 /* ── FOOTER ── */
 .app-footer {
-  padding: 1rem 1.75rem;
+  padding: 0.75rem 1.5rem;
   border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: 0.725rem;
   color: var(--text-muted);
   flex-wrap: wrap;
 }
@@ -597,52 +652,52 @@ onUnmounted(() => {
     width: 100%;
   }
   .topbar {
-    padding: 0 1rem;
+    padding: 0 0.875rem;
   }
   .topbar-title {
-    font-size: 0.98rem;
+    font-size: 0.9375rem;
   }
   .notif-panel {
     position: fixed;
-    top: calc(var(--topbar-height, 64px) + 6px);
+    top: calc(var(--topbar-height, 54px) + 6px);
     left: 0.75rem;
     right: 0.75rem;
     width: auto;
-    max-height: calc(100dvh - var(--topbar-height, 64px) - 18px);
+    max-height: calc(100dvh - var(--topbar-height, 54px) - 18px);
   }
   .notif-header {
-    padding: 0.7rem 0.85rem;
+    padding: 0.65rem 0.75rem;
     gap: 0.45rem;
   }
   .notif-list {
     max-height: none;
   }
   .notif-footer {
-    padding: 0.5rem 0.85rem;
+    padding: 0.45rem 0.75rem;
     font-size: 0.68rem;
   }
   .topbar-hamburger {
     display: flex;
   }
-  .topbar-user-name {
+  .topbar-user {
     display: none;
   }
   .page-content {
-    padding: 1rem;
+    padding: 0.875rem;
   }
   .app-footer {
-    padding: 0.75rem 1rem;
+    padding: 0.65rem 0.875rem;
     font-size: 0.7rem;
   }
 }
 
 /* ── PAGE TRANSITIONS ── */
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.15s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
 /* ── NOTIF DROP ANIMATION ── */
-.notif-drop-enter-active { animation: notif-in 0.22s cubic-bezier(0.34,1.56,0.64,1); }
-.notif-drop-leave-active { animation: notif-out 0.16s ease forwards; }
-@keyframes notif-in  { from { opacity:0; transform:translateY(-10px) scale(0.95); } to { opacity:1; transform:translateY(0) scale(1); } }
-@keyframes notif-out { from { opacity:1; transform:scale(1); } to { opacity:0; transform:translateY(-6px) scale(0.97); } }
+.notif-drop-enter-active { animation: notif-in 0.16s ease-out; }
+.notif-drop-leave-active { animation: notif-out 0.12s ease-in forwards; }
+@keyframes notif-in  { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes notif-out { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-4px); } }
 </style>

@@ -12,31 +12,36 @@
                 @click="goToTicketDetail"
                 title="Buka halaman Detail Tiket"
               >
-                🎫 Tiket #{{ String(ticketData.id).padStart(4, '0') }} ↗
+                <Ticket :size="13" :stroke-width="1.75" />
+                <span class="tabular-nums">Tiket #{{ String(ticketData.id).padStart(4, '0') }}</span>
+                <ArrowUpRight :size="12" :stroke-width="1.75" />
               </button>
               <span> · {{ ticketData.unit?.name || '—' }}</span>
             </template>
             <span v-else>Memuat Data Tiket...</span>
           </div>
-          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.15rem;">
-            <h2 class="bast-modal-title" style="margin:0;">{{ categoryMeta.icon }} {{ categoryMeta.title }}</h2>
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.2rem;">
+            <h2 class="bast-modal-title" style="margin:0;">
+              <component :is="categoryIconComponent" :size="16" :stroke-width="1.75" />
+              <span>{{ categoryMeta.title }}</span>
+            </h2>
             <span
               v-if="ticketData && isLocked"
               class="badge badge-success"
-              style="font-size:0.7rem;"
             >
-              🔒 Arsip Scan
+              Arsip Scan
             </span>
             <span
               v-else-if="ticketData && modalMode === 'detail'"
               class="badge badge-info"
-              style="font-size:0.7rem;"
             >
-              👁 Detail BA (Read-Only)
+              Pratinjau BA
             </span>
           </div>
         </div>
-        <button type="button" class="bast-modal-close" @click="emitClose" :disabled="isSubmitting || isUploadingPhoto">✕</button>
+        <button type="button" class="bast-modal-close" @click="emitClose" :disabled="isSubmitting || isUploadingPhoto" aria-label="Tutup">
+          <X :size="15" :stroke-width="1.75" />
+        </button>
       </div>
 
       <!-- Loading -->
@@ -49,18 +54,18 @@
       <form v-else-if="ticketData" @submit.prevent="handleSubmit(false)" class="bast-modal-body">
         <!-- Banner Locked -->
         <div v-if="isLocked" class="bast-lock-banner">
-          <span>🔒</span>
+          <Lock :size="15" :stroke-width="1.75" style="flex-shrink:0;margin-top:1px;" />
           <div>
-            <strong>Dokumen Terkunci Permanen (Sudah Arsip TTD):</strong>
-            Scan bertanda tangan basah sudah diunggah sehingga isi Berita Acara &amp; foto hasil tidak dapat diubah lagi oleh siapa pun.
+            <strong>Dokumen Terkunci Permanen (Arsip TTD):</strong>
+            Scan bertanda tangan basah sudah diunggah sehingga isi Berita Acara dan foto hasil tidak dapat diubah lagi.
           </div>
         </div>
         <!-- Banner Mode Lihat Detail BA -->
         <div v-else-if="modalMode === 'detail'" class="bast-detail-banner">
-          <span>👁</span>
+          <Eye :size="15" :stroke-width="1.75" style="flex-shrink:0;" />
           <div style="flex:1;">
             <strong>Mode Pratinjau Detail Berita Acara:</strong>
-            Anda dapat meninjau rincian Berita Acara dan memperbesar foto dokumentasi hasil.
+            Anda dapat meninjau rincian Berita Acara dan memperbesar foto hasil.
             <span v-if="!canEditModal">Hubungi admin/pengelola Sarpras jika perlu pembaruan data atau foto.</span>
           </div>
           <button
@@ -69,7 +74,8 @@
             class="btn btn-primary btn-xs"
             @click="modalMode = 'edit'"
           >
-            ✏️ Edit BA &amp; Foto
+            <Pencil :size="13" :stroke-width="1.75" />
+            <span>Edit BA &amp; Foto</span>
           </button>
         </div>
 
@@ -116,7 +122,8 @@
                 @click="resetExecutorToDefault"
                 title="Kembalikan ke pelaksana bawaan PO / Tim Internal Sarpras"
               >
-                ↺ Default ({{ autoExecutorDefault }})
+                <RotateCcw :size="12" :stroke-width="1.75" />
+                <span>Bawaan ({{ autoExecutorDefault }})</span>
               </button>
             </div>
             <input
@@ -159,8 +166,8 @@
                 placeholder="0"
               />
               <div class="bast-cost-hints">
-                <span class="bast-hint-pill">Est. Tiket: {{ formatRp(ticketData.estimated_cost) }}</span>
-                <span v-if="poTotal > 0" class="bast-hint-pill">Total PO: {{ formatRp(poTotal) }}</span>
+                <span class="bast-hint-pill tabular-nums">Est. Tiket: {{ formatRp(ticketData.estimated_cost) }}</span>
+                <span v-if="poTotal > 0" class="bast-hint-pill tabular-nums">Total PO: {{ formatRp(poTotal) }}</span>
                 <button
                   v-if="!isViewOnly && poTotal > 0 && Number(form.actual_cost || 0) !== poTotal"
                   type="button"
@@ -168,9 +175,10 @@
                   @click="form.actual_cost = poTotal"
                   title="Samakan biaya BA dengan total PO aktif"
                 >
-                  ↺ Samakan dgn Total PO
+                  <RotateCcw :size="12" :stroke-width="1.75" />
+                  <span>Samakan dgn Total PO</span>
                 </button>
-                <span v-if="costDiffLabel" :class="['bast-hint-pill', costDiff > 0 ? 'pill-warn' : 'pill-ok']">
+                <span v-if="costDiffLabel" :class="['bast-hint-pill', 'tabular-nums', costDiff > 0 ? 'pill-warn' : 'pill-ok']">
                   Selisih vs Est: {{ costDiffLabel }}
                 </span>
               </div>
@@ -181,7 +189,7 @@
             <select v-model="resultPresetChoice" class="form-select" :disabled="isViewOnly">
               <option value="">— Opsional / Pilih Status —</option>
               <option v-for="opt in categoryMeta.resultOptions" :key="opt" :value="opt">{{ opt }}</option>
-              <option value="__custom__">✏️ Ketik status khusus...</option>
+              <option value="__custom__">Ketik status khusus...</option>
             </select>
             <input
               v-if="resultPresetChoice === '__custom__'"
@@ -244,7 +252,7 @@
         <div class="bast-collapse-card">
           <button type="button" class="bast-collapse-trigger" @click="toggleCollapse">
             <div class="bast-collapse-head-left">
-              <span class="bast-collapse-arrow" :class="{ open: isCollapseOpen }">▸</span>
+              <ChevronRight :size="15" :stroke-width="1.75" class="bast-collapse-arrow" :class="{ open: isCollapseOpen }" />
               <div>
                 <div class="bast-collapse-title">
                   Sesuaikan Daftar Barang / Lokasi dari Pengajuan Tiket
@@ -267,7 +275,8 @@
           <div v-if="isCollapseOpen" class="bast-collapse-body">
             <div class="bast-collapse-toolbar">
               <span class="bast-collapse-note">
-                ✏️ Perubahan di sini hanya berlaku di PDF Berita Acara (pengajuan awal tiket tidak berubah).
+                <Pencil :size="13" :stroke-width="1.75" />
+                <span>Perubahan di sini hanya berlaku pada PDF Berita Acara (pengajuan awal tiket tidak berubah).</span>
               </span>
               <button
                 v-if="!isViewOnly"
@@ -275,7 +284,8 @@
                 class="btn btn-outline btn-xs"
                 @click="resetCustomToTicket"
               >
-                ↺ Reset &amp; Tutup (Ikut Tiket)
+                <RotateCcw :size="13" :stroke-width="1.75" />
+                <span>Atur Ulang &amp; Tutup (Ikut Tiket)</span>
               </button>
             </div>
 
@@ -342,8 +352,9 @@
                     class="bast-row-del"
                     @click="removeCustomItemRow(idx)"
                     title="Hapus baris"
+                    aria-label="Hapus baris"
                   >
-                    ✕
+                    <X :size="13" :stroke-width="1.75" />
                   </button>
                 </div>
               </div>
@@ -355,9 +366,12 @@
         <div class="bast-photos-box">
           <div class="bast-photos-head">
             <div>
-              <div class="bast-photos-title">📸 Foto Dokumentasi Hasil / Serah Terima ({{ afterPhotos.length }}/5)</div>
+              <div class="bast-photos-title">
+                <Camera :size="15" :stroke-width="1.75" />
+                <span class="tabular-nums">Foto Dokumentasi Hasil / Serah Terima ({{ afterPhotos.length }}/5)</span>
+              </div>
               <div class="bast-photos-sub">
-                Otomatis ditampilkan di Detail Tiket (mode lihat) dan dilampirkan pada PDF Berita Acara.
+                Otomatis ditampilkan di Detail Tiket (mode pratinjau) dan dilampirkan pada PDF Berita Acara.
               </div>
             </div>
             <button
@@ -366,7 +380,8 @@
               class="btn btn-outline btn-xs"
               @click="modalMode = 'edit'"
             >
-              ✏️ Kelola / Tambah Foto
+              <Pencil :size="13" :stroke-width="1.75" />
+              <span>Kelola / Tambah Foto</span>
             </button>
           </div>
 
@@ -401,8 +416,9 @@
                 @click.stop="handleDeletePhoto(photo)"
                 :disabled="deletingPhotoId === photo.id"
                 title="Hapus foto ini"
+                aria-label="Hapus foto"
               >
-                ✕
+                <X :size="12" :stroke-width="2" />
               </button>
             </div>
           </div>
@@ -444,7 +460,8 @@
               class="btn btn-primary btn-sm"
               @click="modalMode = 'edit'"
             >
-              ✏️ Edit BA &amp; Foto
+              <Pencil :size="14" :stroke-width="1.75" />
+              <span>Edit BA &amp; Foto</span>
             </button>
             <button
               v-if="isViewOnly && existingBast?.scan_document_path"
@@ -453,7 +470,8 @@
               @click="downloadCurrentScan"
               :disabled="isDownloadingScan"
             >
-              {{ isDownloadingScan ? 'Mengunduh...' : '📄 Cek Scan' }}
+              <FileSearch :size="14" :stroke-width="1.75" />
+              <span>{{ isDownloadingScan ? 'Mengunduh...' : 'Cek Scan' }}</span>
             </button>
             <button
               v-else-if="isViewOnly && existingBast"
@@ -462,7 +480,8 @@
               @click="downloadCurrentPdf"
               :disabled="isDownloadingPdf"
             >
-              {{ isDownloadingPdf ? 'Mengunduh...' : '⬇ Unduh PDF' }}
+              <Download :size="14" :stroke-width="1.75" />
+              <span>{{ isDownloadingPdf ? 'Mengunduh...' : 'Unduh PDF' }}</span>
             </button>
           </div>
         </div>
@@ -473,17 +492,24 @@
     <div v-if="previewPhoto" class="bast-lightbox-overlay">
       <div class="bast-lightbox-card">
         <div class="bast-lightbox-head">
-          <span style="font-weight:700;font-size:0.9rem;">📸 Foto Dokumentasi Berita Acara</span>
-          <div style="display:flex;gap:0.5rem;align-items:center;">
+          <span class="bast-lightbox-title">
+            <Camera :size="15" :stroke-width="1.75" />
+            <span>Foto Dokumentasi Berita Acara</span>
+          </span>
+          <div style="display:flex;gap:0.45rem;align-items:center;">
             <a
               v-if="photoUrls[previewPhoto.id]"
               :href="photoUrls[previewPhoto.id]"
               :download="`foto-bast-tiket-${ticketData?.id || 0}-${previewPhoto.id}.jpg`"
               class="btn btn-outline btn-sm"
             >
-              ⬇ Unduh
+              <Download :size="14" :stroke-width="1.75" />
+              <span>Unduh</span>
             </a>
-            <button type="button" class="btn btn-ghost btn-sm" @click="previewPhoto = null">✕ Tutup</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="previewPhoto = null">
+              <X :size="14" :stroke-width="1.75" />
+              <span>Tutup</span>
+            </button>
           </div>
         </div>
         <div class="bast-lightbox-body">
@@ -502,6 +528,25 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  Ticket,
+  ArrowUpRight,
+  Lock,
+  Eye,
+  X,
+  Pencil,
+  RotateCcw,
+  ChevronRight,
+  Camera,
+  FileSearch,
+  Download,
+  ShoppingCart,
+  Wrench,
+  Settings,
+  Truck,
+  Trash2,
+  FileText,
+} from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
@@ -564,6 +609,14 @@ const canEditModal = computed(() =>
 
 const procedureType = computed(() => ticketData.value?.procedure_type || 'perbaikan');
 const categoryMeta = computed(() => getBastCategoryMeta(procedureType.value));
+const categoryIconComponent = computed(() => ({
+  'shopping-cart': ShoppingCart,
+  wrench: Wrench,
+  settings: Settings,
+  truck: Truck,
+  trash: Trash2,
+  'file-text': FileText,
+}[categoryMeta.value?.iconKey] || FileText));
 const disposalMeta = computed(() => getDisposalContextMeta(ticketData.value?.disposal_action));
 
 const existingBast = computed(() =>
@@ -1049,13 +1102,13 @@ function emitClose() {
 
 .bast-modal {
   background: var(--bg-card);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: 6px;
   width: 100%;
   max-width: 780px;
   max-height: 92dvh;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-xl, 0 25px 50px rgba(0,0,0,0.28));
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   border: 1px solid var(--border-color);
 }
@@ -1065,9 +1118,9 @@ function emitClose() {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1rem 1.35rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
-  background: var(--bg-card);
+  background: var(--bg-surface-subtle);
 }
 
 .bast-modal-kicker {
@@ -1076,20 +1129,28 @@ function emitClose() {
   color: var(--text-muted);
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.3rem;
   flex-wrap: wrap;
 }
 
 .bast-kicker-link {
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid rgba(26, 58, 107, 0.22);
   background: rgba(26, 58, 107, 0.08);
   color: var(--color-primary);
   font-size: 0.72rem;
   font-weight: 700;
   padding: 0.12rem 0.45rem;
-  border-radius: 999px;
+  border-radius: 4px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background-color 0.12s;
+}
+.dark .bast-kicker-link {
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
 }
 .bast-kicker-link:hover {
   background: rgba(26, 58, 107, 0.16);
@@ -1100,29 +1161,35 @@ function emitClose() {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.65rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-md);
-  background: var(--color-info-bg, #eff6ff);
-  border: 1px solid #bfdbfe;
-  color: #1e40af;
-  font-size: 0.8rem;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 5px;
+  background: var(--color-info-bg);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info);
+  font-size: 0.78rem;
   line-height: 1.4;
 }
 
 .bast-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   margin: 0.15rem 0 0 0;
-  font-size: 1.02rem;
-  font-weight: 800;
+  font-size: 0.98rem;
+  font-weight: 700;
   color: var(--color-primary);
+}
+.dark .bast-modal-title {
+  color: var(--color-info);
 }
 
 .bast-modal-close {
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 50%;
-  background: var(--bg-page);
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-card);
   color: var(--text-muted);
   cursor: pointer;
   flex-shrink: 0;
@@ -1130,7 +1197,7 @@ function emitClose() {
   align-items: center;
   justify-content: center;
 }
-.bast-modal-close:hover { background: var(--border-color); }
+.bast-modal-close:hover { background: var(--bg-page); color: var(--text-primary); }
 
 .bast-loading-state {
   padding: 2.5rem 1.5rem;
@@ -1194,6 +1261,9 @@ function emitClose() {
 .req { color: var(--color-error); }
 
 .bast-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   border: none;
   background: none;
   color: var(--color-primary);
@@ -1203,6 +1273,7 @@ function emitClose() {
   padding: 0;
   text-decoration: underline;
 }
+.dark .bast-link-btn { color: var(--color-info); }
 
 .bast-cost-hints {
   display: flex;
@@ -1215,7 +1286,7 @@ function emitClose() {
   font-size: 0.7rem;
   font-weight: 600;
   padding: 0.12rem 0.45rem;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--bg-page);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
@@ -1297,9 +1368,12 @@ function emitClose() {
 }
 
 .bast-collapse-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.74rem;
   font-weight: 600;
-  color: var(--color-warning, #b45309);
+  color: var(--color-warning);
 }
 
 .bast-empty-items {
@@ -1351,11 +1425,12 @@ function emitClose() {
   width: 26px;
   height: 26px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--bg-card);
   color: var(--color-error);
-  font-weight: 700;
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   margin-top: 1.05rem;
   flex-shrink: 0;
@@ -1381,8 +1456,18 @@ function emitClose() {
 }
 
 .bast-photos-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   font-size: 0.82rem;
   font-weight: 700;
+}
+.bast-lightbox-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 700;
+  font-size: 0.9rem;
 }
 
 .bast-photos-sub {
@@ -1436,14 +1521,15 @@ function emitClose() {
 
 .bast-lightbox-card {
   background: var(--bg-card);
-  border-radius: var(--radius-lg, 14px);
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
   width: 100%;
   max-width: 780px;
   max-height: 90dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-lg);
 }
 
 .bast-lightbox-head {
@@ -1490,11 +1576,9 @@ function emitClose() {
   width: 20px;
   height: 20px;
   border: none;
-  border-radius: 50%;
+  border-radius: 4px;
   background: rgba(220, 38, 38, 0.9);
   color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;

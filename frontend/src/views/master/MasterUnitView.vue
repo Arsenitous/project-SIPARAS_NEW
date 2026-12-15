@@ -6,18 +6,19 @@
         <h1 class="page-title">Unit Operasional</h1>
         <p class="page-subtitle">Kelola data 14 unit operasional YGPKB beserta wilayah ASP.</p>
       </div>
-      <button v-if="canEdit" class="btn btn-primary unit-add-btn" @click="openCreate">
-        <span style="font-size:1.1rem;margin-right:0.25rem;">+</span> Tambah Unit
+      <button v-if="canEdit" class="btn btn-primary btn-sm unit-add-btn" @click="openCreate">
+        <Plus :size="15" :stroke-width="1.75" />
+        <span>Tambah Unit</span>
       </button>
     </div>
 
     <!-- Filter Bar -->
-    <div class="card unit-filter-card" style="margin-bottom:1.25rem;">
+    <div class="card unit-filter-card" style="margin-bottom:1rem;">
       <div class="unit-filter-bar">
         <div class="unit-filter-top">
           <div class="filter-search-wrap">
-            <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input v-model="search" type="text" class="form-input" style="padding-left:2.5rem;" placeholder="Cari kode atau nama unit..." @input="onSearch" />
+            <Search :size="15" :stroke-width="1.75" class="filter-search-icon" />
+            <input v-model="search" type="text" class="form-input" style="padding-left:2.35rem;" placeholder="Cari kode atau nama unit..." @input="onSearch" />
           </div>
           <button
             type="button"
@@ -25,11 +26,9 @@
             :class="{ 'is-open': showMobileFilter, 'has-active': activeUnitFilterCount > 0 }"
             @click="showMobileFilter = !showMobileFilter"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-            </svg>
+            <Filter :size="14" :stroke-width="1.75" />
             <span>Filter</span>
-            <span v-if="activeUnitFilterCount > 0" class="mobile-filter-dot">{{ activeUnitFilterCount }}</span>
+            <span v-if="activeUnitFilterCount > 0" class="mobile-filter-dot tabular-nums">{{ activeUnitFilterCount }}</span>
           </button>
         </div>
 
@@ -60,8 +59,9 @@
             no-data-text="Wilayah tidak ada"
             @change="onSearch"
           />
-          <button class="btn btn-outline filter-refresh-btn" @click="reset">
-            <span style="font-size:1rem;">↺</span> Refresh
+          <button class="btn btn-outline btn-sm filter-refresh-btn" @click="reset">
+            <RotateCcw :size="14" :stroke-width="1.75" />
+            <span>Atur Ulang</span>
           </button>
         </div>
       </div>
@@ -70,12 +70,12 @@
     <!-- Table (Desktop) & Card List (Mobile) -->
     <div class="card unit-list-card">
       <div v-if="masterStore.isLoading" style="padding:3rem 0;">
-        <div class="skeleton" style="height:300px;border-radius:8px;"></div>
+        <div class="skeleton" style="height:300px;border-radius:6px;"></div>
       </div>
       <div v-else-if="filtered.length === 0" class="empty-state">
-        <div style="font-size:3rem;margin-bottom:0.75rem;">🏫</div>
+        <div class="empty-icon-wrap"><Building2 :size="30" :stroke-width="1.5" /></div>
         <p style="font-weight:700;color:var(--text-secondary);">Tidak ada unit ditemukan</p>
-        <p style="color:var(--text-muted);font-size:0.875rem;margin-top:0.375rem;">Coba ubah kata kunci pencarian atau filter.</p>
+        <p style="color:var(--text-muted);font-size:0.84rem;margin-top:0.3rem;">Coba ubah kata kunci pencarian atau filter.</p>
       </div>
       <template v-else>
         <div class="table-wrapper unit-desktop-table">
@@ -86,25 +86,33 @@
               <th class="sortable" style="width:140px;" @click="toggleSort('unit_code')" title="Urutkan Kode Unit">
                 Kode Unit
                 <span class="sort-icon" :class="{ active: sortBy === 'unit_code' }">
-                  {{ sortBy === 'unit_code' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'unit_code' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'unit_code' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('name')" title="Urutkan Nama Unit A-Z">
                 Nama Unit
                 <span class="sort-icon" :class="{ active: sortBy === 'name' }">
-                  {{ sortBy === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'name' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'name' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" style="width:160px;" @click="toggleSort('category')" title="Urutkan Kategori">
                 Kategori
                 <span class="sort-icon" :class="{ active: sortBy === 'category' }">
-                  {{ sortBy === 'category' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'category' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'category' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" style="width:160px;" @click="toggleSort('asp_territory')" title="Urutkan Wilayah ASP">
                 Wilayah ASP
                 <span class="sort-icon" :class="{ active: sortBy === 'asp_territory' }">
-                  {{ sortBy === 'asp_territory' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'asp_territory' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'asp_territory' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th style="width:100px;">Aksi</th>
@@ -112,8 +120,8 @@
           </thead>
           <tbody>
             <tr v-for="(unit, idx) in paginatedUnits" :key="unit.id">
-              <td class="row-num">{{ pageStart + idx }}</td>
-              <td><span class="unit-code-badge">{{ unit.unit_code }}</span></td>
+              <td class="row-num tabular-nums">{{ pageStart + idx }}</td>
+              <td><span class="unit-code-badge tabular-nums">{{ unit.unit_code }}</span></td>
               <td class="unit-name-cell">{{ unit.name }}</td>
               <td><span class="badge badge-info" style="font-size:0.72rem;">{{ unit.category }}</span></td>
               <td>
@@ -121,12 +129,12 @@
                 <span v-else class="text-muted">—</span>
               </td>
               <td>
-                <div style="display:flex;gap:0.375rem;">
+                <div style="display:flex;gap:0.35rem;">
                   <button v-if="canEdit" class="action-btn action-btn-edit" @click="openEdit(unit)" title="Edit unit">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <Pencil :size="14" :stroke-width="1.75" />
                   </button>
                   <button v-if="canDelete" class="action-btn action-btn-danger" @click="handleDelete(unit)" title="Hapus unit">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                    <Trash2 :size="14" :stroke-width="1.75" />
                   </button>
                 </div>
               </td>
@@ -140,8 +148,8 @@
         <article v-for="(unit, idx) in paginatedUnits" :key="`mu-${unit.id}`" class="unit-mobile-card">
           <div class="umc-top">
             <div class="umc-title-wrap">
-              <span class="umc-idx">#{{ pageStart + idx }}</span>
-              <span class="unit-code-badge">{{ unit.unit_code }}</span>
+              <span class="umc-idx tabular-nums">#{{ pageStart + idx }}</span>
+              <span class="unit-code-badge tabular-nums">{{ unit.unit_code }}</span>
               <h3 class="umc-name">{{ unit.name }}</h3>
             </div>
           </div>
@@ -150,8 +158,14 @@
             <span v-if="unit.asp_territory" class="territory-tag">ASP: {{ unit.asp_territory }}</span>
           </div>
           <div v-if="canEdit || canDelete" class="umc-actions">
-            <button v-if="canEdit" type="button" class="btn btn-outline btn-sm umc-btn" @click="openEdit(unit)">✏️ Edit</button>
-            <button v-if="canDelete" type="button" class="btn btn-outline btn-sm umc-btn umc-btn--danger" @click="handleDelete(unit)">🗑️ Hapus</button>
+            <button v-if="canEdit" type="button" class="btn btn-outline btn-sm umc-btn" @click="openEdit(unit)">
+              <Pencil :size="13" :stroke-width="1.75" />
+              <span>Edit</span>
+            </button>
+            <button v-if="canDelete" type="button" class="btn btn-outline btn-sm umc-btn umc-btn--danger" @click="handleDelete(unit)">
+              <Trash2 :size="13" :stroke-width="1.75" />
+              <span>Hapus</span>
+            </button>
           </div>
         </article>
       </div>
@@ -176,7 +190,9 @@
         <div class="modal-card-wide">
           <div class="modal-header">
             <h2>{{ isEditing ? 'Edit Unit' : 'Tambah Unit Baru' }}</h2>
-            <button class="modal-close-btn" @click="closeModal">✕</button>
+            <button type="button" class="modal-close-btn" @click="closeModal" aria-label="Tutup">
+              <X :size="15" :stroke-width="1.75" />
+            </button>
           </div>
 
           <form @submit.prevent="submitForm" style="display:flex;flex-direction:column;gap:1rem;">
@@ -229,6 +245,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import {
+  Plus, Search, Filter, RotateCcw, Building2,
+  ArrowUp, ArrowDown, ArrowUpDown, Pencil, Trash2, X,
+} from 'lucide-vue-next';
 import { useMasterStore } from '@/stores/master';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
@@ -389,7 +409,7 @@ onMounted(() => masterStore.fetchUnits());
 .unit-mobile-filter-btn,
 .unit-mobile-list { display: none; }
 .filter-search-wrap { position: relative; flex: 1; min-width: 200px; }
-.filter-search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
+.filter-search-icon { position: absolute; left: 0.72rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 
 .filter-select {
   height: 42px; width: auto; min-width: 140px;
@@ -406,30 +426,32 @@ onMounted(() => masterStore.fetchUnits());
 }
 .filter-select:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(26,58,107,0.1); }
 
-.filter-refresh-btn { height: 42px; padding: 0 1.125rem; display: flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; white-space: nowrap; flex-shrink: 0; }
+.filter-refresh-btn { height: 36px; padding: 0 0.85rem; display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; white-space: nowrap; flex-shrink: 0; }
 
 .unit-code-badge {
-  font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 700;
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.78rem; font-weight: 700;
   color: var(--color-primary); background: rgba(26,58,107,0.07);
-  padding: 0.2rem 0.5rem; border-radius: 6px; white-space: nowrap;
+  padding: 0.16rem 0.45rem; border-radius: 4px; white-space: nowrap;
 }
-.unit-name-cell  { font-weight: 600; font-size: 0.875rem; }
+:global(.dark) .unit-code-badge { color: #93c5fd; background: rgba(59, 130, 246, 0.15); }
+.unit-name-cell  { font-weight: 600; font-size: 0.84rem; }
 .row-num         { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
-.territory-tag   { display: inline-block; font-size: 0.7rem; background: var(--color-info-bg); color: var(--color-info); border: 1px solid var(--color-info-border); border-radius: 999px; padding: 0.1rem 0.55rem; text-transform: capitalize; }
+.territory-tag   { display: inline-block; font-size: 0.72rem; font-weight: 600; background: var(--color-info-bg); color: var(--color-info); border: 1px solid var(--color-info-border); border-radius: 4px; padding: 0.12rem 0.5rem; text-transform: capitalize; }
 .text-muted      { color: var(--text-muted); font-size: 0.8rem; }
 .empty-state     { text-align: center; padding: 3rem 1rem; }
+.empty-icon-wrap { color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; }
 .table-footer    { padding: 0.75rem 1rem; font-size: 0.8rem; color: var(--text-muted); border-top: 1px solid var(--border-color); }
 
 .btn-danger-ghost { background: var(--color-error-bg, #fef2f2); color: var(--color-error, #dc2626); border: 1px solid var(--color-error-border, #fecaca); }
 .btn-danger-ghost:hover:not(:disabled) { background: var(--color-error, #dc2626); color: #fff; }
 
 /* Modal */
-.modal-overlay   { position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(4px); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-.modal-card-wide { background: var(--bg-card); border-radius: 20px; padding: 1.75rem; width: 100%; max-width: 520px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
-.modal-header    { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
-.modal-header h2 { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
-.modal-close-btn { width: 28px; height: 28px; border: none; background: var(--bg-page); border-radius: 50%; cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
-.modal-close-btn:hover { background: var(--border-color); }
+.modal-overlay   { position: fixed; inset: 0; background: rgba(15,23,42,0.58); backdrop-filter: blur(2px); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.modal-card-wide { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg, 6px); padding: 1.5rem; width: 100%; max-width: 520px; box-shadow: 0 20px 50px rgba(0,0,0,0.22); max-height: 90vh; overflow-y: auto; }
+.modal-header    { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; }
+.modal-header h2 { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); }
+.modal-close-btn { width: 28px; height: 28px; border: 1px solid var(--border-color); background: var(--bg-page); border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.modal-close-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .modal-footer-actions { display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); margin-top: 0.25rem; }
 
 .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
@@ -462,7 +484,7 @@ onMounted(() => masterStore.fetchUnits());
   }
   .mobile-filter-dot {
     display: inline-flex; align-items: center; justify-content: center;
-    min-width: 17px; height: 17px; padding: 0 0.25rem; border-radius: 999px;
+    min-width: 17px; height: 17px; padding: 0 0.25rem; border-radius: 4px;
     background: var(--color-primary); color: #fff; font-size: 0.66rem; font-weight: 700;
   }
   .unit-filter-secondary {
@@ -480,7 +502,7 @@ onMounted(() => masterStore.fetchUnits());
     padding: 0.8rem 0.85rem; display: flex; flex-direction: column; gap: 0.45rem;
   }
   .umc-title-wrap { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-  .umc-idx { font-family: monospace; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); }
+  .umc-idx { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); }
   .umc-name { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin: 0; }
   .umc-tags { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
   .umc-actions { display: flex; gap: 0.4rem; padding-top: 0.42rem; border-top: 1px solid var(--border-color); }

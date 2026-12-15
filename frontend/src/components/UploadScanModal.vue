@@ -3,9 +3,12 @@
     <div class="scan-modal" role="dialog" aria-modal="true">
       <div class="scan-modal-header">
         <h2 class="scan-modal-title">
-          📤 {{ isPo ? 'Upload Scan PO Fisik' : 'Upload Scan BAST Fisik' }}
+          <Upload :size="16" :stroke-width="1.75" />
+          <span>{{ isPo ? 'Unggah Scan PO Fisik' : 'Unggah Scan BAST Fisik' }}</span>
         </h2>
-        <button type="button" class="scan-modal-close" @click="emitClose" :disabled="loading">✕</button>
+        <button type="button" class="scan-modal-close" @click="emitClose" :disabled="loading" aria-label="Tutup">
+          <X :size="15" :stroke-width="1.75" />
+        </button>
       </div>
 
       <form @submit.prevent="handleSubmit">
@@ -13,7 +16,10 @@
           <!-- Ringkasan Dokumen -->
           <div class="scan-modal-info">
             <div class="scan-info-top">
-              <span class="scan-info-icon">{{ isPo ? '📦' : '📜' }}</span>
+              <span class="scan-info-icon">
+                <Package v-if="isPo" :size="16" :stroke-width="1.75" />
+                <FileText v-else :size="16" :stroke-width="1.75" />
+              </span>
               <div style="min-width:0;">
                 <strong class="scan-info-title">{{ title }}</strong>
                 <p v-if="subtitle" class="scan-info-sub">{{ subtitle }}</p>
@@ -23,13 +29,14 @@
             <div v-if="amountText || note || warning" class="scan-info-meta">
               <div v-if="amountText" class="scan-info-row">
                 <span>{{ amountLabel }}</span>
-                <strong :style="{ color: amountColor || 'var(--color-primary)' }">{{ amountText }}</strong>
+                <strong class="tabular-nums" :style="{ color: amountColor || 'var(--color-primary)' }">{{ amountText }}</strong>
               </div>
               <div v-if="note" class="scan-info-note">
                 {{ note }}
               </div>
               <div v-if="warning" class="scan-info-warning">
-                ⚠️ {{ warning }}
+                <AlertTriangle :size="14" :stroke-width="1.75" style="flex-shrink:0;margin-top:1px;" />
+                <span>{{ warning }}</span>
               </div>
             </div>
           </div>
@@ -52,10 +59,10 @@
             />
             <p class="scan-field-hint">
               <template v-if="isPo">
-                Wajib memuat tanda tangan basah pejabat berwenang serta stempel resmi sesuai dokumen PO yang diterbitkan.
+                Wajib memuat tanda tangan basah pejabat berwenang serta stempel resmi sesuai PO yang diterbitkan.
               </template>
               <template v-else>
-                Wajib memuat tanda tangan basah pihak terkait &amp; stempel resmi. Seluruh biaya, pelaksana, &amp; catatan laporan mengikuti data Berita Acara terakhir.
+                Wajib memuat tanda tangan basah pihak terkait dan stempel resmi sesuai data Berita Acara terakhir.
               </template>
             </p>
           </div>
@@ -70,16 +77,18 @@
             :disabled="loading"
             title="Sesuaikan biaya, pelaksana, foto, atau catatan di Edit BA terlebih dahulu"
           >
-            ✏️ Edit BA
+            <Pencil :size="14" :stroke-width="1.75" />
+            <span>Edit BA</span>
           </button>
           <div class="scan-footer-right">
             <button type="button" class="btn btn-outline btn-sm" @click="emitClose" :disabled="loading">
               Batal
             </button>
             <button type="submit" class="btn btn-primary btn-sm" :disabled="loading || !selectedFile">
-              {{ loading
+              <Upload :size="14" :stroke-width="1.75" />
+              <span>{{ loading
                 ? 'Mengunggah...'
-                : (isPo ? 'Unggah & Arsipkan PO' : 'Unggah & Arsipkan BAST') }}
+                : (isPo ? 'Unggah & Arsipkan PO' : 'Unggah & Arsipkan BAST') }}</span>
             </button>
           </div>
         </div>
@@ -90,6 +99,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { Upload, X, Package, FileText, AlertTriangle, Pencil } from 'lucide-vue-next';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -140,8 +150,7 @@ function emitClose() {
 .scan-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.5);
   z-index: 950;
   display: flex;
   align-items: center;
@@ -151,90 +160,100 @@ function emitClose() {
 
 .scan-modal {
   background: var(--bg-card);
-  border-radius: var(--radius-xl, 16px);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
   width: 100%;
-  max-width: 520px;
-  box-shadow: var(--shadow-xl, 0 25px 50px rgba(0, 0, 0, 0.25));
+  max-width: 500px;
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: scan-modal-in 0.2s ease;
+  animation: scan-modal-in 0.15s ease;
 }
 
 @keyframes scan-modal-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 .scan-modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.5rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
+  background: var(--bg-surface-subtle);
 }
 
 .scan-modal-title {
-  font-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 
 .scan-modal-close {
-  width: 30px;
-  height: 30px;
-  border: none;
-  background: var(--bg-page);
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  border-radius: 4px;
   cursor: pointer;
-  font-size: 0.875rem;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-muted);
-  transition: background 0.15s;
+  transition: background-color 0.12s, color 0.12s;
   flex-shrink: 0;
 }
-.scan-modal-close:hover { background: var(--border-color); }
+.scan-modal-close:hover { background: var(--bg-page); color: var(--text-primary); }
 
 .scan-modal-body {
-  padding: 1.5rem;
+  padding: 1.15rem 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
 .scan-modal-info {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  background: rgba(26, 58, 107, 0.06);
-  border-radius: var(--radius-md, 10px);
-  padding: 0.875rem 1rem;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  padding: 0.75rem 0.9rem;
   border-left: 3px solid var(--color-primary);
 }
 
 .scan-info-top {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .scan-info-icon {
-  font-size: 1.25rem;
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
+}
+.dark .scan-info-icon {
+  color: var(--color-info);
 }
 
 .scan-info-title {
   display: block;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
 }
 
 .scan-info-sub {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
   margin: 2px 0 0 0;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .scan-info-meta {
@@ -255,25 +274,28 @@ function emitClose() {
 
 .scan-info-note {
   color: var(--text-muted);
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .scan-info-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
   margin-top: 0.2rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 6px;
-  background: var(--color-warning-bg, #fffbeb);
-  border: 1px solid var(--color-warning-border, #fde68a);
-  color: var(--color-warning, #b45309);
+  padding: 0.4rem 0.55rem;
+  border-radius: 4px;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
   font-size: 0.74rem;
   line-height: 1.35;
 }
 
 .scan-field-hint {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
   margin: 0.3rem 0 0 0;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .scan-modal-footer {
@@ -281,24 +303,24 @@ function emitClose() {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
+  gap: 0.65rem;
+  padding: 0.8rem 1.25rem;
   border-top: 1px solid var(--border-color);
-  background: var(--bg-page);
+  background: var(--bg-surface-subtle);
 }
 
 .scan-footer-right {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.45rem;
   margin-left: auto;
 }
 
 @media (max-width: 600px) {
   .scan-modal { max-width: calc(100vw - 1.5rem); }
   .scan-modal-header,
-  .scan-modal-body { padding: 1.1rem; }
+  .scan-modal-body { padding: 0.9rem 1rem; }
   .scan-modal-footer {
-    padding: 0.9rem 1.1rem;
+    padding: 0.8rem 1rem;
     flex-direction: column-reverse;
     align-items: stretch;
   }

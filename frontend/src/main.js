@@ -4,6 +4,10 @@ import App from './App.vue'
 import router from './router'
 import './style.css'
 
+if (localStorage.getItem('siparas-dark') === 'true') {
+  document.documentElement.classList.add('dark')
+}
+
 const app = createApp(App)
 const pinia = createPinia()
 

@@ -3,26 +3,40 @@
  */
 
 export const STAGE_LABELS = {
-  asp_review: 'Review ASP Wilayah',
-  kd_approval: 'Approval KD Sarpras',
+  asp_review: 'Tinjauan ASP Wilayah',
+  kd_approval: 'Persetujuan KD Sarpras',
   applicant_revision: 'Revisi Pemohon',
-  direct_kd: 'Direct KD Sarpras',
+  direct_kd: 'Langsung KD Sarpras',
+};
+
+export const URGENCY_LABELS = {
+  tinggi_darurat: 'Darurat',
+  sedang: 'Sedang',
+  rendah: 'Rendah',
+};
+
+export const formatUrgencyLabel = (level, rawLabel = '') => {
+  if (level && URGENCY_LABELS[level]) return URGENCY_LABELS[level];
+  const cleaned = String(rawLabel || '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .trim();
+  return cleaned || '—';
 };
 
 /**
  * Format durasi sisa/lewat waktu:
- * - > 1 hari (> 1440 menit) -> XD (contoh: 25 jam -> 1D, 48 jam -> 2D)
- * - <= 1 hari (> 60..1440 menit) -> XH (contoh: 24 jam -> 24H, 65 menit -> 2H)
+ * - > 1 hari (> 1440 menit) -> XH (contoh: 25 jam -> 1H, 48 jam -> 2H)
+ * - <= 1 hari (> 60..1440 menit) -> XJ (contoh: 24 jam -> 24J, 65 menit -> 2J)
  * - <= 1 jam (<= 60 menit) -> XM (contoh: 60 menit -> 60M, 35 menit -> 35M)
  */
 export const formatDurationCompact = (absMinutes) => {
   const mins = Math.max(0, Math.round(absMinutes || 0));
   if (mins <= 0) return '< 1M';
   if (mins > 1440) {
-    return `${Math.floor(mins / 1440)}D`;
+    return `${Math.floor(mins / 1440)}H`;
   }
   if (mins > 60) {
-    return `${Math.ceil(mins / 60)}H`;
+    return `${Math.ceil(mins / 60)}J`;
   }
   return `${mins}M`;
 };
@@ -48,6 +62,7 @@ export const computeSloMeta = (ticket, nowMs = Date.now()) => {
       detailLabel: '—',
       subLabel: '',
       chipClass: 'slo-none',
+      iconKey: 'none',
       pct: 0,
       isRevision: false,
       sortDiff: Number.MAX_SAFE_INTEGER,
@@ -63,10 +78,11 @@ export const computeSloMeta = (ticket, nowMs = Date.now()) => {
       state: isBreachedFinal ? 'breached_sla' : 'met_sla',
       stageKey: ticket.slo_current_stage || null,
       stageLabel: STAGE_LABELS[ticket.slo_current_stage] || '',
-      label: isBreachedFinal ? '⚠ Terlewat' : '✓ Tepat Waktu',
-      detailLabel: isBreachedFinal ? '⚠️ Terlewat' : '✅ Tepat Waktu',
+      label: isBreachedFinal ? 'Terlambat' : 'Tepat Waktu',
+      detailLabel: isBreachedFinal ? 'Terlambat' : 'Tepat Waktu',
       subLabel: isBreachedFinal ? 'Melewati Batas SLO' : 'Diselesaikan Tepat Waktu',
       chipClass: isBreachedFinal ? 'slo-breached' : 'slo-met',
+      iconKey: isBreachedFinal ? 'alert' : 'check',
       pct: 100,
       isRevision: false,
       sortDiff: isBreachedFinal ? 9e12 : 1e13,
@@ -94,6 +110,7 @@ export const computeSloMeta = (ticket, nowMs = Date.now()) => {
       detailLabel: '—',
       subLabel: '',
       chipClass: 'slo-none',
+      iconKey: 'none',
       pct: 0,
       isRevision,
       sortDiff: Number.MAX_SAFE_INTEGER,
@@ -119,10 +136,11 @@ export const computeSloMeta = (ticket, nowMs = Date.now()) => {
       state: 'breached',
       stageKey,
       stageLabel,
-      label: `⚠ Lewat ${dur}`,
-      detailLabel: isRevision ? '🔴 Revisi Terlewat' : '🔴 Melewati Batas',
+      label: `Lewat ${dur}`,
+      detailLabel: isRevision ? 'Revisi Terlambat' : 'Melewati Batas',
       subLabel: `Lewat ${dur}`,
       chipClass: 'slo-breached',
+      iconKey: 'alert',
       pct: 100,
       isRevision,
       sortDiff: diffMs,
@@ -133,10 +151,11 @@ export const computeSloMeta = (ticket, nowMs = Date.now()) => {
     state: 'on_track',
     stageKey,
     stageLabel,
-    label: isRevision ? `Revisi • ${dur}` : dur,
-    detailLabel: isRevision ? '🔄 Revisi Aktif' : '🟢 On Track',
+    label: isRevision ? `Revisi · ${dur}` : dur,
+    detailLabel: isRevision ? 'Revisi Aktif' : 'Sesuai Target',
     subLabel: `Sisa ${dur}`,
     chipClass: isRevision ? 'slo-revision' : 'slo-ok',
+    iconKey: isRevision ? 'revision' : 'clock',
     pct: usedPct,
     isRevision,
     sortDiff: diffMs,

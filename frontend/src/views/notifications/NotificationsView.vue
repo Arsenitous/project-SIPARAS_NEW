@@ -5,8 +5,11 @@
       <div class="inbox-header">
         <div>
           <div class="inbox-title-row">
+            <span class="icon-tint-box icon-tint--navy" style="width:28px;height:28px;">
+              <Bell :size="15" :stroke-width="1.75" />
+            </span>
             <h2>Inbox Notifikasi Pergerakan</h2>
-            <span class="inbox-count-pill">
+            <span class="inbox-count-pill tabular-nums">
               {{ summary.new_count }} baru · {{ summary.total_notifications }} total
             </span>
           </div>
@@ -18,20 +21,22 @@
         <div class="inbox-header-actions">
           <button
             type="button"
-            class="btn btn-ghost btn-sm"
+            class="btn btn-outline btn-sm"
             :disabled="loading"
             @click="fetchInbox"
           >
-            {{ loading ? 'Memuat…' : '↺ Segarkan' }}
+            <RefreshCw :size="14" :stroke-width="1.75" :class="{ 'spin-anim': loading }" />
+            <span>{{ loading ? 'Memuat...' : 'Segarkan' }}</span>
           </button>
           <button
             v-if="items.length > 0 || summary.total_notifications > 0"
             type="button"
-            class="btn-hapus-semua"
+            class="btn-hapus-semua tabular-nums"
             :disabled="deletingAll"
             @click="handleDeleteAll"
           >
-            {{ deletingAll ? 'Menghapus…' : `🗑️ Hapus Semua (${summary.total_notifications})` }}
+            <Trash2 :size="14" :stroke-width="1.75" />
+            <span>{{ deletingAll ? 'Menghapus...' : `Hapus Semua (${summary.total_notifications})` }}</span>
           </button>
         </div>
       </div>
@@ -58,11 +63,12 @@
         </div>
 
         <div class="inbox-search-wrap">
+          <Search :size="14" :stroke-width="1.75" class="inbox-search-icon" />
           <input
             v-model="searchQuery"
             type="search"
             class="inbox-search-input"
-            placeholder="Cari kode tiket, judul, aktor, atau catatan…"
+            placeholder="Cari kode tiket, judul, aktor, atau catatan..."
             @input="onSearchInput"
           />
         </div>
@@ -85,6 +91,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { Bell, RefreshCw, Trash2, Search } from 'lucide-vue-next';
 import api from '@/services/api';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
@@ -256,8 +263,8 @@ onUnmounted(() => {
 .inbox-count-pill {
   font-size: 0.74rem;
   font-weight: 700;
-  padding: 0.16rem 0.6rem;
-  border-radius: 999px;
+  padding: 0.16rem 0.55rem;
+  border-radius: 4px;
   background: var(--color-info-bg);
   color: var(--color-info);
   border: 1px solid var(--color-info-border);
@@ -265,7 +272,7 @@ onUnmounted(() => {
 .inbox-subtitle {
   font-size: 0.78rem;
   color: var(--text-secondary);
-  margin-top: 0.3rem;
+  margin-top: 0.35rem;
 }
 .inbox-header-actions {
   display: flex;
@@ -274,24 +281,35 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 .btn-hapus-semua {
-  padding: 0.42rem 0.85rem;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.36rem 0.75rem;
+  border-radius: var(--radius-sm, 4px);
   border: 1px solid var(--color-error-border);
   background: var(--color-error-bg);
   color: var(--color-error);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  font-family: inherit;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
 }
 .btn-hapus-semua:hover:not(:disabled) {
-  background: #fee2e2;
-  color: #991b1b;
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+.btn-hapus-semua:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .btn-hapus-semua:disabled {
   opacity: 0.55;
   cursor: wait;
 }
+.spin-anim { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .inbox-toolbar {
   display: flex;
@@ -309,12 +327,13 @@ onUnmounted(() => {
 }
 .filter-tab {
   padding: 0.35rem 0.75rem;
-  border-radius: 7px;
+  border-radius: var(--radius-sm, 4px);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
   font-size: 0.78rem;
   font-weight: 600;
+  font-family: inherit;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -325,17 +344,27 @@ onUnmounted(() => {
   font-weight: 700;
 }
 .inbox-search-wrap {
+  position: relative;
   flex: 1;
   max-width: 340px;
   min-width: 210px;
 }
+.inbox-search-icon {
+  position: absolute;
+  left: 0.72rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
 .inbox-search-input {
   width: 100%;
-  padding: 0.42rem 0.75rem;
-  border-radius: 8px;
+  padding: 0.42rem 0.75rem 0.42rem 2.15rem;
+  border-radius: var(--radius-sm, 4px);
   border: 1px solid var(--border-input);
   background: var(--bg-input);
   color: var(--text-primary);
+  font-family: inherit;
   font-size: 0.8rem;
 }
 .inbox-search-input:focus {

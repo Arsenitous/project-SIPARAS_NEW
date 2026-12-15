@@ -7,26 +7,62 @@
         <h1 class="page-title">Meja Kerja Approval KD</h1>
         <p class="page-subtitle">Persetujuan final seluruh pengajuan tiket sarpras YGPKB.</p>
       </div>
-      <button class="btn btn-outline" @click="loadTickets" :disabled="isLoading">
-        <span v-if="!isLoading" style="font-size:1rem; margin-right:0.25rem;">↺</span>
+      <button class="btn btn-outline btn-sm" @click="loadTickets" :disabled="isLoading">
         <span v-if="isLoading" class="spinner-sm"></span>
-        {{ isLoading ? 'Memuat...' : 'Segarkan' }}
+        <RefreshCw v-else :size="14" :stroke-width="1.75" />
+        <span>{{ isLoading ? 'Memuat...' : 'Segarkan' }}</span>
       </button>
     </div>
 
     <!-- ── Stats ── -->
     <div class="kd-stats">
-      <div class="kd-stat-card">
-        <span class="kd-stat-num">{{ tickets.length }}</span>
-        <span class="kd-stat-label">Menunggu Keputusan</span>
-      </div>
-      <div class="kd-stat-card kd-stat-urgent">
-        <span class="kd-stat-num">{{ urgentCount }}</span>
-        <span class="kd-stat-label">Tinggi / Darurat</span>
-      </div>
+      <button
+        type="button"
+        class="kd-stat-card kd-stat-navy"
+        :class="{ 'is-active': filterUrgency === '' }"
+        @click="filterUrgency = ''; currentPage = 1"
+        title="Tampilkan seluruh pengajuan menunggu keputusan"
+      >
+        <div class="kd-stat-top">
+          <div class="kd-stat-title-wrap">
+            <span class="kd-stat-dot dot-navy"></span>
+            <span class="kd-stat-label">Menunggu Keputusan</span>
+          </div>
+          <span class="icon-tint-box icon-tint--navy">
+            <Inbox :size="15" :stroke-width="1.75" />
+          </span>
+        </div>
+        <span class="kd-stat-num tabular-nums">{{ tickets.length }}</span>
+      </button>
+      <button
+        type="button"
+        class="kd-stat-card kd-stat-urgent"
+        :class="{ 'is-active': filterUrgency === 'tinggi_darurat' }"
+        @click="filterUrgency = filterUrgency === 'tinggi_darurat' ? '' : 'tinggi_darurat'; currentPage = 1"
+        title="Filter tiket prioritas tinggi / darurat"
+      >
+        <div class="kd-stat-top">
+          <div class="kd-stat-title-wrap">
+            <span class="kd-stat-dot dot-red"></span>
+            <span class="kd-stat-label">Tinggi / Darurat</span>
+          </div>
+          <span class="icon-tint-box icon-tint--danger">
+            <AlertTriangle :size="15" :stroke-width="1.75" />
+          </span>
+        </div>
+        <span class="kd-stat-num tabular-nums">{{ urgentCount }}</span>
+      </button>
       <div class="kd-stat-card kd-stat-requester">
-        <span class="kd-stat-num">{{ uniqueRequestersCount }}</span>
-        <span class="kd-stat-label">Pemohon Menunggu</span>
+        <div class="kd-stat-top">
+          <div class="kd-stat-title-wrap">
+            <span class="kd-stat-dot dot-teal"></span>
+            <span class="kd-stat-label">Pemohon Menunggu</span>
+          </div>
+          <span class="icon-tint-box icon-tint--info">
+            <Users :size="15" :stroke-width="1.75" />
+          </span>
+        </div>
+        <span class="kd-stat-num tabular-nums">{{ uniqueRequestersCount }}</span>
       </div>
     </div>
 
@@ -36,9 +72,11 @@
       <!-- Card Header -->
       <div class="kd-card-header">
         <div class="kd-card-title">
-          <span class="kd-card-icon">⚖️</span>
+          <span class="icon-tint-box icon-tint--navy" style="width:26px;height:26px;">
+            <Scale :size="14" :stroke-width="1.75" />
+          </span>
           <span>Menunggu Persetujuan Anda</span>
-          <span v-if="tickets.length" class="badge badge-warning">{{ tickets.length }}</span>
+          <span v-if="tickets.length" class="badge badge-warning tabular-nums">{{ tickets.length }}</span>
         </div>
         <!-- Filter & Search toolbar -->
         <div class="kd-filter-bar">
@@ -67,7 +105,7 @@
             no-data-text="Urgensi tidak ditemukan"
           />
           <div class="kd-search-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="kd-search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <Search :size="15" :stroke-width="1.75" class="kd-search-icon" />
             <input v-model="search" type="text" placeholder="Cari judul / unit / pemohon / ID..." class="kd-search-input" />
           </div>
         </div>
@@ -81,7 +119,9 @@
 
       <!-- Empty State -->
       <div v-else-if="filteredTickets.length === 0" class="kd-empty">
-        <div class="kd-empty-icon">🎉</div>
+        <div class="icon-tint-box icon-tint--success kd-empty-icon">
+          <CheckCircle2 :size="26" :stroke-width="1.75" />
+        </div>
         <h3 class="kd-empty-title">Meja Kerja Bersih!</h3>
         <p class="kd-empty-text">
           {{ search ? 'Tidak ada tiket yang cocok dengan pencarian.' : 'Semua pengajuan telah diproses. Tidak ada yang menunggu keputusan Anda.' }}
@@ -96,43 +136,60 @@
               <th class="sortable" @click="toggleSort('id')" title="Urutkan ID">
                 ID Tiket
                 <span class="sort-icon" :class="{ active: sortBy === 'id' }">
-                  {{ sortBy === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'id' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'id' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('procedure_type')" title="Urutkan Prosedur">
                 Prosedur
                 <span class="sort-icon" :class="{ active: sortBy === 'procedure_type' }">
-                  {{ sortBy === 'procedure_type' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'procedure_type' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'procedure_type' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('unit')" title="Urutkan Unit A-Z">
                 Unit
                 <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
-                  {{ sortBy === 'unit' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'unit' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'unit' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('title')" title="Urutkan Judul A-Z / Z-A">
                 Judul Pengajuan
                 <span class="sort-icon" :class="{ active: sortBy === 'title' }">
-                  {{ sortBy === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'title' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'title' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('user')" title="Urutkan Pemohon A-Z / Z-A">
                 Pemohon
                 <span class="sort-icon" :class="{ active: sortBy === 'user' }">
-                  {{ sortBy === 'user' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'user' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'user' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" style="text-align:center;" @click="toggleSort('urgency_level')" title="Urutkan Urgensi">
                 Urgensi
                 <span class="sort-icon" :class="{ active: sortBy === 'urgency_level' }">
-                  {{ sortBy === 'urgency_level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'urgency_level' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'urgency_level' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" style="text-align:center;" @click="toggleSort('slo_deadline')" title="Urutkan Deadline SLO">
-                ⏱️ SLO
+                <span style="display:inline-flex;align-items:center;gap:4px;">
+                  <Clock :size="13" :stroke-width="1.75" />
+                  <span>SLO</span>
+                </span>
                 <span class="sort-icon" :class="{ active: sortBy === 'slo_deadline' }">
-                  {{ sortBy === 'slo_deadline' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'slo_deadline' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'slo_deadline' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th style="text-align:center;">Aksi</th>
@@ -145,7 +202,7 @@
               class="kd-row"
             >
               <td>
-                <span class="kd-ticket-id">#{{ String(ticket.id).padStart(4, '0') }}</span>
+                <span class="kd-ticket-id tabular-nums">#{{ String(ticket.id).padStart(4, '0') }}</span>
               </td>
               <td>
                 <span :class="['badge', procedureBadge(ticket.procedure_type)]">
@@ -156,7 +213,7 @@
               <td class="kd-title">{{ ticket.title }}</td>
               <td class="kd-requester">
                 <div style="display:flex;align-items:center;gap:0.45rem;">
-                  <span style="font-size:0.95rem;color:var(--text-muted);">👤</span>
+                  <User :size="14" :stroke-width="1.75" style="color:var(--text-muted);flex-shrink:0;" />
                   <span style="font-weight:600;color:var(--text-primary);">{{ ticket.user?.name || '—' }}</span>
                 </div>
               </td>
@@ -166,7 +223,7 @@
                 </span>
               </td>
               <td style="text-align:center;">
-                <span :class="['slo-chip', getSloMeta(ticket).chipClass]">
+                <span :class="['slo-chip', 'tabular-nums', getSloMeta(ticket).chipClass]">
                   {{ getSloMeta(ticket).label }}
                 </span>
               </td>
@@ -203,9 +260,15 @@
               />
             </div>
             <div v-if="totalPages > 1" class="page-nav">
-              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">‹ Sebelumnya</button>
-              <span class="page-indicator">{{ currentPage }} / {{ totalPages }}</span>
-              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === totalPages" @click="currentPage++">Berikutnya ›</button>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">
+                <ChevronLeft :size="13" :stroke-width="1.75" />
+                <span>Sebelumnya</span>
+              </button>
+              <span class="page-indicator tabular-nums">{{ currentPage }} / {{ totalPages }}</span>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === totalPages" @click="currentPage++">
+                <span>Berikutnya</span>
+                <ChevronRight :size="13" :stroke-width="1.75" />
+              </button>
             </div>
           </div>
         </div>
@@ -218,6 +281,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  RefreshCw, Inbox, AlertTriangle, Users, Scale, CheckCircle2,
+  Search, User, Clock, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight,
+} from 'lucide-vue-next';
 import { useTicketStore } from '@/stores/ticket';
 import { computeSloMeta } from '@/utils/sloFormat';
 import SearchableSelect from '@/components/SearchableSelect.vue';
@@ -232,9 +299,9 @@ const procedureFilterOptions = [
 ];
 const urgencyFilterOptions = [
   { value: '', label: 'Semua Urgensi' },
-  { value: 'rendah', label: '🟢 Rendah', keywords: 'rendah hijau' },
-  { value: 'sedang', label: '🟡 Sedang', keywords: 'sedang kuning' },
-  { value: 'tinggi_darurat', label: '🔴 Darurat', keywords: 'tinggi darurat merah' },
+  { value: 'rendah', label: 'Rendah', keywords: 'rendah' },
+  { value: 'sedang', label: 'Sedang', keywords: 'sedang' },
+  { value: 'tinggi_darurat', label: 'Darurat', keywords: 'tinggi darurat' },
 ];
 const perPageSelectOptions = [10, 25, 50, 100].map((v) => ({ value: v, label: String(v) }));
 
@@ -361,28 +428,57 @@ onMounted(() => loadTickets());
 /* ── Stats ── */
 .kd-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
 .kd-stat-card {
+  --kd-accent: var(--color-primary);
+  --kd-ring: rgba(26, 58, 107, 0.14);
+  --kd-bg-tint: rgba(26, 58, 107, 0.03);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 1.125rem 1.25rem;
+  padding: 0.9rem 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  border-left: 4px solid var(--color-primary);
+  gap: 0.45rem;
   box-shadow: var(--shadow-sm);
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
 }
-.kd-stat-card.kd-stat-urgent    { border-left-color: var(--color-error, #e53e3e); }
-.kd-stat-card.kd-stat-cost      { border-left-color: #d97706; }
-.kd-stat-card.kd-stat-requester { border-left-color: #0d9488; }
+button.kd-stat-card { cursor: pointer; }
+:global(.dark) .kd-stat-navy { --kd-accent: var(--color-info); --kd-ring: rgba(96, 165, 250, 0.22); --kd-bg-tint: rgba(59, 130, 246, 0.09); }
+.kd-stat-card.kd-stat-urgent    { --kd-accent: var(--color-error); --kd-ring: rgba(220, 38, 38, 0.14); --kd-bg-tint: rgba(220, 38, 38, 0.035); }
+.kd-stat-card.kd-stat-requester { --kd-accent: var(--color-info);  --kd-ring: rgba(37, 99, 235, 0.14);  --kd-bg-tint: rgba(37, 99, 235, 0.035); }
 
-.kd-stat-num { font-size: 2rem; font-weight: 800; color: var(--text-primary); line-height: 1; }
+.kd-stat-card:hover,
+.kd-stat-card:focus-visible,
+.kd-stat-card.is-active {
+  outline: none;
+  border-color: var(--kd-accent);
+  box-shadow: 0 0 0 2px var(--kd-ring), var(--shadow-sm);
+}
+.kd-stat-card.is-active { background: var(--kd-bg-tint); }
+button.kd-stat-card:active { transform: scale(0.99); }
+
+.kd-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.kd-stat-title-wrap { display: flex; align-items: center; gap: 0.4rem; }
+.kd-stat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot-navy { background: var(--color-primary); }
+:global(.dark) .dot-navy { background: var(--color-info); }
+.dot-red  { background: var(--color-error); }
+.dot-teal { background: var(--color-info); }
+
+.kd-stat-num { font-size: 1.65rem; font-weight: 700; color: var(--text-primary); line-height: 1.1; }
 .kd-stat-num-sm { font-size: 1.35rem; }
-.kd-stat-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+.kd-stat-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* ── Card Header ── */
 .kd-card-header {
@@ -392,7 +488,7 @@ onMounted(() => loadTickets());
   gap: 1rem;
   padding: 1.125rem 1.5rem;
   border-bottom: 1px solid var(--border-color);
-  background: var(--bg-page);
+  background: var(--bg-surface-subtle, var(--bg-page));
   flex-wrap: wrap;
 }
 .kd-card-title { display: flex; align-items: center; gap: 0.625rem; font-size: 1rem; font-weight: 700; color: var(--text-primary); }
@@ -421,7 +517,7 @@ onMounted(() => loadTickets());
 
 /* ── Empty ── */
 .kd-empty { padding: 4rem 2rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
-.kd-empty-icon { font-size: 3.5rem; line-height: 1; margin-bottom: 0.5rem; }
+.kd-empty-icon { width: 52px; height: 52px; border-radius: 6px; margin-bottom: 0.25rem; }
 .kd-spinner { width: 40px; height: 40px; border: 3px solid var(--border-color); border-top-color: var(--color-primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
 .kd-empty-title { font-size: 1.125rem; font-weight: 700; color: var(--text-primary); margin: 0; }
 .kd-empty-text { font-size: 0.9rem; color: var(--text-muted); margin: 0; max-width: 360px; }
@@ -435,8 +531,9 @@ onMounted(() => loadTickets());
 .kd-table-wrap .data-table thead th:last-child,
 .kd-table-wrap .data-table td:last-child { padding-right: 1rem; }
 .kd-row { transition: background 0.12s; }
-.kd-row:hover td { background: var(--bg-page) !important; }
-.kd-ticket-id { font-family: monospace; font-weight: 700; font-size: 0.875rem; color: var(--color-primary); }
+.kd-row:hover td { background: var(--bg-surface-subtle, var(--bg-page)) !important; }
+.kd-ticket-id { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.875rem; color: var(--color-primary); }
+:global(.dark) .kd-ticket-id { color: var(--color-info); }
 .kd-unit { font-size: 0.875rem; color: var(--text-secondary); }
 .kd-title { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kd-cost { font-weight: 700; font-size: 0.875rem; color: var(--text-primary); }
@@ -467,14 +564,16 @@ onMounted(() => loadTickets());
 
 /* ── SLO Chip ── */
 .slo-chip {
-  display: inline-block; padding: 2px 9px; border-radius: 20px;
-  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+  border: 1px solid transparent;
 }
-.slo-ok       { background: #dcfce7; color: #15803d; }
-.slo-breached { background: #fee2e2; color: #991b1b; }
-.slo-revision { background: #ede9fe; color: #6d28d9; }
-.slo-met      { background: #dbeafe; color: #1e40af; }
-.slo-none     { background: #f1f5f9; color: #94a3b8; }
+.slo-ok       { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-border); }
+.slo-breached { background: var(--color-error-bg);   color: var(--color-error);   border-color: var(--color-error-border); }
+.slo-revision { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+.slo-met      { background: var(--color-info-bg);    color: var(--color-info);    border-color: var(--color-info-border); }
+.slo-none     { background: var(--bg-surface-subtle); color: var(--text-muted); border-color: var(--border-color); }
+:global(.dark) .slo-revision { background: rgba(167, 139, 250, 0.14); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.28); }
 
 @media (max-width: 640px) {
   .kd-stats {

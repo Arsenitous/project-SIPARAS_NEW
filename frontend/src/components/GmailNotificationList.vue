@@ -136,10 +136,10 @@ const formatTime = (iso) => {
   background: rgba(37, 99, 235, 0.05);
 }
 .gmail-row--seen {
-  background: var(--bg-page);
+  background: var(--bg-surface-subtle, var(--bg-page));
 }
 .gmail-row--seen:hover {
-  background: rgba(148, 163, 184, 0.12);
+  background: var(--bg-hover, rgba(148, 163, 184, 0.12));
 }
 
 /* Actor column */
@@ -200,7 +200,8 @@ const formatTime = (iso) => {
 .gmail-ticket-code {
   font-size: 0.72rem;
   font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--bg-page);
@@ -223,26 +224,27 @@ const formatTime = (iso) => {
   font-size: 0.7rem;
   font-weight: 700;
   padding: 1px 7px;
-  border-radius: 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.chip-info    { background: #dbeafe; color: #1e40af; }
-.chip-success { background: #dcfce7; color: #15803d; }
-.chip-danger  { background: #fee2e2; color: #b91c1c; }
+.chip-info    { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
+.chip-success { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-border); }
+.chip-danger  { background: var(--color-error-bg); color: var(--color-error); border-color: var(--color-error-border); }
 
 .gmail-slo-tag {
   font-size: 0.69rem;
   font-weight: 700;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: 4px;
   border: 1px solid var(--border-color);
   white-space: nowrap;
   flex-shrink: 0;
 }
-.slo-info    { color: #1e40af; background: rgba(37, 99, 235, 0.08); }
-.slo-success { color: #15803d; background: rgba(22, 163, 74, 0.08); }
-.slo-danger  { color: #b91c1c; background: rgba(220, 38, 38, 0.1); border-color: #fecaca; }
+.slo-info    { color: var(--color-info); background: var(--color-info-bg); border-color: var(--color-info-border); }
+.slo-success { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
+.slo-danger  { color: var(--color-error); background: var(--color-error-bg); border-color: var(--color-error-border); }
 
 .gmail-notes-line {
   font-size: 0.75rem;
@@ -282,8 +284,9 @@ const formatTime = (iso) => {
   white-space: nowrap;
 }
 .gmail-delete-btn:hover:not(:disabled) {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
+  color: var(--color-error);
 }
 .gmail-delete-btn:disabled {
   opacity: 0.55;

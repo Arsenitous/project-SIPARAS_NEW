@@ -16,7 +16,7 @@
           :disabled="disabled"
           @click="setMode(false)"
         >
-          <span>🏢</span>
+          <Building2 :size="14" :stroke-width="1.75" />
           <span>Ruangan Terdaftar</span>
         </button>
         <button
@@ -26,8 +26,8 @@
           :disabled="disabled"
           @click="setMode(true)"
         >
-          <span>📍</span>
-          <span>Di Luar Terdaftar (Lain-lain)</span>
+          <MapPin :size="14" :stroke-width="1.75" />
+          <span>Lokasi Lain-lain</span>
         </button>
       </div>
 
@@ -36,15 +36,14 @@
         class="rsf-mode-note"
         :class="isCustomLocation ? 'rsf-note--custom' : 'rsf-note--registered'"
       >
-        <span class="rsf-note-icon">{{ isCustomLocation ? '✏️' : 'ℹ️' }}</span>
+        <Pencil v-if="isCustomLocation" :size="14" :stroke-width="1.75" class="rsf-note-icon" />
+        <Info v-else :size="14" :stroke-width="1.75" class="rsf-note-icon" />
         <div class="rsf-note-text">
           <template v-if="!isCustomLocation">
-            <strong>Ruangan Terdaftar:</strong>
-            Memilih ruangan atau area luar/selasar resmi dari Master Data unit kerja ini. Jika belum ada di daftar, pilih <em>Di Luar Terdaftar (Lain-lain)</em>.
+            Pilih ruangan atau area dari Master Data unit kerja ini.
           </template>
           <template v-else>
-            <strong>Di Luar Terdaftar (Lain-lain):</strong>
-            Digunakan untuk titik lokasi di luar daftar Master Ruangan (misalnya area baru, halaman luar, atau pos sementara). Ketikkan nama lokasi secara jelas.
+            Ketikkan nama lokasi di luar Master Ruangan secara jelas.
           </template>
         </div>
       </div>
@@ -71,12 +70,7 @@
           @update:modelValue="onSelectRoom"
         >
           <template #prefix>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;">
-              <path d="M3 21h18" />
-              <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16" />
-              <path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4" />
-              <path d="M9 7h1m4 0h1M9 11h1m4 0h1" />
-            </svg>
+            <DoorOpen :size="15" :stroke-width="1.75" />
           </template>
         </SearchableSelect>
 
@@ -85,7 +79,9 @@
             class="rsf-cat-chip"
             :class="selectedRoom.area_category === 'area_luar' ? 'is-outdoor' : 'is-indoor'"
           >
-            {{ selectedRoom.area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan' }}
+            <Trees v-if="selectedRoom.area_category === 'area_luar'" :size="12" :stroke-width="1.75" />
+            <Building2 v-else :size="12" :stroke-width="1.75" />
+            <span>{{ selectedRoom.area_category === 'area_luar' ? 'Area Luar' : 'Ruangan' }}</span>
           </span>
           <span v-if="selectedRoom.floor_level" class="rsf-floor-chip">
             {{ selectedRoom.floor_level }}
@@ -109,10 +105,7 @@
           }"
         >
           <span class="rsf-icon rsf-icon--custom" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
+            <MapPin :size="15" :stroke-width="1.75" />
           </span>
           <input
             type="text"
@@ -136,6 +129,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { Building2, MapPin, Pencil, Info, DoorOpen, Trees } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import api from '@/services/api';
 
@@ -193,7 +187,7 @@ watch(
 const groupedRooms = computed(() => {
   const groups = {};
   for (const r of rooms.value) {
-    const catLabel = r.area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan';
+    const catLabel = r.area_category === 'area_luar' ? 'Area Luar / Selasar' : 'Ruangan';
     if (!groups[catLabel]) groups[catLabel] = [];
     groups[catLabel].push(r);
   }
@@ -277,45 +271,45 @@ const onCustomInput = (val) => {
 .rsf-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.875rem;
-  background: var(--bg-page, #f8fafc);
+  gap: 0.55rem;
+  padding: 0.75rem;
+  background: var(--bg-surface-subtle);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg, 6px);
 }
 .rsf-panel--compact {
-  padding: 0.65rem 0.75rem;
-  gap: 0.5rem;
-  border-radius: var(--radius-md, 10px);
+  padding: 0.6rem 0.7rem;
+  gap: 0.45rem;
+  border-radius: var(--radius-md, 5px);
 }
 
-/* Segmented Tabs gaya Rekanan PO */
+/* Segmented Tabs */
 .rsf-modes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 .rsf-mode-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.48rem 0.75rem;
-  border-radius: var(--radius-md, 8px);
-  border: 1.5px solid var(--border-color);
+  gap: 0.375rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .rsf-modes--compact .rsf-mode-btn {
-  padding: 0.38rem 0.55rem;
+  padding: 0.34rem 0.5rem;
   font-size: 0.74rem;
 }
 .rsf-mode-btn:hover:not(:disabled):not(.active) {
@@ -326,8 +320,7 @@ const onCustomInput = (val) => {
   border-color: var(--color-primary, #1a3a6b);
   background: var(--color-primary, #1a3a6b);
   color: #fff;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgba(26, 58, 107, 0.18);
+  font-weight: 600;
 }
 .rsf-mode-btn:disabled {
   opacity: 0.55;
@@ -483,26 +476,29 @@ const onCustomInput = (val) => {
   gap: 0.4rem;
 }
 .rsf-cat-chip {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
 }
 .rsf-cat-chip.is-indoor {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: var(--color-info-bg);
+  color: var(--color-info);
+  border: 1px solid var(--color-info-border);
 }
 .rsf-cat-chip.is-outdoor {
-  background: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 .rsf-floor-chip {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px 7px;
+  border-radius: 4px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);

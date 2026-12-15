@@ -49,7 +49,7 @@
         title="Hapus & ketik ulang"
         @mousedown.prevent="clearSelection"
       >
-        ✕
+        <X :size="12" :stroke-width="2" />
       </button>
 
       <button
@@ -60,14 +60,13 @@
         aria-label="Buka daftar pilihan"
         @mousedown.prevent="toggleDropdown"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <ChevronDown :size="14" :stroke-width="1.75" />
       </button>
     </div>
 
     <p v-if="showErrorMessage && errorMessage" class="ss-error-msg" role="alert">
-      ⚠️ {{ errorMessage }}
+      <AlertTriangle :size="13" :stroke-width="1.75" />
+      <span>{{ errorMessage }}</span>
     </p>
 
     <teleport to="body">
@@ -81,7 +80,7 @@
         @mousedown="onMenuMouseDown"
       >
         <div v-if="filteredOptions.length === 0" class="ss-empty-state">
-          <span class="ss-empty-icon">❌</span>
+          <AlertCircle :size="15" :stroke-width="1.75" class="ss-empty-icon" />
           <div class="ss-empty-copy">
             <strong>Data "{{ activeQueryTrimmed }}" tidak ditemukan</strong>
             <span>Ketik kata kunci lain yang valid dari daftar.</span>
@@ -109,7 +108,7 @@
               @mousedown.prevent="selectOption(item.option)"
             >
               <span class="ss-option-label">{{ item.option.label }}</span>
-              <span v-if="isOptionSelected(item.option)" class="ss-option-check">✓</span>
+              <Check v-if="isOptionSelected(item.option)" :size="14" :stroke-width="2" class="ss-option-check" />
             </button>
           </template>
         </template>
@@ -120,6 +119,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, useSlots, onMounted, onUnmounted } from 'vue';
+import { X, ChevronDown, AlertTriangle, AlertCircle, Check } from 'lucide-vue-next';
 
 const props = defineProps({
   modelValue: { type: [String, Number, Boolean], default: '' },
@@ -629,38 +629,38 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.35rem;
   width: 100%;
-  min-height: 40px;
-  padding: 0 0.55rem 0 0.75rem;
+  min-height: 38px;
+  padding: 0 0.5rem 0 0.7rem;
   background: var(--bg-input, #ffffff);
-  border: 1.5px solid var(--border-input, #cbd5e1);
-  border-radius: var(--radius-md, 10px);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  border: 1px solid var(--border-input, #cbd5e1);
+  border-radius: var(--radius-sm, 4px);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
   cursor: text;
 }
 
 .ss--sm .ss-control {
-  min-height: 36px;
-  padding: 0 0.45rem 0 0.65rem;
-  border-radius: 8px;
+  min-height: 34px;
+  padding: 0 0.45rem 0 0.6rem;
+  border-radius: var(--radius-sm, 4px);
 }
 
 .ss--xs .ss-control {
-  min-height: 32px;
-  padding: 0 0.35rem 0 0.55rem;
-  border-radius: var(--radius-sm, 6px);
+  min-height: 30px;
+  padding: 0 0.35rem 0 0.5rem;
+  border-radius: var(--radius-sm, 4px);
 }
 
 .ss--table .ss-control {
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 0.35rem 0 0.5rem;
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm, 4px);
   border-width: 1px;
 }
 
 .ss--compact .ss-control {
-  min-height: 30px;
-  padding: 0 0.3rem 0 0.5rem;
-  border-radius: var(--radius-sm, 6px);
+  min-height: 28px;
+  padding: 0 0.3rem 0 0.45rem;
+  border-radius: var(--radius-sm, 4px);
 }
 
 .ss-wrapper.is-open .ss-control,
@@ -739,16 +739,14 @@ onUnmounted(() => {
   width: 18px;
   height: 18px;
   border: none;
-  border-radius: 50%;
-  background: rgba(100, 116, 139, 0.14);
+  border-radius: 4px;
+  background: rgba(100, 116, 139, 0.12);
   color: var(--text-secondary, #475569);
-  font-size: 0.65rem;
-  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .ss-clear-btn:hover {
@@ -786,6 +784,9 @@ onUnmounted(() => {
 }
 
 .ss-error-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin: 0.28rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
@@ -799,11 +800,11 @@ onUnmounted(() => {
   position: fixed;
   z-index: 10500;
   background: var(--bg-card, #ffffff);
-  border: 1.5px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
   overflow-y: auto;
-  padding: 0.3rem;
+  padding: 0.25rem;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -828,8 +829,8 @@ onUnmounted(() => {
   font-size: 0.85rem;
   font-weight: 500;
   text-align: left;
-  padding: 0.48rem 0.65rem;
-  border-radius: 7px;
+  padding: 0.42rem 0.6rem;
+  border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -903,8 +904,8 @@ onUnmounted(() => {
 }
 
 .dark .ss-menu {
-  background: var(--bg-card, #161b22);
-  border-color: var(--border-color, #30363d);
+  background: var(--bg-card, #18191c);
+  border-color: var(--border-color, #2a303c);
 }
 
 .dark .ss-option.is-selected {

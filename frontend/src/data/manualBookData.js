@@ -33,7 +33,7 @@ export const MANUAL_GOALS = [
     goal: 'Memastikan setiap kebutuhan perbaikan, pengadaan, pemindahan, pemutihan, maupun servis berkala tercatat rapi, dicek sesuai jalur yang benar, dan diputuskan tepat waktu oleh pimpinan.',
     highlights: [
       'Pengajuan terdokumentasi lengkap dengan foto kondisi awal & rincian barang.',
-      'Waktu pemeriksaan terukur per tahap lewat target SLO (tangan ke tangan).',
+      'Waktu pemeriksaan terukur per perpindahan tahapan lewat target SLO.',
       'Berakhir saat tiket disetujui KD Sarpras (siap dikerjakan).',
     ],
   },
@@ -56,7 +56,7 @@ export const MANUAL_GOALS = [
 export const TICKETING_POV_FLOWS = [
   {
     id: 'pov-kepsek',
-    icon: '🏫',
+    iconKey: 'school',
     title: 'POV 1 — Kepala Sekolah / PIC ITBSS',
     roles: ['kepsek'],
     badge: 'Jalur Sekolah (Via ASP)',
@@ -74,7 +74,7 @@ export const TICKETING_POV_FLOWS = [
   },
   {
     id: 'pov-dept',
-    icon: '🏛️',
+    iconKey: 'building',
     title: 'POV 2 — Departemen YGPKB (Kantor Pusat)',
     roles: ['dept_ygpkb'],
     badge: 'Jalur Kantor Pusat (Langsung KD)',
@@ -92,7 +92,7 @@ export const TICKETING_POV_FLOWS = [
   },
   {
     id: 'pov-asp',
-    icon: '🛡️',
+    iconKey: 'shield',
     title: 'POV 3 — ASP Wilayah (Pengawas Lapangan)',
     roles: ['asp_wilayah'],
     badge: 'Review Tiket Sekolah & Temuan',
@@ -109,7 +109,7 @@ export const TICKETING_POV_FLOWS = [
   },
   {
     id: 'pov-kd',
-    icon: '👔',
+    iconKey: 'briefcase',
     title: 'POV 4 — Kepala Divisi Sarpras (KD Sarpras)',
     roles: ['kd_sarpras'],
     badge: 'Penyetuju Utama & Direct KD',
@@ -126,7 +126,7 @@ export const TICKETING_POV_FLOWS = [
   },
   {
     id: 'pov-admin',
-    icon: '⚙️',
+    iconKey: 'settings',
     title: 'POV 5 — Admin Sarpras',
     roles: ['admin_sarpras', 'superadmin'],
     badge: 'Pengelola Operasional & Preventif',
@@ -143,7 +143,7 @@ export const TICKETING_POV_FLOWS = [
   },
   {
     id: 'pov-exec',
-    icon: '📊',
+    iconKey: 'chart',
     title: 'POV 6 — Pimpinan Eksekutif (Koordinator SKI & Utama)',
     roles: ['koordinator_ski', 'koordinator_utama'],
     badge: 'Pemantauan & Evaluasi Eksekutif',
@@ -165,28 +165,28 @@ export const ROUTING_SUMMARY = [
     code: 'Jalur 1',
     title: 'Unit Sekolah & ITBSS',
     who: 'Kepala Sekolah / PIC ITBSS',
-    path: 'Ajukan Tiket ➔ Review ASP Wilayah ➔ Approval KD Sarpras',
+    path: 'Ajukan Tiket → Tinjauan ASP Wilayah → Persetujuan KD Sarpras',
     note: 'Dicek kondisi fisiknya dulu oleh ASP Wilayah sebelum ke KD Sarpras.',
   },
   {
     code: 'Jalur 2',
     title: 'Departemen Kantor Pusat',
     who: 'Akun Departemen YGPKB',
-    path: 'Ajukan Tiket ➔ Langsung Approval KD Sarpras',
+    path: 'Ajukan Tiket → Langsung Persetujuan KD Sarpras',
     note: 'Tanpa ASP Wilayah; tiap akun hanya melihat tiket pengajuannya sendiri.',
   },
   {
     code: 'Jalur 3',
     title: 'Temuan Lapangan ASP',
     who: 'ASP Wilayah',
-    path: 'ASP Ajukan Temuan ➔ Langsung Approval KD Sarpras',
-    note: 'Temuan dari patroli lapangan tidak perlu direviu ulang oleh ASP sendiri.',
+    path: 'ASP Ajukan Temuan → Langsung Persetujuan KD Sarpras',
+    note: 'Temuan dari patroli lapangan tidak perlu ditinjau ulang oleh ASP sendiri.',
   },
   {
     code: 'Jalur 4',
     title: 'Direct KD (Inisiatif Pimpinan)',
     who: 'KD Sarpras',
-    path: 'KD Buat Tiket ➔ Langsung Disetujui & Siap Dikerjakan',
+    path: 'KD Buat Tiket → Langsung Disetujui & Siap Dikerjakan',
     note: 'Langsung masuk ke tahap tindak lanjut pengerjaan Bagian 2.',
   },
 ];
@@ -215,7 +215,7 @@ export const SLO_DEFAULT_TARGETS = [
 export const CATEGORY_COMPARISON_TABLE = [
   {
     key: 'perbaikan',
-    icon: '🔧',
+    iconKey: 'wrench',
     name: 'Perbaikan',
     origin: 'Menu Buat Tiket',
     inputFocus: 'Pilih objek (Fasilitas Ruangan atau Barang Inventaris), uraikan kerusakan, & unggah foto awal.',
@@ -224,7 +224,7 @@ export const CATEGORY_COMPARISON_TABLE = [
   },
   {
     key: 'pengadaan',
-    icon: '🛒',
+    iconKey: 'cart',
     name: 'Pengadaan',
     origin: 'Menu Buat Tiket',
     inputFocus: 'Isi daftar rincian barang/jasa, jumlah, satuan, perkiraan harga, catatan, & foto referensi.',
@@ -233,16 +233,16 @@ export const CATEGORY_COMPARISON_TABLE = [
   },
   {
     key: 'mutasi',
-    icon: '🚚',
+    iconKey: 'truck',
     name: 'Mutasi Aset',
     origin: 'Menu Buat Tiket',
-    inputFocus: 'Tentukan Unit & Ruangan Asal ➔ Unit & Ruangan Tujuan beserta daftar aset & kode inventaris opsional.',
+    inputFocus: 'Tentukan Unit & Ruangan Asal → Unit & Ruangan Tujuan beserta daftar aset & kode inventaris opsional.',
     outputBast: 'Estimasi Rp 0; Berita Acara ditandatangani ASP penyerah, Unit penerima, & KD Sarpras.',
     special: false,
   },
   {
     key: 'pemutihan',
-    icon: '🗑️',
+    iconKey: 'trash',
     name: 'Pemutihan',
     origin: 'Menu Buat Tiket',
     inputFocus: 'Pilih tindakan aset (Dimusnahkan / Dijual + nilai sisa / Dihibahkan + penerima) & daftar barang afkir.',
@@ -251,7 +251,7 @@ export const CATEGORY_COMPARISON_TABLE = [
   },
   {
     key: 'pemeliharaan',
-    icon: '📅',
+    iconKey: 'calendar',
     name: 'Pemeliharaan (Khusus)',
     origin: 'Menu Jadwal Preventif',
     inputFocus: 'Tidak diisi dari Buat Tiket. Didaftarkan sebagai jadwal berkala (1–12 bulan), lalu diterbitkan saat mendekati/lewat jatuh tempo.',
@@ -281,7 +281,7 @@ export const PART2_STEPS_SIMPLE = [
   },
   {
     badge: 'Langkah 3',
-    title: 'Upload Scan BAST ➔ Arsip Terkunci & Masuk Laporan',
+    title: 'Upload Scan BAST → Arsip Terkunci & Masuk Laporan',
     tone: 'navy',
     summary: 'Setelah PDF BAST ditandatangani 3 pihak, unggah file scannya. Status tiket resmi terkunci permanen sebagai Arsip Scan, biaya riil tercatat final, dan data langsung siap cetak di Menu Laporan (PDF Landscape & Excel).',
   },

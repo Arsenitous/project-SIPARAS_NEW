@@ -6,34 +6,71 @@
         <h1 class="page-title">Mitra Vendor</h1>
         <p class="page-subtitle">Kelola data rekanan / vendor untuk pengadaan barang dan jasa.</p>
       </div>
-      <button v-if="canEdit" class="btn btn-primary vendor-add-btn" @click="openCreate">
-        <span style="font-size:1.1rem;margin-right:0.25rem;">+</span> Tambah Vendor
+      <button v-if="canEdit" class="btn btn-primary btn-sm vendor-add-btn" @click="openCreate">
+        <Plus :size="15" :stroke-width="1.75" />
+        <span>Tambah Vendor</span>
       </button>
     </div>
 
-    <!-- Stats -->
-    <div class="vendor-stats">
-      <div class="vstat-card">
-        <span class="vstat-icon" style="background:rgba(26,58,107,0.1);">🏭</span>
-        <div class="vstat-meta"><div class="vstat-num">{{ masterStore.vendors.length }}</div><div class="vstat-label">Total Vendor</div></div>
-      </div>
-      <div class="vstat-card">
-        <span class="vstat-icon" style="background:rgba(22,163,74,0.1);">✅</span>
-        <div class="vstat-meta"><div class="vstat-num">{{ activeCount }}</div><div class="vstat-label">Aktif</div></div>
-      </div>
-      <div class="vstat-card">
-        <span class="vstat-icon" style="background:rgba(220,38,38,0.1);">⛔</span>
-        <div class="vstat-meta"><div class="vstat-num">{{ inactiveCount }}</div><div class="vstat-label">Nonaktif</div></div>
-      </div>
+    <!-- Stats Cards (Interaktif Filter Status) -->
+    <div class="vendor-stats-strip">
+      <button
+        type="button"
+        class="vstat-cell vstat-cell--navy"
+        :class="{ 'is-active': filterStatus === '' }"
+        @click="filterStatus = ''"
+        title="Tampilkan semua vendor"
+      >
+        <div class="vstat-top">
+          <span class="vstat-dot dot-navy"></span>
+          <span class="vstat-label">Total Vendor</span>
+          <span class="icon-tint-box icon-tint--navy vstat-icon-box">
+            <Building2 :size="14" :stroke-width="1.75" />
+          </span>
+        </div>
+        <div class="vstat-num tabular-nums">{{ masterStore.vendors.length }}</div>
+      </button>
+      <button
+        type="button"
+        class="vstat-cell vstat-cell--success"
+        :class="{ 'is-active': filterStatus === '1' }"
+        @click="filterStatus = filterStatus === '1' ? '' : '1'"
+        title="Filter vendor aktif"
+      >
+        <div class="vstat-top">
+          <span class="vstat-dot dot-green"></span>
+          <span class="vstat-label">Aktif</span>
+          <span class="icon-tint-box icon-tint--success vstat-icon-box">
+            <CheckCircle2 :size="14" :stroke-width="1.75" />
+          </span>
+        </div>
+        <div class="vstat-num tabular-nums">{{ activeCount }}</div>
+      </button>
+      <button
+        type="button"
+        class="vstat-cell vstat-cell--danger"
+        :class="{ 'is-active': filterStatus === '0' }"
+        @click="filterStatus = filterStatus === '0' ? '' : '0'"
+        title="Filter vendor nonaktif"
+      >
+        <div class="vstat-top">
+          <span class="vstat-dot dot-red"></span>
+          <span class="vstat-label">Nonaktif</span>
+          <span class="icon-tint-box icon-tint--danger vstat-icon-box">
+            <Ban :size="14" :stroke-width="1.75" />
+          </span>
+        </div>
+        <div class="vstat-num tabular-nums">{{ inactiveCount }}</div>
+      </button>
     </div>
 
     <!-- Filter Bar -->
-    <div class="card vendor-filter-card" style="margin-bottom:1.25rem;">
+    <div class="card vendor-filter-card" style="margin-bottom:1rem;">
       <div class="vendor-filter-bar">
         <div class="vendor-filter-top">
           <div class="filter-search-wrap">
-            <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input v-model="search" type="text" class="form-input" style="padding-left:2.5rem;" placeholder="Cari nama vendor, spesialisasi, atau PIC..." />
+            <Search :size="15" :stroke-width="1.75" class="filter-search-icon" />
+            <input v-model="search" type="text" class="form-input" style="padding-left:2.35rem;" placeholder="Cari nama vendor, spesialisasi, atau PIC..." />
           </div>
           <button
             type="button"
@@ -41,11 +78,9 @@
             :class="{ 'is-open': showMobileFilter, 'has-active': filterStatus !== '' }"
             @click="showMobileFilter = !showMobileFilter"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-            </svg>
+            <Filter :size="14" :stroke-width="1.75" />
             <span>Filter</span>
-            <span v-if="filterStatus !== ''" class="mobile-filter-dot">1</span>
+            <span v-if="filterStatus !== ''" class="mobile-filter-dot tabular-nums">1</span>
           </button>
         </div>
         <div class="vendor-filter-secondary" :class="{ 'is-mobile-open': showMobileFilter }">
@@ -61,8 +96,9 @@
             placeholder="Semua Status"
             no-data-text="Status tidak ada"
           />
-          <button class="btn btn-outline filter-refresh-btn" @click="reset">
-            <span style="font-size:1rem;">↺</span> Refresh
+          <button class="btn btn-outline btn-sm filter-refresh-btn" @click="reset">
+            <RotateCcw :size="14" :stroke-width="1.75" />
+            <span>Atur Ulang</span>
           </button>
         </div>
       </div>
@@ -71,12 +107,12 @@
     <!-- Table (Desktop) & Card List (Mobile) -->
     <div class="card vendor-list-card">
       <div v-if="masterStore.isLoading" style="padding:3rem 0;">
-        <div class="skeleton" style="height:300px;border-radius:8px;"></div>
+        <div class="skeleton" style="height:300px;border-radius:6px;"></div>
       </div>
       <div v-else-if="filtered.length === 0" class="empty-state">
-        <div style="font-size:3rem;margin-bottom:0.75rem;">🏭</div>
+        <div class="empty-icon-wrap"><Building2 :size="30" :stroke-width="1.5" /></div>
         <p style="font-weight:700;color:var(--text-secondary);">Tidak ada vendor ditemukan</p>
-        <p style="color:var(--text-muted);font-size:0.875rem;margin-top:0.375rem;">Coba ubah kata kunci atau tambah vendor baru.</p>
+        <p style="color:var(--text-muted);font-size:0.84rem;margin-top:0.3rem;">Coba ubah kata kunci atau tambah vendor baru.</p>
       </div>
       <template v-else>
         <!-- Desktop Table -->
@@ -88,31 +124,41 @@
                 <th class="sortable" style="width:230px;" @click="toggleSort('name')" title="Urutkan Nama Vendor A-Z">
                   Nama Vendor
                   <span class="sort-icon" :class="{ active: sortBy === 'name' }">
-                    {{ sortBy === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'name' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'name' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="width:160px;" @click="toggleSort('pic_name')" title="Urutkan PIC">
                   PIC
                   <span class="sort-icon" :class="{ active: sortBy === 'pic_name' }">
-                    {{ sortBy === 'pic_name' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'pic_name' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'pic_name' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="width:150px;" @click="toggleSort('phone')" title="Urutkan Telepon">
                   Telepon
                   <span class="sort-icon" :class="{ active: sortBy === 'phone' }">
-                    {{ sortBy === 'phone' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'phone' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'phone' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="width:200px;" @click="toggleSort('specialty')" title="Urutkan Spesialisasi">
                   Spesialisasi
                   <span class="sort-icon" :class="{ active: sortBy === 'specialty' }">
-                    {{ sortBy === 'specialty' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'specialty' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'specialty' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="width:120px;" @click="toggleSort('is_active')" title="Urutkan Status">
                   Status
                   <span class="sort-icon" :class="{ active: sortBy === 'is_active' }">
-                    {{ sortBy === 'is_active' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'is_active' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'is_active' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th style="width:110px;">Aksi</th>
@@ -120,30 +166,30 @@
             </thead>
             <tbody>
               <tr v-for="(vendor, idx) in paginatedVendors" :key="vendor.id">
-                <td class="row-num">{{ pageStart + idx }}</td>
+                <td class="row-num tabular-nums">{{ pageStart + idx }}</td>
                 <td>
                   <p class="vendor-name">{{ vendor.name }}</p>
                   <p v-if="vendor.address" class="vendor-address">{{ vendor.address }}</p>
                 </td>
                 <td class="vendor-pic">{{ vendor.pic_name || '—' }}</td>
-                <td class="vendor-phone">{{ vendor.phone || '—' }}</td>
+                <td class="vendor-phone tabular-nums">{{ vendor.phone || '—' }}</td>
                 <td><span v-if="vendor.specialty" class="specialty-tag">{{ vendor.specialty }}</span><span v-else class="text-muted">—</span></td>
                 <td>
                   <span :class="['badge', vendor.is_active ? 'badge-success' : 'badge-error']">
-                    {{ vendor.is_active ? '✅ Aktif' : '⛔ Nonaktif' }}
+                    {{ vendor.is_active ? 'Aktif' : 'Nonaktif' }}
                   </span>
                 </td>
                 <td>
-                  <div style="display:flex;gap:0.375rem;">
+                  <div style="display:flex;gap:0.35rem;">
                     <button v-if="canEdit" class="action-btn action-btn-edit" @click="openEdit(vendor)" title="Edit vendor">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      <Pencil :size="14" :stroke-width="1.75" />
                     </button>
                     <button v-if="canEdit" :class="['action-btn', vendor.is_active ? 'action-btn-warning' : 'action-btn-success']" @click="handleToggle(vendor)" :title="vendor.is_active ? 'Nonaktifkan' : 'Aktifkan'">
-                      <svg v-if="vendor.is_active" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                      <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                      <XCircle v-if="vendor.is_active" :size="14" :stroke-width="1.75" />
+                      <Check v-else :size="14" :stroke-width="1.75" />
                     </button>
                     <button v-if="canDelete" class="action-btn action-btn-danger" @click="handleDelete(vendor)" title="Hapus vendor">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                      <Trash2 :size="14" :stroke-width="1.75" />
                     </button>
                   </div>
                 </td>
@@ -157,7 +203,7 @@
           <article v-for="(vendor, idx) in paginatedVendors" :key="`m-${vendor.id}`" class="vendor-mobile-card">
             <div class="vmc-head">
               <div class="vmc-title-wrap">
-                <span class="vmc-index">#{{ pageStart + idx }}</span>
+                <span class="vmc-index tabular-nums">#{{ pageStart + idx }}</span>
                 <h3 class="vmc-name">{{ vendor.name }}</h3>
               </div>
               <span :class="['badge', vendor.is_active ? 'badge-success' : 'badge-error']">
@@ -176,15 +222,19 @@
               </div>
               <div class="vmc-meta-item">
                 <span class="vmc-meta-label">Telepon</span>
-                <span class="vmc-meta-val vmc-phone">{{ vendor.phone || '—' }}</span>
+                <span class="vmc-meta-val vmc-phone tabular-nums">{{ vendor.phone || '—' }}</span>
               </div>
             </div>
 
-            <p v-if="vendor.address" class="vmc-address">📍 {{ vendor.address }}</p>
+            <p v-if="vendor.address" class="vmc-address">
+              <MapPin :size="12" :stroke-width="1.75" />
+              <span>{{ vendor.address }}</span>
+            </p>
 
             <div v-if="canEdit || canDelete" class="vmc-actions">
               <button v-if="canEdit" type="button" class="btn btn-outline btn-sm vmc-btn" @click="openEdit(vendor)">
-                ✏️ Edit
+                <Pencil :size="13" :stroke-width="1.75" />
+                <span>Edit</span>
               </button>
               <button
                 v-if="canEdit"
@@ -193,10 +243,13 @@
                 :class="vendor.is_active ? 'vmc-btn--warn' : 'vmc-btn--ok'"
                 @click="handleToggle(vendor)"
               >
-                {{ vendor.is_active ? '⏸ Nonaktifkan' : '▶ Aktifkan' }}
+                <Pause v-if="vendor.is_active" :size="13" :stroke-width="1.75" />
+                <Play v-else :size="13" :stroke-width="1.75" />
+                <span>{{ vendor.is_active ? 'Nonaktifkan' : 'Aktifkan' }}</span>
               </button>
               <button v-if="canDelete" type="button" class="btn btn-outline btn-sm vmc-btn vmc-btn--danger" @click="handleDelete(vendor)" title="Hapus vendor">
-                🗑️ Hapus
+                <Trash2 :size="13" :stroke-width="1.75" />
+                <span>Hapus</span>
               </button>
             </div>
           </article>
@@ -221,7 +274,9 @@
         <div class="modal-card-wide">
           <div class="modal-header">
             <h2>{{ isEditing ? 'Edit Vendor' : 'Tambah Vendor Baru' }}</h2>
-            <button class="modal-close-btn" @click="closeModal">✕</button>
+            <button type="button" class="modal-close-btn" @click="closeModal" aria-label="Tutup">
+              <X :size="15" :stroke-width="1.75" />
+            </button>
           </div>
 
           <form @submit.prevent="submitForm" style="display:flex;flex-direction:column;gap:1rem;">
@@ -252,12 +307,16 @@
               </div>
               <div v-if="isEditing" class="col-span-2">
                 <label class="form-label">Status</label>
-                <div style="display:flex;gap:0.75rem;margin-top:0.25rem;">
+                <div style="display:flex;gap:0.65rem;margin-top:0.25rem;">
                   <label class="radio-option" :class="{ active: form.is_active }">
-                    <input type="radio" :value="true" v-model="form.is_active" /> ✅ Aktif
+                    <input type="radio" :value="true" v-model="form.is_active" />
+                    <span class="status-dot dot-green"></span>
+                    <span>Aktif</span>
                   </label>
                   <label class="radio-option" :class="{ active: !form.is_active }">
-                    <input type="radio" :value="false" v-model="form.is_active" /> ⛔ Nonaktif
+                    <input type="radio" :value="false" v-model="form.is_active" />
+                    <span class="status-dot dot-red"></span>
+                    <span>Nonaktif</span>
                   </label>
                 </div>
               </div>
@@ -279,6 +338,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import {
+  Plus, Building2, CheckCircle2, Ban, Search, Filter, RotateCcw,
+  ArrowUp, ArrowDown, ArrowUpDown, Pencil, XCircle, Check, Trash2,
+  MapPin, Pause, Play, X,
+} from 'lucide-vue-next';
 import { useMasterStore } from '@/stores/master';
 import { useAuthStore }   from '@/stores/auth';
 import { useToast }       from '@/composables/useToast';
@@ -289,8 +353,8 @@ import SearchableSelect   from '@/components/SearchableSelect.vue';
 
 const vendorStatusFilterOptions = [
   { value: '', label: 'Semua Status' },
-  { value: '1', label: '✅ Aktif', keywords: 'aktif ya' },
-  { value: '0', label: '⛔ Nonaktif', keywords: 'nonaktif tidak' },
+  { value: '1', label: 'Aktif', keywords: 'aktif ya' },
+  { value: '0', label: 'Nonaktif', keywords: 'nonaktif tidak' },
 ];
 
 const masterStore = useMasterStore();
@@ -426,11 +490,43 @@ onMounted(() => masterStore.fetchVendors());
 </script>
 
 <style scoped>
-.vendor-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.25rem; }
-.vstat-card   { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem; box-shadow: var(--shadow-sm); }
-.vstat-icon   { width: 44px; height: 44px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0; }
-.vstat-num    { font-size: 1.5rem; font-weight: 800; color: var(--text-primary); line-height: 1; }
-.vstat-label  { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
+.vendor-stats-strip {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem; margin-bottom: 1rem;
+}
+.vstat-cell {
+  --vstat-accent: var(--color-primary);
+  --vstat-ring: rgba(26, 58, 107, 0.14);
+  --vstat-bg-tint: rgba(26, 58, 107, 0.03);
+  padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.4rem;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg, 6px); box-shadow: var(--shadow-sm);
+  cursor: pointer; text-align: left; font-family: inherit;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+.vstat-cell--success { --vstat-accent: var(--color-success); --vstat-ring: rgba(21, 128, 61, 0.14); --vstat-bg-tint: rgba(21, 128, 61, 0.035); }
+.vstat-cell--danger  { --vstat-accent: var(--color-error);   --vstat-ring: rgba(220, 38, 38, 0.14); --vstat-bg-tint: rgba(220, 38, 38, 0.035); }
+.vstat-cell:hover,
+.vstat-cell:focus-visible,
+.vstat-cell.is-active {
+  outline: none;
+  border-color: var(--vstat-accent);
+  box-shadow: 0 0 0 2px var(--vstat-ring), var(--shadow-sm);
+}
+.vstat-cell.is-active {
+  background: var(--vstat-bg-tint);
+}
+.vstat-cell:active {
+  transform: scale(0.99);
+}
+.vstat-top { display: flex; align-items: center; gap: 0.4rem; }
+.vstat-dot, .status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.dot-navy  { background: var(--color-primary, #1a3a6b); }
+.dot-green { background: #16a34a; }
+.dot-red   { background: #dc2626; }
+.vstat-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vstat-icon-box { width: 26px; height: 26px; }
+.vstat-num { font-size: 1.45rem; font-weight: 700; color: var(--text-primary); line-height: 1.15; }
 
 .vendor-filter-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .vendor-filter-top { display: contents; }
@@ -438,29 +534,31 @@ onMounted(() => masterStore.fetchVendors());
 .vendor-mobile-filter-btn { display: none; }
 .vendor-mobile-list { display: none; }
 .filter-search-wrap { position: relative; flex: 1; min-width: 200px; }
-.filter-search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
+.filter-search-icon { position: absolute; left: 0.72rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 
 .filter-select {
-  height: 42px; width: auto; min-width: 140px;
+  height: 36px; width: auto; min-width: 140px;
   padding: 0 2.25rem 0 0.875rem;
-  font-size: 0.875rem; font-family: inherit;
-  background: var(--bg-input); border: 1.5px solid var(--border-input);
+  font-size: 0.84rem; font-family: inherit;
+  background: var(--bg-input); border: 1px solid var(--border-input);
   border-radius: var(--radius-md); color: var(--text-primary);
   outline: none; cursor: pointer; appearance: none; flex-shrink: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 0.625rem center;
 }
-.filter-select:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(26,58,107,0.1); }
-.filter-refresh-btn { height: 42px; padding: 0 1.125rem; display: flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; white-space: nowrap; flex-shrink: 0; }
+.filter-select:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px rgba(26,58,107,0.1); }
+.filter-refresh-btn { height: 36px; padding: 0 0.85rem; display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; white-space: nowrap; flex-shrink: 0; }
 
-.vendor-name    { font-weight: 600; font-size: 0.875rem; color: var(--text-primary); }
-.vendor-address { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.1rem; }
-.vendor-pic     { font-size: 0.875rem; color: var(--text-secondary); }
-.vendor-phone   { font-size: 0.875rem; font-family: monospace; color: var(--text-secondary); }
-.specialty-tag  { display: inline-block; font-size: 0.72rem; font-weight: 600; background: rgba(124,58,237,0.08); color: #7c3aed; border: 1px solid rgba(124,58,237,0.2); border-radius: 999px; padding: 0.25rem 0.75rem; white-space: normal; word-break: break-word; line-height: 1.4; }
+.vendor-name    { font-weight: 600; font-size: 0.84rem; color: var(--text-primary); }
+.vendor-address { font-size: 0.74rem; color: var(--text-muted); margin-top: 0.1rem; }
+.vendor-pic     { font-size: 0.84rem; color: var(--text-secondary); }
+.vendor-phone   { font-size: 0.84rem; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.specialty-tag  { display: inline-block; font-size: 0.72rem; font-weight: 600; background: rgba(124,58,237,0.08); color: #7c3aed; border: 1px solid rgba(124,58,237,0.2); border-radius: 4px; padding: 0.15rem 0.55rem; white-space: normal; word-break: break-word; line-height: 1.4; }
+:global(.dark) .specialty-tag { background: rgba(139, 92, 246, 0.16); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.32); }
 .text-muted     { color: var(--text-muted); font-size: 0.8rem; }
 .row-num        { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
 .empty-state    { text-align: center; padding: 3rem 1rem; }
+.empty-icon-wrap { color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; }
 .table-footer   { padding: 0.75rem 1rem; font-size: 0.8rem; color: var(--text-muted); border-top: 1px solid var(--border-color); }
 
 .btn-danger-ghost  { background: var(--color-error-bg,#fef2f2); color: var(--color-error,#dc2626); border: 1px solid var(--color-error-border,#fecaca); }
@@ -471,12 +569,12 @@ onMounted(() => masterStore.fetchVendors());
 .btn-success-ghost:hover:not(:disabled) { background: #16a34a; color: #fff; }
 
 /* Modal */
-.modal-overlay   { position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(4px); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-.modal-card-wide { background: var(--bg-card); border-radius: 20px; padding: 1.75rem; width: 100%; max-width: 560px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
-.modal-header    { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
-.modal-header h2 { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
-.modal-close-btn { width: 28px; height: 28px; border: none; background: var(--bg-page); border-radius: 50%; cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
-.modal-close-btn:hover { background: var(--border-color); }
+.modal-overlay   { position: fixed; inset: 0; background: rgba(15,23,42,0.58); backdrop-filter: blur(2px); z-index: 900; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.modal-card-wide { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg, 6px); padding: 1.5rem; width: 100%; max-width: 560px; box-shadow: 0 20px 50px rgba(0,0,0,0.22); max-height: 90vh; overflow-y: auto; }
+.modal-header    { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; }
+.modal-header h2 { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); }
+.modal-close-btn { width: 28px; height: 28px; border: 1px solid var(--border-color); background: var(--bg-page); border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.modal-close-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .modal-footer-actions { display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); margin-top: 0.25rem; }
 
 .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
@@ -504,27 +602,18 @@ onMounted(() => masterStore.fetchVendors());
     padding: 0.48rem 0.85rem;
     font-size: 0.8rem;
   }
-  .vendor-stats {
+  .vendor-stats-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
     margin-bottom: 0.85rem;
   }
-  .vstat-card {
-    padding: 0.65rem 0.5rem;
-    flex-direction: column;
-    text-align: center;
-    gap: 0.35rem;
-  }
-  .vstat-icon {
-    width: 30px;
-    height: 30px;
-    font-size: 1rem;
+  .vstat-cell {
+    padding: 0.65rem 0.65rem;
   }
   .vstat-num {
     font-size: 1.15rem;
   }
   .vstat-label {
-    font-size: 0.7rem;
+    font-size: 0.66rem;
   }
   .vendor-filter-card {
     padding: 0.75rem 0.85rem !important;
@@ -568,7 +657,7 @@ onMounted(() => masterStore.fetchVendors());
     min-width: 17px;
     height: 17px;
     padding: 0 0.25rem;
-    border-radius: 999px;
+    border-radius: 4px;
     background: var(--color-primary);
     color: #fff;
     font-size: 0.66rem;
@@ -625,7 +714,8 @@ onMounted(() => masterStore.fetchVendors());
     min-width: 0;
   }
   .vmc-index {
-    font-family: monospace;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 0.74rem;
     font-weight: 700;
     color: var(--text-muted);
@@ -669,9 +759,13 @@ onMounted(() => masterStore.fetchVendors());
     word-break: break-word;
   }
   .vmc-phone {
-    font-family: monospace;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .vmc-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.3rem;
     font-size: 0.76rem;
     color: var(--text-muted);
     margin: 0;

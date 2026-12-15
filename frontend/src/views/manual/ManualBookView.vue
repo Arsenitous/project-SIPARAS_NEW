@@ -21,11 +21,13 @@
         <div class="manual-topbar-actions">
           <button
             type="button"
-            class="btn btn-outline btn-sm"
+            class="btn btn-outline btn-sm btn-icon-only"
             @click="toggleDark"
             :title="isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'"
+            :aria-label="isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'"
           >
-            {{ isDark ? '☀️' : '🌙' }}
+            <Sun v-if="isDark" :size="15" :stroke-width="1.75" />
+            <Moon v-else :size="15" :stroke-width="1.75" />
           </button>
           <button
             type="button"
@@ -34,14 +36,17 @@
             @click="downloadPdfManual"
             title="Unduh file PDF resmi Manual Book SIPARAS (otomatis tersinkron dengan Master Data SLO)"
           >
-            {{ downloadingPdf ? '⏳ Menyiapkan PDF...' : '📥 Unduh PDF' }}
+            <Loader2 v-if="downloadingPdf" :size="14" :stroke-width="1.75" class="icon-spin" />
+            <Download v-else :size="14" :stroke-width="1.75" />
+            <span>{{ downloadingPdf ? 'Menyiapkan PDF...' : 'Unduh PDF' }}</span>
           </button>
           <button
             type="button"
             class="btn btn-primary btn-sm manual-home-btn"
             @click="goHome"
           >
-            ← Kembali ke Home
+            <ArrowLeft :size="14" :stroke-width="1.75" />
+            <span>Kembali ke Home</span>
           </button>
         </div>
       </div>
@@ -52,28 +57,34 @@
       <!-- Hero Title + Search -->
       <section class="manual-hero-card">
         <div class="manual-hero-meta">
-          <span class="hero-tag">📖 Edisi Panduan Resmi</span>
-          <span class="hero-role-tag">👤 Akun Anda: {{ activeRoleLabel }}</span>
+          <span class="hero-tag">
+            <BookOpen :size="14" :stroke-width="1.75" />
+            <span>Edisi Panduan Resmi</span>
+          </span>
+          <span class="hero-role-tag">
+            <UserCheck :size="14" :stroke-width="1.75" />
+            <span>Akun Anda: {{ activeRoleLabel }}</span>
+          </span>
         </div>
         <h1 class="hero-title">Panduan Penggunaan Sistem SIPARAS</h1>
         <p class="hero-lead">
-          Halaman ini dirancang ringkas agar seluruh alur mudah dipahami dalam sekali lihat:
+          Halaman ini disusun ringkas agar seluruh alur operasional mudah dipahami dalam sekali lihat:
           mulai dari <strong>Bagian 1 (Tiketing &amp; Persetujuan hingga disetujui KD)</strong>
           hingga <strong>Bagian 2 (Tindak Lanjut PO, Berita Acara BAST, &amp; Laporan)</strong>.
         </p>
 
         <div class="hero-search-row print-hide">
           <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
+            <Search :size="15" :stroke-width="1.75" class="search-icon" />
             <input
               v-model="searchQuery"
               type="text"
               class="form-input search-input"
               placeholder="Cari kata kunci (contoh: SLO, Mutasi, Preventif, PO/YGPKB, BAST, Dept. YGPKB)..."
             />
-            <button v-if="searchQuery" type="button" class="search-clear" @click="searchQuery = ''" title="Hapus pencarian">✕</button>
+            <button v-if="searchQuery" type="button" class="search-clear" @click="searchQuery = ''" title="Hapus pencarian">
+              <X :size="14" :stroke-width="1.75" />
+            </button>
           </div>
           <span v-if="isSearching" class="search-hint">Menampilkan bagian yang cocok dengan “{{ searchQuery.trim() }}”.</span>
         </div>
@@ -82,7 +93,7 @@
       <!-- SECTION 1: TUJUAN YANG JELAS -->
       <section id="tujuan" class="manual-block">
         <div class="block-heading">
-          <span class="block-step">01</span>
+          <span class="block-step tabular-nums">01</span>
           <div>
             <h2 class="block-title">Tujuan Pembagian 2 Bagian Utama</h2>
             <p class="block-sub">Pemisahan alur agar pemohon, penyetuju, dan tim pelaksana memahami fokus tugas masing-masing.</p>
@@ -108,7 +119,7 @@
       <!-- SECTION 2: GAMBAR FLOWCHART UTAMA (SINGKAT & VISUAL) -->
       <section id="flowchart-utama" class="manual-block">
         <div class="block-heading">
-          <span class="block-step">02</span>
+          <span class="block-step tabular-nums">02</span>
           <div>
             <h2 class="block-title">Gambar Flowchart Alur Utama (Singkat &amp; Menyeluruh)</h2>
             <p class="block-sub">Peta utuh dari titik pengajuan kebutuhan hingga pengarsipan dokumen dan rekap laporan.</p>
@@ -116,54 +127,60 @@
         </div>
 
         <div class="diagram-card">
-          <p class="mobile-swipe-hint print-hide">💡 Geser ke kanan/kiri pada layar ponsel untuk melihat seluruh diagram.</p>
+          <p class="mobile-swipe-hint print-hide">
+            <Lightbulb :size="14" :stroke-width="1.75" />
+            <span>Geser ke kanan/kiri pada layar ponsel untuk melihat seluruh diagram.</span>
+          </p>
           <div class="svg-scroll-frame">
             <svg viewBox="0 0 980 328" class="flowchart-svg" role="img" aria-label="Flowchart Alur Kerja Utama SIPARAS">
               <defs>
-                <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1a3a6b" />
                 </marker>
-                <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
                 </marker>
-                <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
-                </marker>
-                <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d" />
                 </marker>
               </defs>
 
-              <!-- Zone Containers (drawn behind nodes & arrows) -->
-              <rect x="12" y="12" width="498" height="302" rx="14" class="svg-zone svg-zone--blue" />
-              <text x="28" y="36" class="svg-zone-title svg-text-blue">BAGIAN 1 — TIKETING HINGGA DISETUJUI KD</text>
-              <rect x="546" y="12" width="422" height="302" rx="14" class="svg-zone svg-zone--green" />
-              <text x="562" y="36" class="svg-zone-title svg-text-green">BAGIAN 2 — PO, BAST &amp; LAPORAN</text>
+              <!-- Zone Containers (SOP Lanes) -->
+              <rect x="12" y="12" width="498" height="302" rx="4" class="svg-zone" />
+              <line x1="12" y1="42" x2="510" y2="42" class="svg-zone-divider" />
+              <text x="24" y="31" class="svg-zone-title svg-text-navy">BAGIAN 1 — TIKETING HINGGA DISETUJUI KD</text>
+
+              <rect x="546" y="12" width="422" height="302" rx="4" class="svg-zone" />
+              <line x1="546" y1="42" x2="968" y2="42" class="svg-zone-divider" />
+              <text x="558" y="31" class="svg-zone-title svg-text-navy">BAGIAN 2 — PO, BAST &amp; LAPORAN</text>
 
               <!-- Box 1A: Buat Tiket -->
-              <rect x="28" y="60" width="174" height="68" rx="10" class="svg-node svg-node--white" />
+              <rect x="28" y="60" width="174" height="68" rx="4" class="svg-node svg-node--card" />
+              <rect x="28" y="60" width="3" height="68" class="svg-accent--navy" />
               <text x="115" y="88" text-anchor="middle" class="svg-node-title">Ajukan Tiket Baru</text>
-              <text x="115" y="108" text-anchor="middle" class="svg-node-sub">Perbaikan / Pengadaan /</text>
-              <text x="115" y="121" text-anchor="middle" class="svg-node-sub">Mutasi / Pemutihan</text>
+              <text x="115" y="106" text-anchor="middle" class="svg-node-sub">Perbaikan / Pengadaan /</text>
+              <text x="115" y="120" text-anchor="middle" class="svg-node-sub">Mutasi / Pemutihan</text>
 
               <!-- Box 1B: Jadwal Preventif -->
-              <rect x="28" y="152" width="174" height="68" rx="10" class="svg-node svg-node--amber" />
+              <rect x="28" y="152" width="174" height="68" rx="4" class="svg-node svg-node--card" />
+              <rect x="28" y="152" width="3" height="68" class="svg-accent--amber" />
               <text x="115" y="180" text-anchor="middle" class="svg-node-title">Jadwal Preventif</text>
-              <text x="115" y="199" text-anchor="middle" class="svg-node-sub">Terbitkan Tiket Servis</text>
+              <text x="115" y="198" text-anchor="middle" class="svg-node-sub">Terbitkan Tiket Servis</text>
               <text x="115" y="212" text-anchor="middle" class="svg-node-sub">(Non-Dept. YGPKB)</text>
 
               <!-- Lines 1A & 1B -> Box 2 -->
-              <path d="M 202 94 L 222 94 L 222 140 L 240 140" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
-              <path d="M 202 186 L 222 186 L 222 140" fill="none" stroke="#d97706" stroke-width="2" />
+              <path d="M 202 94 L 222 94 L 222 140 L 240 140" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
+              <path d="M 202 186 L 222 186 L 222 140" fill="none" stroke="#64748b" stroke-width="1.5" />
 
               <!-- Box 2: Review & SLO -->
-              <rect x="242" y="102" width="146" height="76" rx="10" class="svg-node svg-node--white" />
-              <text x="315" y="128" text-anchor="middle" class="svg-node-title">Review &amp; SLO</text>
+              <rect x="242" y="102" width="146" height="76" rx="4" class="svg-node svg-node--card" />
+              <rect x="242" y="102" width="3" height="76" class="svg-accent--navy" />
+              <text x="315" y="128" text-anchor="middle" class="svg-node-title">Tinjauan &amp; SLO</text>
               <text x="315" y="147" text-anchor="middle" class="svg-node-sub">ASP Wilayah (Sekolah)</text>
               <text x="315" y="162" text-anchor="middle" class="svg-node-sub">atau Langsung KD</text>
 
               <!-- Arrow Box 2 -> Diamond -->
-              <line x1="388" y1="140" x2="416" y2="140" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
+              <line x1="388" y1="140" x2="416" y2="140" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
               <!-- Diamond Decision: Setuju? -->
               <polygon points="460,104 502,140 460,176 418,140" class="svg-diamond" />
@@ -171,51 +188,54 @@
               <text x="460" y="152" text-anchor="middle" class="svg-diamond-text">KD?</text>
 
               <!-- Branch Revisi / Tolak -->
-              <path d="M 460 176 L 460 264 L 392 264" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-purple)" />
-              <text x="452" y="220" text-anchor="end" class="svg-edge-lbl svg-text-purple">Revisi / Tolak</text>
+              <path d="M 460 176 L 460 264 L 392 264" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-slate)" />
+              <text x="452" y="220" text-anchor="end" class="svg-edge-lbl svg-text-muted">Revisi / Tolak</text>
 
-              <rect x="242" y="236" width="146" height="56" rx="10" class="svg-node svg-node--purple" />
+              <rect x="242" y="236" width="146" height="56" rx="4" class="svg-node svg-node--dashed" />
               <text x="315" y="261" text-anchor="middle" class="svg-node-title">Minta Revisi / Tolak</text>
               <text x="315" y="279" text-anchor="middle" class="svg-node-sub">Pemohon perbaiki ulang</text>
 
               <!-- Return arrow Revisi -> Box 2 -->
-              <line x1="315" y1="236" x2="315" y2="182" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-purple)" />
-              <text x="307" y="212" text-anchor="end" class="svg-edge-lbl svg-text-purple">Kirim Ulang</text>
+              <line x1="315" y1="236" x2="315" y2="182" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-slate)" />
+              <text x="307" y="212" text-anchor="end" class="svg-edge-lbl svg-text-muted">Kirim Ulang</text>
 
               <!-- Bridge Arrow Bagian 1 -> Bagian 2 -->
-              <line x1="502" y1="140" x2="558" y2="140" stroke="#059669" stroke-width="2.5" marker-end="url(#arrow-green)" />
+              <line x1="502" y1="140" x2="558" y2="140" stroke="#15803d" stroke-width="1.75" marker-end="url(#arrow-green)" />
               <text x="528" y="129" text-anchor="middle" class="svg-edge-lbl svg-text-green">Ya</text>
 
               <!-- Box 3: Eksekusi Kerja -->
-              <rect x="560" y="102" width="166" height="76" rx="10" class="svg-node svg-node--white" />
+              <rect x="560" y="102" width="166" height="76" rx="4" class="svg-node svg-node--card" />
+              <rect x="560" y="102" width="3" height="76" class="svg-accent--navy" />
               <text x="643" y="127" text-anchor="middle" class="svg-node-title">Eksekusi Kerja</text>
               <text x="643" y="146" text-anchor="middle" class="svg-node-sub">Buat PO (jika Vendor)</text>
               <text x="643" y="161" text-anchor="middle" class="svg-node-sub">atau Tim Internal</text>
 
               <!-- Box 4: Isi BA & Foto -->
-              <rect x="760" y="56" width="192" height="70" rx="10" class="svg-node svg-node--white" />
+              <rect x="760" y="56" width="192" height="70" rx="4" class="svg-node svg-node--card" />
+              <rect x="760" y="56" width="3" height="70" class="svg-accent--green" />
               <text x="856" y="83" text-anchor="middle" class="svg-node-title">Isi Berita Acara (BA)</text>
-              <text x="856" y="102" text-anchor="middle" class="svg-node-sub">Biaya Riil + Foto Hasil</text>
-              <text x="856" y="116" text-anchor="middle" class="svg-node-sub">➔ Tombol PDF BA Aktif</text>
+              <text x="856" y="101" text-anchor="middle" class="svg-node-sub">Biaya Riil + Foto Hasil</text>
+              <text x="856" y="115" text-anchor="middle" class="svg-node-sub">→ Tombol PDF BA Aktif</text>
 
               <!-- Connector Box 3 -> Box 4 -->
-              <path d="M 726 140 L 743 140 L 743 91 L 758 91" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+              <path d="M 726 140 L 743 140 L 743 91 L 758 91" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
               <!-- Down arrow Box 4 -> Box 5 -->
-              <line x1="856" y1="126" x2="856" y2="158" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+              <line x1="856" y1="126" x2="856" y2="158" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
               <!-- Box 5: Upload Scan -->
-              <rect x="760" y="160" width="192" height="64" rx="10" class="svg-node svg-node--white" />
+              <rect x="760" y="160" width="192" height="64" rx="4" class="svg-node svg-node--card" />
+              <rect x="760" y="160" width="3" height="64" class="svg-accent--green" />
               <text x="856" y="186" text-anchor="middle" class="svg-node-title">Upload Scan TTD Basah</text>
               <text x="856" y="205" text-anchor="middle" class="svg-node-sub">Status Arsip Scan Permanen</text>
 
               <!-- Down arrow Box 5 -> Box 6 -->
-              <line x1="856" y1="224" x2="856" y2="246" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+              <line x1="856" y1="224" x2="856" y2="246" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
               <!-- Box 6: Laporan Output -->
-              <rect x="560" y="248" width="392" height="48" rx="10" class="svg-node svg-node--navy" />
+              <rect x="560" y="248" width="392" height="48" rx="4" class="svg-node svg-node--navy" />
               <text x="756" y="270" text-anchor="middle" class="svg-node-title-light">Terekam di Menu Laporan Resmi</text>
-              <text x="756" y="286" text-anchor="middle" class="svg-node-sub-light">Cetak PDF Landscape &amp; Excel (.xlsx) • Siklus Preventif Otomatis Terbarui</text>
+              <text x="756" y="286" text-anchor="middle" class="svg-node-sub-light">Cetak PDF Landscape &amp; Excel (.xlsx) · Siklus Preventif Otomatis Terbarui</text>
             </svg>
           </div>
         </div>
@@ -225,11 +245,11 @@
       <section class="manual-block">
         <div class="block-heading block-heading--between">
           <div class="block-heading-left">
-            <span class="block-step">03</span>
+            <span class="block-step tabular-nums">03</span>
             <div>
               <h2 class="block-title">Flowchart Detail Per Peran &amp; Alur Tindak Lanjut</h2>
               <p class="block-sub">
-                Hanya bagian <strong>Tiketing</strong> yang berbeda antar-6 peran (dibuat kotak lipat). Sedangkan proses <strong>PO, BAST &amp; Laporan</strong> sama untuk semua pihak.
+                Hanya bagian <strong>Tiketing</strong> yang berbeda antar-6 peran (dibuat panel lipat). Sedangkan proses <strong>PO, BAST &amp; Laporan</strong> sama untuk semua pihak.
               </p>
             </div>
           </div>
@@ -254,7 +274,9 @@
               :aria-expanded="isPovOpen(pov.id) ? 'true' : 'false'"
             >
               <div class="pov-head-left">
-                <span class="pov-emoji">{{ pov.icon }}</span>
+                <span class="pov-icon-box">
+                  <component :is="getIconComponent(pov.iconKey)" :size="16" :stroke-width="1.75" />
+                </span>
                 <div>
                   <div class="pov-head-title-row">
                     <span class="pov-head-title">{{ pov.title }}</span>
@@ -265,9 +287,7 @@
                 </div>
               </div>
               <span class="collapse-chevron print-hide" :class="{ open: isPovOpen(pov.id) }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="width:16px;height:16px;">
-                  <polyline points="6 9 12 15 18 9"/>
-                </svg>
+                <ChevronDown :size="15" :stroke-width="1.75" />
               </span>
             </button>
 
@@ -281,14 +301,21 @@
                       y="14"
                       width="222"
                       height="90"
-                      rx="10"
+                      rx="4"
                       class="svg-mini-box"
-                      :class="`svg-mini--${node.tone}`"
-                      :stroke-dasharray="node.dashed ? '5,4' : null"
+                      :class="{ 'svg-mini-box--dashed': node.dashed }"
+                      :stroke-dasharray="node.dashed ? '4,3' : null"
                     />
-                    <text :x="123 + idx * 248" y="41" text-anchor="middle" class="svg-node-title">{{ node.title }}</text>
-                    <text :x="123 + idx * 248" y="63" text-anchor="middle" class="svg-node-sub">{{ node.sub[0] }}</text>
-                    <text v-if="node.sub[1]" :x="123 + idx * 248" y="80" text-anchor="middle" class="svg-node-sub">{{ node.sub[1] }}</text>
+                    <rect
+                      :x="12 + idx * 248"
+                      y="14"
+                      width="222"
+                      height="3"
+                      :class="`svg-top-${node.tone}`"
+                    />
+                    <text :x="123 + idx * 248" y="42" text-anchor="middle" class="svg-node-title">{{ node.title }}</text>
+                    <text :x="123 + idx * 248" y="64" text-anchor="middle" class="svg-node-sub">{{ node.sub[0] }}</text>
+                    <text v-if="node.sub[1]" :x="123 + idx * 248" y="81" text-anchor="middle" class="svg-node-sub">{{ node.sub[1] }}</text>
                     <line
                       v-if="idx < pov.nodes.length - 1"
                       :x1="234 + idx * 248"
@@ -296,7 +323,7 @@
                       :x2="258 + idx * 248"
                       y2="59"
                       stroke="#64748b"
-                      stroke-width="2"
+                      stroke-width="1.5"
                       marker-end="url(#arrow-slate)"
                     />
                   </template>
@@ -318,11 +345,13 @@
             :aria-expanded="isSharedOpen || isSearching ? 'true' : 'false'"
           >
             <div class="pov-head-left">
-              <span class="pov-emoji">📦</span>
+              <span class="pov-icon-box pov-icon-box--green">
+                <Package :size="16" :stroke-width="1.75" />
+              </span>
               <div>
                 <div class="pov-head-title-row">
                   <span class="pov-head-title">Alur Bersama Bagian 2 — PO, BAST &amp; Laporan (Semua Tiket)</span>
-                  <span class="shared-pill">Berlaku Sama Setelah KD Approve</span>
+                  <span class="shared-pill">Berlaku Sama Setelah KD Setujui</span>
                 </div>
                 <p class="pov-head-purpose">
                   Setelah tiket disetujui (atau ada PO Langsung di luar tiket), alur pengerjaan terbagi 2 cabang sebelum bermuara di Berita Acara &amp; Laporan.
@@ -330,9 +359,7 @@
               </div>
             </div>
             <span class="collapse-chevron print-hide" :class="{ open: isSharedOpen || isSearching }">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="width:16px;height:16px;">
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
+              <ChevronDown :size="15" :stroke-width="1.75" />
             </span>
           </button>
 
@@ -340,13 +367,14 @@
             <div class="svg-scroll-frame">
               <svg viewBox="0 0 980 296" class="flowchart-svg" role="img" aria-label="Flowchart Bersama Bagian 2 PO BAST dan Laporan">
                 <!-- Entry -->
-                <rect x="16" y="106" width="166" height="82" rx="10" class="svg-node svg-node--white" />
+                <rect x="16" y="106" width="166" height="82" rx="4" class="svg-node svg-node--card" />
+                <rect x="16" y="106" width="3" height="82" class="svg-accent--navy" />
                 <text x="99" y="135" text-anchor="middle" class="svg-node-title">Tiket Disetujui KD</text>
                 <text x="99" y="155" text-anchor="middle" class="svg-node-sub">atau PO Langsung</text>
                 <text x="99" y="170" text-anchor="middle" class="svg-node-sub">di luar tiket</text>
 
                 <!-- Line to Decision -->
-                <line x1="182" y1="147" x2="212" y2="147" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-slate)" />
+                <line x1="182" y1="147" x2="212" y2="147" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
                 <!-- Diamond: Pakai Vendor? -->
                 <polygon points="258,108 304,147 258,186 212,147" class="svg-diamond" />
@@ -354,43 +382,47 @@
                 <text x="258" y="159" text-anchor="middle" class="svg-diamond-text">Vendor?</text>
 
                 <!-- Upper Branch: Ya (PO) -->
-                <path d="M 258 108 L 258 54 L 314 54" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
-                <text x="284" y="46" text-anchor="middle" class="svg-edge-lbl svg-text-blue">Ya</text>
+                <path d="M 258 108 L 258 54 L 314 54" fill="none" stroke="#1a3a6b" stroke-width="1.5" marker-end="url(#arrow-navy)" />
+                <text x="284" y="46" text-anchor="middle" class="svg-edge-lbl svg-text-navy">Ya</text>
 
-                <rect x="316" y="18" width="204" height="72" rx="10" class="svg-node svg-node--white" />
+                <rect x="316" y="18" width="204" height="72" rx="4" class="svg-node svg-node--card" />
+                <rect x="316" y="18" width="3" height="72" class="svg-accent--navy" />
                 <text x="418" y="44" text-anchor="middle" class="svg-node-title">Draf PO &amp; Nomor Resmi</text>
                 <text x="418" y="62" text-anchor="middle" class="svg-node-sub">[No]/PO/YGPKB/[Romawi]/[Thn]</text>
                 <text x="418" y="76" text-anchor="middle" class="svg-node-sub">Oleh Admin / KD Sarpras</text>
 
-                <line x1="520" y1="54" x2="552" y2="54" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
+                <line x1="520" y1="54" x2="552" y2="54" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
-                <rect x="554" y="18" width="174" height="72" rx="10" class="svg-node svg-node--white" />
+                <rect x="554" y="18" width="174" height="72" rx="4" class="svg-node svg-node--card" />
+                <rect x="554" y="18" width="3" height="72" class="svg-accent--navy" />
                 <text x="641" y="45" text-anchor="middle" class="svg-node-title">Cetak &amp; Scan PO</text>
-                <text x="641" y="64" text-anchor="middle" class="svg-node-sub">TTD Basah ➔ Arsip PO</text>
+                <text x="641" y="64" text-anchor="middle" class="svg-node-sub">TTD Basah → Arsip PO</text>
                 <text x="641" y="78" text-anchor="middle" class="svg-node-sub">Vendor otomatis sinkron ke BA</text>
 
-                <path d="M 728 54 L 748 54 L 748 135 L 766 135" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
+                <path d="M 728 54 L 748 54 L 748 135 L 766 135" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
                 <!-- Lower Branch: Tidak (Tim Internal) -->
-                <path d="M 258 186 L 258 240 L 314 240" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
-                <text x="292" y="226" text-anchor="middle" class="svg-edge-lbl svg-text-green">Internal</text>
+                <path d="M 258 186 L 258 240 L 314 240" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
+                <text x="292" y="226" text-anchor="middle" class="svg-edge-lbl svg-text-muted">Internal</text>
 
-                <rect x="316" y="204" width="412" height="72" rx="10" class="svg-mini-box svg-mini--teal" />
+                <rect x="316" y="204" width="412" height="72" rx="4" class="svg-node svg-node--card" />
+                <rect x="316" y="204" width="3" height="72" class="svg-accent--slate" />
                 <text x="522" y="232" text-anchor="middle" class="svg-node-title">Pekerjaan Tim Internal / Mutasi / Pemutihan</text>
-                <text x="522" y="252" text-anchor="middle" class="svg-node-sub">Tanpa Draf PO — Pelaksana default Tim Internal Sarpras ➔ langsung ke BA</text>
+                <text x="522" y="252" text-anchor="middle" class="svg-node-sub">Tanpa Draf PO — Pelaksana default Tim Internal Sarpras → langsung ke BA</text>
 
-                <path d="M 728 240 L 748 240 L 748 162 L 766 162" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+                <path d="M 728 240 L 748 240 L 748 162 L 766 162" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
                 <!-- Converge: Isi BA & Foto -->
-                <rect x="768" y="106" width="196" height="82" rx="10" class="svg-node svg-node--white" />
+                <rect x="768" y="106" width="196" height="82" rx="4" class="svg-node svg-node--card" />
+                <rect x="768" y="106" width="3" height="82" class="svg-accent--green" />
                 <text x="866" y="133" text-anchor="middle" class="svg-node-title">Isi BA &amp; Foto Hasil</text>
-                <text x="866" y="152" text-anchor="middle" class="svg-node-sub">Cetak PDF BA ➔ TTD 3 Pihak</text>
-                <text x="866" y="168" text-anchor="middle" class="svg-node-sub">➔ Upload Scan BAST</text>
+                <text x="866" y="152" text-anchor="middle" class="svg-node-sub">Cetak PDF BA → TTD 3 Pihak</text>
+                <text x="866" y="168" text-anchor="middle" class="svg-node-sub">→ Upload Scan BAST</text>
 
-                <line x1="866" y1="188" x2="866" y2="212" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+                <line x1="866" y1="188" x2="866" y2="212" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow-slate)" />
 
                 <!-- Final Archive & Laporan -->
-                <rect x="768" y="214" width="196" height="64" rx="10" class="svg-node svg-node--navy" />
+                <rect x="768" y="214" width="196" height="64" rx="4" class="svg-node svg-node--navy" />
                 <text x="866" y="241" text-anchor="middle" class="svg-node-title-light">Arsip &amp; Menu Laporan</text>
                 <text x="866" y="260" text-anchor="middle" class="svg-node-sub-light">Cetak PDF &amp; Excel (.xlsx)</text>
               </svg>
@@ -402,10 +434,10 @@
       <!-- SECTION 4: BAGIAN 1 — JALUR, SLO & 5 KATEGORI TIKET -->
       <section id="bagian-1" class="manual-block">
         <div class="block-heading">
-          <span class="block-step">04</span>
+          <span class="block-step tabular-nums">04</span>
           <div>
             <h2 class="block-title">Bagian 1 — Penjelasan Kategori, Jalur &amp; SLO</h2>
-            <p class="block-sub">Ringkasan padat yang mudah dipindai tentang cara pengajuan tiket bekerja sampai titik persetujuan KD.</p>
+            <p class="block-sub">Ringkasan padat tentang cara pengajuan tiket bekerja sampai titik persetujuan KD.</p>
           </div>
         </div>
 
@@ -427,10 +459,10 @@
 
         <!-- Ringkasan SLO -->
         <div v-if="showSloBlock" class="doc-card">
-          <h3 class="doc-card-title">B. Target Waktu SLO (Per Perpindahan Tangan)</h3>
+          <h3 class="doc-card-title">B. Target Waktu SLO (Per Perpindahan Tahapan)</h3>
           <p class="doc-card-desc">
-            Untuk melihat sisa waktu &amp; riwayat perpindahan tangan pada suatu tiket, cukup klik tombol
-            <strong>📊 Cek SLO, Tracking &amp; Riwayat</strong> di header halaman Detail Tiket.
+            Untuk melihat sisa waktu &amp; riwayat perpindahan tahapan pada suatu tiket, cukup lihat panel
+            <strong>Pelacakan SLO</strong> di kolom kanan atau bagian <strong>Riwayat Aktivitas</strong> pada halaman Detail Tiket.
           </p>
           <div class="slo-three-grid">
             <div v-for="sr in SLO_SIMPLE_RULES" :key="sr.stage" class="clean-subcard">
@@ -442,10 +474,19 @@
           <!-- Status Sinkronisasi Master Data SLO & Filter Prosedur -->
           <div class="slo-sync-bar">
             <div class="slo-sync-info">
-              <span v-if="sloLoading" class="sync-pill sync-pill--loading">⏳ Menyinkronkan Master Data SLO...</span>
-              <span v-else-if="sloSyncError" class="sync-pill sync-pill--warn">⚠️ Gagal memuat Master Data — menampilkan standar bawaan</span>
-              <span v-else class="sync-pill sync-pill--ok">🟢 Tersinkron langsung dari Master Data SLO</span>
-              <span v-if="sloUpdatedLabel" class="slo-sync-time">Pembaruan terakhir Master Data: {{ sloUpdatedLabel }}</span>
+              <span v-if="sloLoading" class="sync-pill sync-pill--loading">
+                <Loader2 :size="14" :stroke-width="1.75" class="icon-spin" />
+                <span>Menyinkronkan Master Data SLO...</span>
+              </span>
+              <span v-else-if="sloSyncError" class="sync-pill sync-pill--warn">
+                <AlertTriangle :size="14" :stroke-width="1.75" />
+                <span>Gagal memuat Master Data — menampilkan standar bawaan</span>
+              </span>
+              <span v-else class="sync-pill sync-pill--ok">
+                <span class="sync-dot"></span>
+                <span>Tersinkron langsung dari Master Data SLO</span>
+              </span>
+              <span v-if="sloUpdatedLabel" class="slo-sync-time tabular-nums">Pembaruan terakhir Master Data: {{ sloUpdatedLabel }}</span>
             </div>
             <div class="slo-sync-actions print-hide">
               <button
@@ -455,10 +496,12 @@
                 @click="fetchSloConfigs"
                 title="Muat ulang target waktu terbaru dari Master Data SLO"
               >
-                ↻ Segarkan
+                <RefreshCw :size="14" :stroke-width="1.75" :class="{ 'icon-spin': sloLoading }" />
+                <span>Segarkan</span>
               </button>
               <router-link v-if="canManageSlo" to="/master-data/slo" class="slo-manage-link">
-                Kelola Master SLO →
+                <span>Kelola Master SLO</span>
+                <ArrowRight :size="14" :stroke-width="1.75" />
               </router-link>
             </div>
           </div>
@@ -480,7 +523,8 @@
               :class="{ active: selectedSloProc === grp.proc }"
               @click="selectedSloProc = grp.proc"
             >
-              {{ grp.label }}
+              <component :is="getProcIcon(grp.proc)" :size="14" :stroke-width="1.75" />
+              <span>{{ grp.label }}</span>
             </button>
           </div>
 
@@ -504,15 +548,20 @@
                     :class="{ 'row-slo-inactive': !row.is_active }"
                   >
                     <td v-if="rIdx === 0" :rowspan="grp.rows.length" class="slo-proc-cell">
-                      <span class="pill pill-blue">{{ grp.label }}</span>
+                      <span class="pill pill-slate">{{ grp.label }}</span>
                     </td>
-                    <td><strong>{{ row.urgency_label }}</strong></td>
-                    <td>{{ formatSloDuration(row.asp_target_hours) }}</td>
-                    <td>{{ formatSloDuration(row.kd_target_hours) }}</td>
-                    <td>{{ formatSloDuration(row.revision_target_hours) }}</td>
+                    <td>
+                      <span class="urgency-tag" :class="'urg-' + row.urgency_level">
+                        {{ formatUrgencyLabel(row.urgency_level, row.urgency_label) }}
+                      </span>
+                    </td>
+                    <td class="tabular-nums">{{ formatSloDuration(row.asp_target_hours) }}</td>
+                    <td class="tabular-nums">{{ formatSloDuration(row.kd_target_hours) }}</td>
+                    <td class="tabular-nums">{{ formatSloDuration(row.revision_target_hours) }}</td>
                     <td>
                       <span class="pill" :class="row.is_active ? 'pill-green' : 'pill-slate'">
-                        {{ row.is_active ? 'Aktif' : 'Nonaktif' }}
+                        <span class="pill-dot" :class="row.is_active ? 'dot-green' : 'dot-slate'"></span>
+                        <span>{{ row.is_active ? 'Aktif' : 'Nonaktif' }}</span>
                       </span>
                     </td>
                   </tr>
@@ -533,9 +582,9 @@
               <tbody>
                 <tr v-for="t in SLO_DEFAULT_TARGETS" :key="t.urgency">
                   <td><strong>{{ t.urgency }}</strong></td>
-                  <td>{{ t.asp }}</td>
-                  <td>{{ t.kd }}</td>
-                  <td>{{ t.rev }}</td>
+                  <td class="tabular-nums">{{ t.asp }}</td>
+                  <td class="tabular-nums">{{ t.kd }}</td>
+                  <td class="tabular-nums">{{ t.rev }}</td>
                 </tr>
               </tbody>
             </table>
@@ -559,7 +608,10 @@
               <tbody>
                 <tr v-for="c in filteredCategories" :key="c.key" :class="{ 'row-highlight-amber': c.special }">
                   <td>
-                    <span class="cat-cell-title">{{ c.icon }} {{ c.name }}</span>
+                    <span class="cat-cell-title">
+                      <component :is="getIconComponent(c.iconKey)" :size="14" :stroke-width="1.75" class="cat-cell-icon" />
+                      <span>{{ c.name }}</span>
+                    </span>
                   </td>
                   <td>
                     <span class="pill" :class="c.special ? 'pill-amber' : 'pill-slate'">{{ c.origin }}</span>
@@ -576,7 +628,7 @@
       <!-- SECTION 5: BAGIAN 2 — PO, BAST & LAPORAN -->
       <section id="bagian-2" class="manual-block">
         <div class="block-heading">
-          <span class="block-step block-step--green">05</span>
+          <span class="block-step block-step--green tabular-nums">05</span>
           <div>
             <h2 class="block-title">Bagian 2 — Penjelasan PO, Berita Acara &amp; Laporan</h2>
             <p class="block-sub">Langkah tindak lanjut yang seragam setelah pengajuan disetujui KD Sarpras.</p>
@@ -611,8 +663,9 @@
       <!-- Bottom Return Action -->
       <footer class="manual-bottom-bar print-hide">
         <span class="bottom-copy">© 2026 SIPARAS YGPKB · Manual Book Resmi</span>
-        <button type="button" class="btn btn-primary" @click="goHome">
-          ← Kembali ke Home
+        <button type="button" class="btn btn-primary btn-sm" @click="goHome">
+          <ArrowLeft :size="14" :stroke-width="1.75" />
+          <span>Kembali ke Home</span>
         </button>
       </footer>
     </main>
@@ -622,12 +675,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  Sun, Moon, Download, Loader2, ArrowLeft, ArrowRight, BookOpen, UserCheck,
+  Search, X, Lightbulb, ChevronDown, BarChart3, AlertTriangle, RefreshCw,
+  School, Building2, ShieldCheck, Briefcase, Settings, Package,
+  Wrench, ShoppingCart, Truck, Trash2, Calendar,
+} from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import api from '@/services/api';
 import { useToast } from '@/composables/useToast';
 import { downloadApiFile } from '@/utils/downloadFile';
+import { formatUrgencyLabel } from '@/utils/sloFormat';
 import ToastNotification from '@/components/ToastNotification.vue';
 import {
   MANUAL_ROLE_LABELS,
@@ -649,6 +709,13 @@ const userRole = computed(() => authStore.user?.role || '');
 const activeRoleLabel = computed(() => MANUAL_ROLE_LABELS[userRole.value] || userRole.value || 'Pengguna');
 
 const isDark = ref(localStorage.getItem('siparas-dark') === 'true');
+watch(
+  isDark,
+  (val) => {
+    document.documentElement.classList.toggle('dark', val);
+  },
+  { immediate: true }
+);
 const toggleDark = () => {
   isDark.value = !isDark.value;
   localStorage.setItem('siparas-dark', String(isDark.value));
@@ -672,14 +739,37 @@ const sloLoading = ref(false);
 const sloSyncError = ref(false);
 const selectedSloProc = ref('all');
 
+const ICON_MAP = {
+  school: School,
+  building: Building2,
+  shield: ShieldCheck,
+  briefcase: Briefcase,
+  settings: Settings,
+  chart: BarChart3,
+  wrench: Wrench,
+  cart: ShoppingCart,
+  truck: Truck,
+  trash: Trash2,
+  calendar: Calendar,
+};
+const getIconComponent = (key) => ICON_MAP[key] || BookOpen;
+
 const SLO_PROC_ORDER = ['perbaikan', 'pengadaan', 'mutasi', 'pemutihan', 'pemeliharaan'];
 const SLO_PROC_LABELS = {
-  perbaikan: '🔧 Perbaikan',
-  pengadaan: '🛒 Pengadaan',
-  mutasi: '🚚 Mutasi Aset',
-  pemutihan: '🗑️ Pemutihan',
-  pemeliharaan: '📅 Pemeliharaan',
+  perbaikan: 'Perbaikan',
+  pengadaan: 'Pengadaan',
+  mutasi: 'Mutasi Aset',
+  pemutihan: 'Pemutihan',
+  pemeliharaan: 'Pemeliharaan',
 };
+const PROC_ICON_MAP = {
+  perbaikan: Wrench,
+  pengadaan: ShoppingCart,
+  mutasi: Truck,
+  pemutihan: Trash2,
+  pemeliharaan: Calendar,
+};
+const getProcIcon = (proc) => PROC_ICON_MAP[proc] || Wrench;
 
 const formatSloDuration = (totalHours) => {
   const hrs = Number(totalHours || 0);
@@ -743,7 +833,7 @@ const sloGroupedRows = computed(() => {
     const rows = sloConfigs.value.filter(cfg => {
       if (cfg.procedure_type !== proc) return false;
       if (!isSearching.value) return true;
-      const text = `${SLO_PROC_LABELS[proc] || proc} ${cfg.urgency_label} ${formatSloDuration(cfg.asp_target_hours)} ${formatSloDuration(cfg.kd_target_hours)} ${formatSloDuration(cfg.revision_target_hours)} ${cfg.is_active ? 'aktif' : 'nonaktif'}`.toLowerCase();
+      const text = `${SLO_PROC_LABELS[proc] || proc} ${formatUrgencyLabel(cfg.urgency_level, cfg.urgency_label)} ${formatSloDuration(cfg.asp_target_hours)} ${formatSloDuration(cfg.kd_target_hours)} ${formatSloDuration(cfg.revision_target_hours)} ${cfg.is_active ? 'aktif' : 'nonaktif'}`.toLowerCase();
       return text.includes(normalizedQuery.value) || 'slo target waktu revisi master'.includes(normalizedQuery.value);
     });
     if (rows.length) {
@@ -813,34 +903,46 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 <style scoped>
 .manual-shell {
   min-height: 100vh;
-  background: var(--bg-page, #f8fafc);
+  background: var(--bg-page, #f1f5f9);
   color: var(--text-primary, #0f172a);
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.6;
 }
 .manual-shell.dark {
-  --bg-page: #0f172a;
-  --bg-card: #1e293b;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --border-color: #334155;
-  background: #0f172a;
-  color: #f1f5f9;
+  color-scheme: dark;
+  --bg-page: #111113;
+  --bg-card: #18191c;
+  --bg-surface-subtle: #202226;
+  --bg-hover: #282b30;
+  --text-primary: #f1f3f7;
+  --text-secondary: #a6adbb;
+  --text-muted: #767f90;
+  --border-color: #2a303c;
+  --border-subtle: #202530;
+  background: #111113;
+  color: #f1f3f7;
 }
 .manual-shell.dark .form-input {
-  background: #0f172a;
-  border-color: #334155;
-  color: #f1f5f9;
+  background: #121316;
+  border-color: #343b49;
+  color: #f1f3f7;
 }
 .manual-shell.dark .btn-outline {
-  border-color: #475569;
-  color: #e2e8f0;
-  background: rgba(30, 41, 59, 0.75);
+  border-color: #2a303c;
+  color: #f1f3f7;
+  background: #18191c;
 }
 .manual-shell.dark .btn-outline:hover {
-  background: rgba(51, 65, 85, 0.9);
-  color: #ffffff;
+  background: #282b30;
+  border-color: #60a5fa;
+  color: #60a5fa;
+}
+
+.icon-spin {
+  animation: manualSpin 0.9s linear infinite;
+}
+@keyframes manualSpin {
+  to { transform: rotate(360deg); }
 }
 
 /* Top Navigation Bar (Standalone) */
@@ -848,141 +950,153 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   position: sticky;
   top: 0;
   z-index: 60;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
-}
-.manual-shell.dark .manual-topbar {
-  background: rgba(15, 23, 42, 0.92);
+  background: var(--bg-card, #ffffff);
+  border-bottom: 1px solid var(--border-color, #cbd5e1);
 }
 .manual-topbar-inner {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  padding: 0.65rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
   flex-wrap: wrap;
 }
 .manual-brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 .manual-brand-logo {
   width: 36px;
   height: 36px;
+  padding: 4px;
+  background: #0f2347;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+.manual-shell.dark .manual-brand-logo {
+  background: #0a0a0c;
+  border: 1px solid #2a303c;
 }
 .manual-brand-title {
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: 0.96rem;
+  font-weight: 700;
   color: var(--text-primary);
   line-height: 1.2;
 }
 .manual-brand-sub {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 
 .manual-quick-links {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 .quick-nav-link {
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--radius-sm, 4px);
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-secondary);
   text-decoration: none;
   transition: background 0.15s, color 0.15s;
 }
 .quick-nav-link:hover {
-  background: rgba(37, 99, 235, 0.08);
+  background: var(--bg-hover, rgba(26, 58, 107, 0.06));
   color: var(--color-primary, #1a3a6b);
 }
 .manual-shell.dark .quick-nav-link:hover {
-  background: rgba(96, 165, 250, 0.15);
+  background: rgba(96, 165, 250, 0.12);
   color: #93c5fd;
 }
 
 .manual-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
+.btn-icon-only {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
 .manual-home-btn {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Main Reading Canvas */
 .manual-container {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 1.75rem 1.25rem 3.5rem 1.25rem;
+  padding: 1.25rem 1.25rem 2.75rem 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 2.25rem;
+  gap: 1.65rem;
 }
 
-/* Hero Card */
+/* Hero Card (Header Dokumen ERP) */
 .manual-hero-card {
   background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 16px;
-  padding: 1.75rem;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: var(--radius-lg, 6px);
+  padding: 1.25rem 1.4rem;
 }
 .manual-hero-meta {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.hero-tag,
+.hero-role-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-page, #f1f5f9);
+  color: var(--text-secondary);
 }
 .hero-tag {
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  background: #dbeafe;
-  color: #1e40af;
+  border-color: rgba(26, 58, 107, 0.28);
+  background: rgba(26, 58, 107, 0.06);
+  color: var(--color-primary, #1a3a6b);
 }
-.hero-role-tag {
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  background: #ccfbf1;
-  color: #0f766e;
+.manual-shell.dark .hero-tag {
+  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
 }
-.manual-shell.dark .hero-tag { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
-.manual-shell.dark .hero-role-tag { background: rgba(20, 184, 166, 0.22); color: #5eead4; }
 
 .hero-title {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--text-primary);
 }
 .hero-lead {
-  margin: 0.65rem 0 0 0;
-  font-size: 1rem;
+  margin: 0.45rem 0 0 0;
+  font-size: 0.88rem;
   color: var(--text-secondary);
   max-width: 780px;
 }
 
 .hero-search-row {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 .search-box {
   position: relative;
@@ -991,28 +1105,31 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 }
 .search-icon {
   position: absolute;
-  left: 0.9rem;
-  width: 17px;
-  height: 17px;
+  left: 0.78rem;
   color: var(--text-muted);
   pointer-events: none;
 }
 .search-input {
-  padding-left: 2.5rem;
-  padding-right: 2.4rem;
-  font-size: 0.92rem;
+  padding-left: 2.3rem;
+  padding-right: 2.2rem;
+  font-size: 0.86rem;
+  height: 36px;
 }
 .search-clear {
   position: absolute;
-  right: 0.75rem;
+  right: 0.55rem;
   background: transparent;
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
 }
+.search-clear:hover { color: var(--text-primary); }
 .search-hint {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 
@@ -1020,13 +1137,13 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 .manual-block {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
-  scroll-margin-top: 78px;
+  gap: 0.9rem;
+  scroll-margin-top: 72px;
 }
 .block-heading {
   display: flex;
   align-items: flex-start;
-  gap: 0.9rem;
+  gap: 0.75rem;
 }
 .block-heading--between {
   justify-content: space-between;
@@ -1035,77 +1152,77 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 .block-heading-left {
   display: flex;
   align-items: flex-start;
-  gap: 0.9rem;
+  gap: 0.75rem;
   flex: 1;
   min-width: 240px;
 }
 .block-step {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #1a3a6b;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 4px);
+  background: var(--color-primary, #1a3a6b);
   color: #fff;
-  font-size: 0.85rem;
-  font-weight: 800;
+  font-size: 0.76rem;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   margin-top: 2px;
 }
-.block-step--green { background: #059669; }
+.block-step--green { background: #15803d; }
 .block-title {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: 1.12rem;
+  font-weight: 700;
   color: var(--text-primary);
 }
 .block-sub {
-  margin: 0.25rem 0 0 0;
-  font-size: 0.92rem;
+  margin: 0.18rem 0 0 0;
+  font-size: 0.84rem;
   color: var(--text-muted);
 }
 .block-controls {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 /* Goals Grid */
 .goals-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.15rem;
+  gap: 0.9rem;
 }
 .goal-card {
   background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 14px;
-  padding: 1.35rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: var(--radius-lg, 6px);
+  padding: 1.05rem 1.15rem;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.55rem;
 }
-.goal-card--blue { border-top: 4px solid #2563eb; }
-.goal-card--green { border-top: 4px solid #059669; }
+.goal-card--blue { border-left: 3px solid var(--color-primary, #1a3a6b); }
+.goal-card--green { border-left: 3px solid #15803d; }
 .goal-badge {
-  font-size: 0.85rem;
-  font-weight: 800;
+  font-size: 0.84rem;
+  font-weight: 700;
   color: var(--text-primary);
 }
 .goal-statement {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.86rem;
   color: var(--text-secondary);
 }
 .goal-list {
   margin: 0;
-  padding-left: 1.2rem;
-  font-size: 0.88rem;
+  padding-left: 1.15rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.28rem;
 }
 
 /* Vector SVG Flowchart Canvas */
@@ -1114,9 +1231,9 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 .pov-accordion,
 .doc-card {
   background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 14px;
-  padding: 1.25rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: var(--radius-lg, 6px);
+  padding: 1.05rem 1.15rem;
 }
 .pov-accordion,
 .shared-diagram-card {
@@ -1124,13 +1241,16 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   overflow: hidden;
 }
 .pov-accordion.is-active-role {
-  border: 2px solid #0d9488;
+  border-color: var(--color-primary, #1a3a6b);
+  box-shadow: inset 3px 0 0 var(--color-primary, #1a3a6b);
 }
 
 .mobile-swipe-hint {
   display: none;
-  margin: 0 0 0.65rem 0;
-  font-size: 0.8rem;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.6rem 0;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 .svg-scroll-frame {
@@ -1150,71 +1270,73 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   display: block;
 }
 
-/* SVG Styles */
-.svg-zone { stroke-width: 1.5; }
-.svg-zone--blue { fill: #eff6ff; stroke: #93c5fd; }
-.svg-zone--green { fill: #ecfdf5; stroke: #6ee7b7; }
-.manual-shell.dark .svg-zone--blue { fill: rgba(30, 58, 138, 0.25); stroke: rgba(96, 165, 250, 0.4); }
-.manual-shell.dark .svg-zone--green { fill: rgba(6, 78, 59, 0.28); stroke: rgba(52, 211, 153, 0.4); }
+/* SVG Styles (Corporate SOP Monochrome Slate + Navy YGPKB) */
+.svg-zone { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1; }
+.svg-zone-divider { stroke: #cbd5e1; stroke-width: 1; }
+.manual-shell.dark .svg-zone { fill: #121316; stroke: #2a303c; }
+.manual-shell.dark .svg-zone-divider { stroke: #2a303c; }
 
-.svg-zone-title { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; }
-.svg-text-blue { fill: #1e40af; }
-.svg-text-green { fill: #047857; }
-.svg-text-purple { fill: #6d28d9; }
-.manual-shell.dark .svg-text-blue { fill: #93c5fd; }
-.manual-shell.dark .svg-text-green { fill: #6ee7b7; }
-.manual-shell.dark .svg-text-purple { fill: #c4b5fd; }
+.svg-zone-title { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
+.svg-text-navy { fill: #1a3a6b; }
+.svg-text-green { fill: #15803d; }
+.svg-text-muted { fill: #475569; }
+.manual-shell.dark .svg-text-navy { fill: #93c5fd; }
+.manual-shell.dark .svg-text-green { fill: #86efac; }
+.manual-shell.dark .svg-text-muted { fill: #a6adbb; }
 
-.svg-node { stroke-width: 1.5; }
-.svg-node--white { fill: #ffffff; stroke: #cbd5e1; }
-.svg-node--amber { fill: #fffbeb; stroke: #f59e0b; }
-.svg-node--purple { fill: #f5f3ff; stroke: #8b5cf6; }
-.svg-node--navy { fill: #1e3a8a; stroke: #1e3a8a; }
-.svg-diamond { fill: #fef3c7; stroke: #d97706; stroke-width: 1.6; }
+.svg-node { stroke-width: 1.25; }
+.svg-node--card { fill: #ffffff; stroke: #cbd5e1; }
+.svg-node--dashed { fill: #ffffff; stroke: #94a3b8; stroke-dasharray: 4,3; }
+.svg-node--navy { fill: #1a3a6b; stroke: #1a3a6b; }
+.svg-diamond { fill: #ffffff; stroke: #1a3a6b; stroke-width: 1.5; }
 
-.manual-shell.dark .svg-node--white { fill: #0f172a; stroke: #475569; }
-.manual-shell.dark .svg-node--amber { fill: rgba(120, 53, 15, 0.45); stroke: #f59e0b; }
-.manual-shell.dark .svg-node--purple { fill: rgba(76, 29, 149, 0.4); stroke: #a78bfa; }
-.manual-shell.dark .svg-diamond { fill: rgba(120, 53, 15, 0.65); stroke: #fbbf24; }
+.manual-shell.dark .svg-node--card { fill: #18191c; stroke: #2a303c; }
+.manual-shell.dark .svg-node--dashed { fill: #18191c; stroke: #3f4859; }
+.manual-shell.dark .svg-node--navy { fill: #1d4ed8; stroke: #2563eb; }
+.manual-shell.dark .svg-diamond { fill: #202226; stroke: #60a5fa; }
 
-.svg-mini-box { stroke-width: 1.6; }
-.svg-mini--blue { fill: #eff6ff; stroke: #3b82f6; }
-.svg-mini--indigo { fill: #eef2ff; stroke: #6366f1; }
-.svg-mini--purple { fill: #f5f3ff; stroke: #8b5cf6; }
-.svg-mini--green { fill: #ecfdf5; stroke: #10b981; }
-.svg-mini--teal { fill: #f0fdfa; stroke: #0d9488; }
-.manual-shell.dark .svg-mini--blue { fill: rgba(30, 58, 138, 0.35); }
-.manual-shell.dark .svg-mini--indigo { fill: rgba(49, 46, 129, 0.35); }
-.manual-shell.dark .svg-mini--purple { fill: rgba(76, 29, 149, 0.35); }
-.manual-shell.dark .svg-mini--green { fill: rgba(6, 78, 59, 0.4); }
-.manual-shell.dark .svg-mini--teal { fill: rgba(17, 94, 89, 0.38); }
+.svg-accent--navy { fill: #1a3a6b; }
+.svg-accent--amber { fill: #d97706; }
+.svg-accent--green { fill: #15803d; }
+.svg-accent--slate { fill: #64748b; }
 
-.svg-node-title { font-size: 13px; font-weight: 700; fill: #0f172a; font-family: inherit; }
-.svg-node-sub { font-size: 11px; fill: #475569; font-family: inherit; }
-.svg-node-title-light { font-size: 13px; font-weight: 700; fill: #ffffff; font-family: inherit; }
-.svg-node-sub-light { font-size: 11px; fill: #dbeafe; font-family: inherit; }
-.svg-diamond-text { font-size: 11.5px; font-weight: 700; fill: #78350f; font-family: inherit; }
-.svg-edge-lbl { font-size: 11px; font-weight: 700; font-family: inherit; }
+.svg-mini-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.25; }
+.svg-mini-box--dashed { stroke: #94a3b8; }
+.manual-shell.dark .svg-mini-box { fill: #18191c; stroke: #2a303c; }
+.manual-shell.dark .svg-mini-box--dashed { stroke: #3f4859; }
 
-.manual-shell.dark .svg-node-title { fill: #f8fafc; }
-.manual-shell.dark .svg-node-sub { fill: #cbd5e1; }
-.manual-shell.dark .svg-diamond-text { fill: #fef3c7; }
+.svg-top-blue, .svg-top-indigo { fill: #1a3a6b; }
+.svg-top-purple { fill: #64748b; }
+.svg-top-green, .svg-top-teal { fill: #15803d; }
+.manual-shell.dark .svg-top-blue,
+.manual-shell.dark .svg-top-indigo { fill: #60a5fa; }
+
+.svg-node-title { font-size: 12.5px; font-weight: 700; fill: #0f172a; font-family: inherit; }
+.svg-node-sub { font-size: 10.8px; fill: #475569; font-family: inherit; }
+.svg-node-title-light { font-size: 12.5px; font-weight: 700; fill: #ffffff; font-family: inherit; }
+.svg-node-sub-light { font-size: 10.8px; fill: #cbd5e1; font-family: inherit; }
+.svg-diamond-text { font-size: 11px; font-weight: 700; fill: #1a3a6b; font-family: inherit; }
+.svg-edge-lbl { font-size: 10.5px; font-weight: 700; font-family: inherit; }
+
+.manual-shell.dark .svg-node-title { fill: #f1f5f9; }
+.manual-shell.dark .svg-node-sub { fill: #a8b8cd; }
+.manual-shell.dark .svg-diamond-text { fill: #93c5fd; }
 
 /* POV Accordions */
 .pov-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.65rem;
 }
 .pov-head-btn {
   width: 100%;
   background: transparent;
   border: none;
-  padding: 1.1rem 1.25rem;
+  padding: 0.9rem 1.1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
   cursor: pointer;
   text-align: left;
   color: inherit;
@@ -1223,58 +1345,80 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 .pov-head-left {
   display: flex;
   align-items: flex-start;
-  gap: 0.85rem;
+  gap: 0.75rem;
   flex: 1;
 }
-.pov-emoji {
-  font-size: 1.5rem;
-  line-height: 1.1;
+.pov-icon-box {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-page, #f1f5f9);
+  color: var(--color-primary, #1a3a6b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.pov-icon-box--green {
+  color: #15803d;
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.manual-shell.dark .pov-icon-box {
+  color: #93c5fd;
+}
+.manual-shell.dark .pov-icon-box--green {
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.3);
 }
 .pov-head-title-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
 .pov-head-title {
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: 0.94rem;
+  font-weight: 700;
   color: var(--text-primary);
 }
 .pov-you-pill {
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #0d9488;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm, 4px);
+  background: var(--color-primary, #1a3a6b);
   color: #fff;
 }
 .pov-route-pill,
 .shared-pill {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm, 4px);
   background: var(--bg-page);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
 }
 .shared-pill {
-  background: #d1fae5;
-  border-color: #6ee7b7;
-  color: #065f46;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
 }
-.manual-shell.dark .shared-pill { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.35); }
+.manual-shell.dark .shared-pill { background: rgba(22, 163, 74, 0.16); color: #86efac; border-color: rgba(22, 163, 74, 0.35); }
 
 .pov-head-purpose {
-  margin: 0.3rem 0 0 0;
-  font-size: 0.9rem;
+  margin: 0.25rem 0 0 0;
+  font-size: 0.84rem;
   color: var(--text-secondary);
 }
 .collapse-chevron {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 4px);
   background: var(--bg-page);
   border: 1px solid var(--border-color);
   display: inline-flex;
@@ -1289,62 +1433,62 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   color: var(--color-primary, #1a3a6b);
 }
 .pov-content {
-  padding: 1rem 1.25rem 1.25rem 1.25rem;
+  padding: 0.9rem 1.1rem 1.05rem 1.1rem;
   border-top: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  background: rgba(148, 163, 184, 0.04);
+  gap: 0.75rem;
+  background: var(--bg-surface-subtle, rgba(148, 163, 184, 0.04));
 }
 .pov-bullets {
   margin: 0;
-  padding-left: 1.25rem;
-  font-size: 0.88rem;
+  padding-left: 1.2rem;
+  font-size: 0.84rem;
   color: var(--text-secondary);
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 
 /* Explanation Cards & Tables */
 .doc-card {
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 0.85rem;
 }
 .doc-card-title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size: 0.98rem;
+  font-weight: 700;
   color: var(--text-primary);
 }
 .doc-card-desc {
-  margin: -0.35rem 0 0 0;
-  font-size: 0.9rem;
+  margin: -0.3rem 0 0 0;
+  font-size: 0.84rem;
   color: var(--text-secondary);
 }
 
 .routing-cards-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.95rem;
+  gap: 0.8rem;
 }
 .slo-three-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.95rem;
+  gap: 0.8rem;
 }
 .clean-subcard {
   background: var(--bg-page);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 1rem;
+  border-radius: var(--radius-md, 5px);
+  padding: 0.85rem 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
-.clean-subcard h4 { margin: 0; font-size: 0.94rem; font-weight: 700; color: var(--text-primary); }
-.clean-subcard p { margin: 0; font-size: 0.86rem; color: var(--text-secondary); }
+.clean-subcard h4 { margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); }
+.clean-subcard p { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
 .subcard-top {
   display: flex;
   align-items: center;
@@ -1352,76 +1496,111 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.subcard-who { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+.subcard-who { font-size: 0.76rem; font-weight: 600; color: var(--text-muted); }
 .path-strip {
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--color-primary, #1a3a6b);
   background: var(--bg-card);
-  border: 1px dashed var(--border-color);
-  border-radius: 8px;
-  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm, 4px);
+  padding: 0.32rem 0.55rem;
 }
 .manual-shell.dark .path-strip { color: #93c5fd; }
 
 .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid transparent;
+  width: fit-content;
+}
+.pill-dot,
+.sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-green, .sync-dot { background: #16a34a; }
+.dot-slate { background: #64748b; }
+.urgency-tag {
   display: inline-block;
   font-size: 0.74rem;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 999px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid transparent;
+  white-space: nowrap;
 }
-.pill-blue { background: #dbeafe; color: #1e40af; }
-.pill-amber { background: #fef3c7; color: #92400e; }
-.pill-green { background: #d1fae5; color: #065f46; }
-.pill-slate { background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary); }
-.manual-shell.dark .pill-blue { background: rgba(59, 130, 246, 0.25); color: #93c5fd; }
-.manual-shell.dark .pill-amber { background: rgba(245, 158, 11, 0.25); color: #fcd34d; }
-.manual-shell.dark .pill-green { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; }
+.urg-tinggi_darurat { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.urg-sedang         { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.urg-rendah         { background: #f0fdf4; color: #065f46; border-color: #bbf7d0; }
+.manual-shell.dark .urg-tinggi_darurat { background: rgba(220, 38, 38, 0.14); color: #fca5a5; border-color: rgba(220, 38, 38, 0.3); }
+.manual-shell.dark .urg-sedang         { background: rgba(217, 119, 6, 0.14); color: #fcd34d; border-color: rgba(217, 119, 6, 0.3); }
+.manual-shell.dark .urg-rendah         { background: rgba(22, 163, 74, 0.14); color: #86efac; border-color: rgba(22, 163, 74, 0.3); }
+.pill-blue { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+.pill-amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.pill-green { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+.pill-slate { background: var(--bg-card); border-color: var(--border-color); color: var(--text-secondary); }
+.manual-shell.dark .pill-blue { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border-color: rgba(59, 130, 246, 0.32); }
+.manual-shell.dark .pill-amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.32); }
+.manual-shell.dark .pill-green { background: rgba(22, 163, 74, 0.16); color: #86efac; border-color: rgba(22, 163, 74, 0.32); }
 
 /* Sync Bar & Prosedur Tabs untuk Master Data SLO */
 .slo-sync-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
-  padding: 0.75rem 0.95rem;
-  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md, 5px);
   background: var(--bg-page);
   border: 1px solid var(--border-color);
 }
 .slo-sync-info {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 .sync-pill {
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid transparent;
 }
-.sync-pill--ok { background: #d1fae5; color: #065f46; }
-.sync-pill--loading { background: #dbeafe; color: #1e40af; }
-.sync-pill--warn { background: #fef3c7; color: #92400e; }
-.manual-shell.dark .sync-pill--ok { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
-.manual-shell.dark .sync-pill--loading { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
-.manual-shell.dark .sync-pill--warn { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+.sync-pill--ok { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+.sync-pill--loading { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+.sync-pill--warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.manual-shell.dark .sync-pill--ok { background: rgba(22, 163, 74, 0.16); color: #86efac; border-color: rgba(22, 163, 74, 0.32); }
+.manual-shell.dark .sync-pill--loading { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border-color: rgba(59, 130, 246, 0.32); }
+.manual-shell.dark .sync-pill--warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.32); }
 .slo-sync-time {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 .slo-sync-actions {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 .slo-manage-link {
-  font-size: 0.8rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
   color: var(--color-primary, #1a3a6b);
   text-decoration: none;
 }
@@ -1431,27 +1610,30 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
 .slo-proc-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 .slo-proc-tab {
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-sm, 4px);
   border: 1px solid var(--border-color);
   background: var(--bg-page);
   color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.76rem;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
 }
-.slo-proc-tab:hover { border-color: #2563eb; color: #1e40af; }
-.slo-proc-tab.active { background: #1e3a8a; border-color: #1e3a8a; color: #ffffff; }
-.manual-shell.dark .slo-proc-tab:hover { color: #93c5fd; }
+.slo-proc-tab:hover { border-color: var(--color-primary, #1a3a6b); color: var(--color-primary, #1a3a6b); }
+.slo-proc-tab.active { background: var(--color-primary, #1a3a6b); border-color: var(--color-primary, #1a3a6b); color: #ffffff; }
+.manual-shell.dark .slo-proc-tab:hover { color: #93c5fd; border-color: #60a5fa; }
 .manual-shell.dark .slo-proc-tab.active { background: #2563eb; border-color: #2563eb; }
 
 .slo-proc-cell {
   vertical-align: middle !important;
-  background: rgba(148, 163, 184, 0.04);
+  background: var(--bg-surface-subtle, rgba(148, 163, 184, 0.04));
   border-right: 1px solid var(--border-color);
   white-space: nowrap;
 }
@@ -1459,72 +1641,88 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   opacity: 0.55;
 }
 
-.table-scroll { width: 100%; overflow-x: auto; }
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 5px);
+}
 .clean-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
 }
 .clean-table th,
 .clean-table td {
-  padding: 0.75rem 0.9rem;
+  padding: 0.55rem 0.75rem;
   text-align: left;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-subtle, var(--border-color));
   vertical-align: top;
 }
+.clean-table tbody tr:last-child td { border-bottom: none; }
 .clean-table th {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
   background: var(--bg-page);
+  border-bottom: 1px solid var(--border-color);
 }
-.clean-table--comfortable td { line-height: 1.55; }
-.cat-cell-title { font-weight: 700; color: var(--text-primary); }
+.clean-table--comfortable td { line-height: 1.5; }
+.cat-cell-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.cat-cell-icon { color: var(--color-primary, #1a3a6b); flex-shrink: 0; }
+.manual-shell.dark .cat-cell-icon { color: #93c5fd; }
 .row-highlight-amber { background: rgba(245, 158, 11, 0.07); }
 
 /* Part 2 Cards */
 .part2-steps-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.85rem;
 }
 .part2-card {
   background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 14px;
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-.part2-card--blue { border-left: 4px solid #2563eb; }
-.part2-card--teal { border-left: 4px solid #0d9488; }
-.part2-card--green { border-left: 4px solid #059669; }
-.part2-card--navy { border-left: 4px solid #1e3a8a; }
-.part2-card h3 { margin: 0.2rem 0 0 0; font-size: 1rem; font-weight: 800; color: var(--text-primary); }
-.part2-card p { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
-
-.clean-bullets {
-  margin: 0;
-  padding-left: 1.25rem;
-  font-size: 0.92rem;
-  color: var(--text-secondary);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: var(--radius-lg, 6px);
+  padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
 }
+.part2-card--blue { border-left: 3px solid #2563eb; }
+.part2-card--teal { border-left: 3px solid #0d9488; }
+.part2-card--green { border-left: 3px solid #15803d; }
+.part2-card--navy { border-left: 3px solid #1a3a6b; }
+.part2-card h3 { margin: 0.15rem 0 0 0; font-size: 0.94rem; font-weight: 700; color: var(--text-primary); }
+.part2-card p { margin: 0; font-size: 0.84rem; color: var(--text-secondary); }
+
+.clean-bullets {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
 
 .manual-bottom-bar {
-  padding-top: 1.25rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
   flex-wrap: wrap;
 }
-.bottom-copy { font-size: 0.84rem; color: var(--text-muted); }
+.bottom-copy { font-size: 0.8rem; color: var(--text-muted); }
 
 @media (max-width: 900px) {
   .manual-quick-links { display: none; }
@@ -1534,9 +1732,9 @@ const filteredPart2Steps = computed(() => PART2_STEPS_SIMPLE.filter(matches));
   .part2-steps-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .mobile-swipe-hint { display: block; }
-  .hero-title { font-size: 1.38rem; }
-  .manual-hero-card { padding: 1.25rem; }
+  .mobile-swipe-hint { display: inline-flex; }
+  .hero-title { font-size: 1.25rem; }
+  .manual-hero-card { padding: 1rem; }
 }
 @media print {
   .print-hide { display: none !important; }

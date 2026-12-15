@@ -14,7 +14,7 @@
         class="btn btn-primary btn-sm btn-prev-create"
         @click="openModalCreate"
       >
-        <span class="btn-prev-plus">+</span>
+        <Plus :size="15" :stroke-width="1.75" />
         <span>Daftarkan Fasilitas Servis</span>
       </button>
     </div>
@@ -29,8 +29,8 @@
           @click="setStatusFilter('')"
         >
           <span class="status-chip-dot dot-all"></span>
-          Semua
-          <span class="status-chip-badge">{{ summary.total || 0 }}</span>
+          <span>Semua</span>
+          <span class="status-chip-badge tabular-nums">{{ summary.total || 0 }}</span>
         </button>
         <button
           type="button"
@@ -38,8 +38,9 @@
           :class="{ 'status-chip--active chip-safe': statusFilter === 'safe' }"
           @click="setStatusFilter('safe')"
         >
-          🟢 Aman
-          <span class="status-chip-badge badge-safe">{{ summary.safe || 0 }}</span>
+          <span class="status-chip-dot dot-safe"></span>
+          <span>Aman</span>
+          <span class="status-chip-badge badge-safe tabular-nums">{{ summary.safe || 0 }}</span>
         </button>
         <button
           type="button"
@@ -47,8 +48,9 @@
           :class="{ 'status-chip--active chip-due': statusFilter === 'due' }"
           @click="setStatusFilter('due')"
         >
-          🟡 Jatuh Tempo
-          <span class="status-chip-badge badge-due">{{ summary.due || 0 }}</span>
+          <span class="status-chip-dot dot-due"></span>
+          <span>Jatuh Tempo</span>
+          <span class="status-chip-badge badge-due tabular-nums">{{ summary.due || 0 }}</span>
         </button>
         <button
           type="button"
@@ -56,8 +58,9 @@
           :class="{ 'status-chip--active chip-overdue': statusFilter === 'overdue' }"
           @click="setStatusFilter('overdue')"
         >
-          🔴 Overdue
-          <span class="status-chip-badge badge-overdue">{{ summary.overdue || 0 }}</span>
+          <span class="status-chip-dot dot-overdue"></span>
+          <span>Terlambat</span>
+          <span class="status-chip-badge badge-overdue tabular-nums">{{ summary.overdue || 0 }}</span>
         </button>
       </div>
     </div>
@@ -67,10 +70,7 @@
       <!-- Toolbar Pencarian & Filter Unit (Seragam AllTicketsView / PoListView) -->
       <div class="table-toolbar">
         <div class="toolbar-search">
-          <svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
+          <Search :size="15" :stroke-width="1.75" class="toolbar-search-icon" aria-hidden="true" />
           <input
             v-model="searchQuery"
             type="text"
@@ -78,7 +78,9 @@
             placeholder="Cari fasilitas, mesin, atau ruangan..."
             @input="debounceSearch"
           />
-          <button v-if="searchQuery" type="button" class="clear-search-btn" @click="clearSearch" title="Hapus pencarian">✕</button>
+          <button v-if="searchQuery" type="button" class="clear-search-btn" @click="clearSearch" title="Hapus pencarian">
+            <X :size="14" :stroke-width="1.75" />
+          </button>
         </div>
 
         <div class="toolbar-filter-item">
@@ -103,11 +105,12 @@
       </div>
 
       <div v-else-if="schedules.length === 0" class="empty-state">
-        <div class="empty-icon">🛠️</div>
+        <div class="empty-icon"><Wrench :size="30" :stroke-width="1.5" /></div>
         <h3>Tidak Ada Jadwal Servis</h3>
         <p>Belum ada fasilitas preventif yang sesuai dengan kriteria filter saat ini.</p>
         <button v-if="canAddSchedule" type="button" class="btn btn-outline btn-sm" style="margin-top:0.75rem;" @click="openModalCreate">
-          + Daftarkan Fasilitas Pertama
+          <Plus :size="14" :stroke-width="1.75" />
+          <span>Daftarkan Fasilitas Pertama</span>
         </button>
       </div>
 
@@ -120,31 +123,41 @@
                 <th class="sortable" style="min-width:175px;" @click="toggleSort('unit')" title="Urutkan Unit & Lokasi">
                   Unit &amp; Lokasi
                   <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
-                    {{ getSortIcon('unit') }}
+                    <ArrowUp v-if="sortBy === 'unit' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'unit' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="min-width:250px;" @click="toggleSort('facility_name')" title="Urutkan Nama Fasilitas / Mesin">
                   Fasilitas / Mesin
                   <span class="sort-icon" :class="{ active: sortBy === 'facility_name' }">
-                    {{ getSortIcon('facility_name') }}
+                    <ArrowUp v-if="sortBy === 'facility_name' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'facility_name' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable text-center" style="min-width:105px;" @click="toggleSort('frequency_months')" title="Urutkan Siklus Interval">
                   Siklus
                   <span class="sort-icon" :class="{ active: sortBy === 'frequency_months' }">
-                    {{ getSortIcon('frequency_months') }}
+                    <ArrowUp v-if="sortBy === 'frequency_months' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'frequency_months' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="min-width:115px;" @click="toggleSort('last_service_date')" title="Urutkan Tanggal Servis Terakhir">
                   Terakhir
                   <span class="sort-icon" :class="{ active: sortBy === 'last_service_date' }">
-                    {{ getSortIcon('last_service_date') }}
+                    <ArrowUp v-if="sortBy === 'last_service_date' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'last_service_date' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="min-width:155px;" @click="toggleSort('next_due_date')" title="Urutkan Jatuh Tempo & Status">
                   Jatuh Tempo
                   <span class="sort-icon" :class="{ active: sortBy === 'next_due_date' }">
-                    {{ getSortIcon('next_due_date') }}
+                    <ArrowUp v-if="sortBy === 'next_due_date' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'next_due_date' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th style="width:1%;white-space:nowrap;" class="text-center">Aksi</th>
@@ -152,11 +165,15 @@
             </thead>
             <tbody>
               <tr v-for="(item, idx) in paginatedSchedules" :key="item.id" :class="`row--${item.status_indicator}`">
-                <td class="text-center row-num">{{ pageStart + idx }}</td>
+                <td class="text-center row-num tabular-nums">{{ pageStart + idx }}</td>
                 <td>
                   <div class="unit-name-val">{{ item.unit?.name || '—' }}</div>
                   <div class="location-text">
-                    <span>{{ item.room?.area_category === 'area_luar' ? '🌿' : '📍' }} {{ item.location_name }}</span>
+                    <span class="loc-inline">
+                      <Trees v-if="item.room?.area_category === 'area_luar'" :size="12" :stroke-width="1.75" />
+                      <MapPin v-else :size="12" :stroke-width="1.75" />
+                      <span>{{ item.location_name }}</span>
+                    </span>
                     <span v-if="item.room?.floor_level" class="location-meta">({{ item.room.floor_level }})</span>
                     <span v-else-if="item.is_custom_location" class="location-custom-tag">[Lain-lain]</span>
                   </div>
@@ -164,30 +181,31 @@
                 <td>
                   <div class="facility-title-row">
                     <span class="facility-name">{{ item.facility_name }}</span>
-                    <span class="qty-pill">{{ item.quantity || 1 }} {{ item.unit_metric || 'Unit' }}</span>
+                    <span class="qty-pill tabular-nums">{{ item.quantity || 1 }} {{ item.unit_metric || 'Unit' }}</span>
                   </div>
                   <div v-if="item.service_scope" class="scope-text" :title="item.service_scope">
                     {{ item.service_scope }}
                   </div>
                 </td>
                 <td class="text-center">
-                  <span class="freq-pill">Tiap {{ item.frequency_months }} Bln</span>
+                  <span class="freq-pill tabular-nums">Tiap {{ item.frequency_months }} Bln</span>
                 </td>
                 <td>
-                  <span class="date-text">{{ formatDate(item.last_service_date) }}</span>
+                  <span class="date-text tabular-nums">{{ formatDate(item.last_service_date) }}</span>
                 </td>
                 <td>
                   <div class="due-date-row">
-                    <span class="due-date">{{ formatDate(item.next_due_date) }}</span>
-                    <span class="status-indicator-badge" :class="`badge--${item.status_indicator}`">
+                    <span class="due-date tabular-nums">{{ formatDate(item.next_due_date) }}</span>
+                    <span class="status-indicator-badge tabular-nums" :class="`badge--${item.status_indicator}`">
+                      <span class="indicator-dot" :class="`dot-${item.status_indicator}`"></span>
                       <template v-if="item.status_indicator === 'overdue'">
-                        🔴 Terlewat {{ Math.abs(item.days_remaining) }} Hari
+                        Terlambat {{ Math.abs(item.days_remaining) }} Hari
                       </template>
                       <template v-else-if="item.status_indicator === 'due'">
-                        🟡 Sisa {{ item.days_remaining }} Hari
+                        Sisa {{ item.days_remaining }} Hari
                       </template>
                       <template v-else>
-                        🟢 Aman ({{ item.days_remaining }} Hari)
+                        Aman ({{ item.days_remaining }} Hari)
                       </template>
                     </span>
                   </div>
@@ -205,9 +223,7 @@
                   >
                     <span v-if="triggeringId === item.id" class="spinner-sm"></span>
                     <template v-else>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                      </svg>
+                      <Zap :size="13" :stroke-width="2" />
                       <span>Proses</span>
                     </template>
                   </button>
@@ -218,15 +234,11 @@
                     class="btn-prev-ticket"
                     :title="`Buka Tiket #${item.active_ticket.id}`"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      <polyline points="15 3 21 3 21 9" />
-                      <line x1="10" y1="14" x2="21" y2="3" />
-                    </svg>
+                    <ExternalLink :size="13" :stroke-width="1.75" />
                     <span>Buka</span>
                   </router-link>
 
-                  <!-- Tombol Edit & Hapus (SVG 30x30 seragam dengan tabel Master Data) -->
+                  <!-- Tombol Edit & Hapus (30x30 seragam dengan tabel Master Data) -->
                   <button
                     v-if="canManageSchedule"
                     type="button"
@@ -234,10 +246,7 @@
                     title="Ubah rincian jadwal"
                     @click="openModalEdit(item)"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
+                    <Pencil :size="14" :stroke-width="1.75" />
                   </button>
                   <button
                     v-if="canManageSchedule"
@@ -246,12 +255,7 @@
                     title="Hapus jadwal"
                     @click="handleDelete(item)"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="3 6 5 6 21 6" />
-                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                      <path d="M10 11v6M14 11v6" />
-                      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                    </svg>
+                    <Trash2 :size="14" :stroke-width="1.75" />
                   </button>
                 </div>
               </td>
@@ -280,11 +284,15 @@
         <div class="modal-header">
           <div class="modal-header-info">
             <h3 class="modal-title">
-              {{ isEditMode ? '✏️ Edit Fasilitas Servis' : '➕ Daftarkan Fasilitas Servis Rutin' }}
+              <Pencil v-if="isEditMode" :size="15" :stroke-width="1.75" />
+              <Plus v-else :size="15" :stroke-width="1.75" />
+              <span>{{ isEditMode ? 'Edit Fasilitas Servis' : 'Daftarkan Fasilitas Servis Rutin' }}</span>
             </h3>
-            <p class="modal-subtitle">Jadwalkan pemeliharaan berkala sarpras & mesin untuk perawatan preventif.</p>
+            <p class="modal-subtitle">Jadwalkan pemeliharaan berkala sarpras &amp; mesin untuk perawatan preventif.</p>
           </div>
-          <button type="button" class="modal-close-btn" @click="showModal = false" aria-label="Tutup">✕</button>
+          <button type="button" class="modal-close-btn" @click="showModal = false" aria-label="Tutup">
+            <X :size="15" :stroke-width="1.75" />
+          </button>
         </div>
 
         <form @submit.prevent="submitFormSchedule" class="modal-form">
@@ -334,7 +342,8 @@
                   class="btn btn-outline btn-xs"
                   @click="addServiceItemRow"
                 >
-                  + Tambah Baris
+                  <Plus :size="13" :stroke-width="1.75" />
+                  <span>Tambah Baris</span>
                 </button>
               </div>
 
@@ -393,7 +402,7 @@
                           :disabled="formSchedule.items.length === 1"
                           title="Hapus baris"
                         >
-                          ✕
+                          <X :size="13" :stroke-width="1.75" />
                         </button>
                       </td>
                     </tr>
@@ -474,6 +483,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  Plus, Search, X, Wrench, ArrowUp, ArrowDown, ArrowUpDown,
+  Trees, MapPin, Zap, ExternalLink, Pencil, Trash2,
+} from 'lucide-vue-next';
 import { usePreventiveStore } from '@/stores/preventive';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
@@ -513,6 +526,7 @@ const isLoading = computed(() => preventiveStore.isLoading);
 
 const {
   sortBy,
+  sortDir,
   currentPage,
   perPage,
   totalItems,
@@ -521,7 +535,6 @@ const {
   pageEnd,
   paginatedItems: paginatedSchedules,
   toggleSort,
-  getSortIcon,
   resetPage,
 } = useTableControls(schedules, {
   defaultSortBy: 'next_due_date',
@@ -666,10 +679,10 @@ const loadData = async () => {
   await preventiveStore.fetchSchedules(params);
 };
 
-// Aksi ⚡ Proses Servis
+// Aksi Proses Servis
 const handleTriggerService = async (item) => {
   const isConfirmed = await confirm({
-    title: '⚡ Terbitkan Tiket Servis Rutin?',
+    title: 'Terbitkan Tiket Servis Rutin?',
     message: `Sistem akan otomatis membuat tiket Pemeliharaan baru untuk "${item.facility_name}" di ${item.location_name} (${item.unit?.name}). Tiket akan masuk ke alur review berjenjang. Lanjutkan?`,
     confirmText: 'Ya, Terbitkan Tiket',
     cancelText: 'Batal',
@@ -833,38 +846,30 @@ onMounted(async () => {
 <style scoped>
 /* Header Button (Menyerupai + Buat Draf PO pada PoListView) */
 .btn-prev-create {
-  padding: 0.42rem 0.9rem;
+  padding: 0.42rem 0.85rem;
   min-height: 36px;
-  border-radius: 8px;
-  gap: 0.35rem;
+  border-radius: var(--radius-md, 5px);
+  gap: 0.375rem;
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
-.btn-prev-plus {
-  font-size: 1.1rem;
-  font-weight: 300;
-  line-height: 1;
-  margin-right: 0.15rem;
-  display: inline-flex;
-  align-items: center;
-}
 
 /* ── STATUS CHIPS (Seragam AllTicketsView) ── */
 .status-chips-wrap {
-  margin-bottom: 1rem;
+  margin-bottom: 0.875rem;
 }
 .status-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 .status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.38rem 0.72rem;
-  border-radius: 8px;
+  gap: 0.375rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm, 4px);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
@@ -872,7 +877,7 @@ onMounted(async () => {
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: all 0.15s ease;
   white-space: nowrap;
 }
 .status-chip:hover {
@@ -884,14 +889,18 @@ onMounted(async () => {
   height: 7px;
   border-radius: 50%;
   display: inline-block;
+  flex-shrink: 0;
 }
 .dot-all { background: #64748b; }
+.dot-safe { background: #16a34a; }
+.dot-due { background: #d97706; }
+.dot-overdue { background: #dc2626; }
 .status-chip-badge {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  padding: 0.08rem 0.38rem;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.06);
+  padding: 0.06rem 0.35rem;
+  border-radius: 3px;
+  background: var(--bg-surface-subtle, rgba(0, 0, 0, 0.06));
   min-width: 18px;
   text-align: center;
 }
@@ -900,29 +909,32 @@ onMounted(async () => {
   color: #fff !important;
   border-color: var(--color-primary, #1a3a6b) !important;
 }
+.status-chip--active .status-chip-dot {
+  background: #fff !important;
+}
 .status-chip--active .status-chip-badge {
-  background: rgba(255, 255, 255, 0.25) !important;
+  background: rgba(255, 255, 255, 0.22) !important;
   color: #fff !important;
 }
 .status-chip--active.chip-safe {
-  background: #16a34a !important;
-  border-color: #16a34a !important;
+  background: #166534 !important;
+  border-color: #166534 !important;
 }
 .status-chip--active.chip-due {
-  background: #d97706 !important;
-  border-color: #d97706 !important;
+  background: #b45309 !important;
+  border-color: #b45309 !important;
 }
 .status-chip--active.chip-overdue {
-  background: #dc2626 !important;
-  border-color: #dc2626 !important;
+  background: #b91c1c !important;
+  border-color: #b91c1c !important;
 }
 
 /* ── TOOLBAR DALAM CARD (Seragam AllTicketsView / MasterRoomView) ── */
 .table-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border-color);
   align-items: center;
   justify-content: space-between;
@@ -934,73 +946,80 @@ onMounted(async () => {
 }
 .toolbar-search-icon {
   position: absolute;
-  left: 0.75rem;
+  left: 0.7rem;
   top: 50%;
   transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
   color: var(--text-muted);
   pointer-events: none;
 }
 .toolbar-input {
-  padding-left: 2.25rem !important;
+  padding-left: 2.15rem !important;
   padding-right: 2rem;
   width: 100%;
-  height: 38px;
-  font-size: 0.875rem;
+  height: 36px;
+  font-size: 0.84rem;
 }
 .clear-search-btn {
   position: absolute;
-  right: 0.55rem;
+  right: 0.5rem;
   top: 50%;
   transform: translateY(-50%);
   background: none;
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.2rem;
 }
+.clear-search-btn:hover { color: var(--text-primary); }
 .toolbar-filter-item {
-  min-width: 190px;
+  min-width: 195px;
 }
 .toolbar-select {
   width: 100%;
-  height: 38px;
-  font-size: 0.875rem;
+  height: 36px;
+  font-size: 0.84rem;
 }
 
 /* ── CELL & ASSET TYPOGRAPHY (Seragam data-table / MasterRoomView / MasterVendorView) ── */
 .data-table th.text-center {
   text-align: center;
 }
-.row--overdue td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
-.row--due td:first-child     { box-shadow: inset 3px 0 0 #f59e0b; }
+.row--overdue td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
+.row--due td:first-child     { box-shadow: inset 3px 0 0 #d97706; }
 .row-num {
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
 .unit-name-val {
   font-weight: 700;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: 0.84rem;
 }
 .location-text {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
   margin-top: 2px;
   line-height: 1.4;
 }
+.loc-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  vertical-align: middle;
+}
 .location-meta {
   color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   margin-left: 0.25rem;
 }
 .location-custom-tag {
   color: var(--color-info);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   margin-left: 0.25rem;
 }
@@ -1008,50 +1027,54 @@ onMounted(async () => {
 .facility-title-row {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
 }
 .facility-name {
   font-weight: 600;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: 0.84rem;
 }
 .qty-pill {
   display: inline-block;
-  padding: 0.14rem 0.5rem;
-  border-radius: 6px;
+  padding: 0.1rem 0.42rem;
+  border-radius: 4px;
   background: rgba(26, 58, 107, 0.08);
   color: var(--color-primary);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
 }
+:global(.dark) .qty-pill {
+  background: rgba(96, 165, 250, 0.15);
+  color: #93c5fd;
+}
 .scope-text {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
-  margin-top: 3px;
+  margin-top: 2px;
   max-width: 360px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .freq-pill {
   display: inline-block;
-  padding: 0.22rem 0.65rem;
-  border-radius: 9999px;
+  padding: 0.18rem 0.55rem;
+  border-radius: 4px;
   background: var(--bg-page);
   border: 1px solid var(--border-color);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .date-text {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -1059,27 +1082,38 @@ onMounted(async () => {
 .due-date-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 .due-date {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--text-primary);
   white-space: nowrap;
 }
 .status-indicator-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  gap: 0.35rem;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 0.71rem;
+  font-weight: 600;
   width: fit-content;
   white-space: nowrap;
 }
-.badge--safe    { background: #dcfce7; color: #15803d; }
-.badge--due     { background: #fef3c7; color: #b45309; }
-.badge--overdue { background: #fee2e2; color: #b91c1c; }
+.indicator-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.badge--safe    { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+.badge--due     { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.badge--overdue { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+:global(.dark) .badge--safe    { background: rgba(22, 163, 74, 0.14); color: #86efac; border-color: rgba(22, 163, 74, 0.3); }
+:global(.dark) .badge--due     { background: rgba(217, 119, 6, 0.14); color: #fcd34d; border-color: rgba(217, 119, 6, 0.3); }
+:global(.dark) .badge--overdue { background: rgba(220, 38, 38, 0.14); color: #fca5a5; border-color: rgba(220, 38, 38, 0.3); }
 
 /* Action cell: 1 clean horizontal line */
 .action-col-cell {
@@ -1090,38 +1124,28 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   flex-wrap: nowrap;
   white-space: nowrap;
 }
 
 .btn-prev-trigger,
 .btn-prev-ticket {
-  height: 30px;
-  width: 88px;
-  padding: 0 0.6rem;
-  border-radius: 8px;
+  height: 28px;
+  min-width: 80px;
+  padding: 0 0.55rem;
+  border-radius: var(--radius-sm, 4px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 600;
   font-family: inherit;
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.16s ease;
-}
-.btn-prev-trigger svg,
-.btn-prev-ticket svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-  display: block;
-}
-.btn-prev-trigger,
-.btn-prev-ticket {
+  transition: background 0.15s ease, border-color 0.15s ease;
   border: 1px solid var(--color-primary, #1a3a6b);
   background: var(--color-primary, #1a3a6b);
   color: #fff;
@@ -1130,8 +1154,6 @@ onMounted(async () => {
 .btn-prev-ticket:hover {
   background: var(--color-primary-dark, #132c52);
   border-color: var(--color-primary-dark, #132c52);
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(26, 58, 107, 0.22);
   color: #fff;
 }
 .btn-prev-trigger:disabled {
@@ -1145,22 +1167,25 @@ onMounted(async () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 3.5rem 1rem;
+  padding: 3rem 1rem;
   text-align: center;
   color: var(--text-muted);
 }
 .empty-icon {
-  font-size: 2.5rem;
+  color: var(--text-muted);
   margin-bottom: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .empty-state h3 {
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 .empty-state p {
-  font-size: 0.825rem;
+  font-size: 0.8125rem;
   margin-top: 0.25rem;
 }
 
@@ -1168,31 +1193,31 @@ onMounted(async () => {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.25rem;
+  padding: 1rem;
   z-index: 1000;
 }
 .modal-card {
   background: var(--bg-card);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--radius-lg, 6px);
   border: 1px solid var(--border-color);
   max-width: 760px;
   width: 100%;
   max-height: 92vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.28);
   overflow: hidden;
 }
 .modal-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 1rem 1.25rem 0.85rem;
+  padding: 0.9rem 1.15rem 0.8rem;
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-card);
   flex-shrink: 0;
@@ -1202,13 +1227,16 @@ onMounted(async () => {
   flex-direction: column;
 }
 .modal-title {
-  font-size: 1rem;
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.96rem;
+  font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 .modal-subtitle {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
   margin: 0.2rem 0 0 0;
 }
@@ -1218,16 +1246,15 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  border: none;
-  background: var(--bg-page, #f1f5f9);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
   color: var(--text-muted);
-  font-size: 0.85rem;
   cursor: pointer;
   transition: all 0.15s;
 }
 .modal-close-btn:hover {
-  background: #e2e8f0;
+  background: var(--bg-hover, #e2e8f0);
   color: var(--text-primary);
 }
 .modal-form {
@@ -1297,15 +1324,15 @@ onMounted(async () => {
 .prev-modal-section {
   background: var(--bg-page, #f8fafc);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 0.85rem 1rem;
+  border-radius: var(--radius-lg, 6px);
+  padding: 0.8rem 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 .prev-section-title {
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--color-primary, #1a3a6b);
   display: flex;
   align-items: center;
@@ -1314,13 +1341,13 @@ onMounted(async () => {
 .prev-section-grid {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 .prev-count-pill {
   font-size: 0.7rem;
   font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 999px;
+  padding: 1px 6px;
+  border-radius: 4px;
   background: rgba(26, 58, 107, 0.1);
   color: var(--color-primary);
 }
@@ -1333,7 +1360,7 @@ onMounted(async () => {
 .prev-items-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--radius-md, 5px);
   background: var(--bg-card);
 }
 .prev-items-table {

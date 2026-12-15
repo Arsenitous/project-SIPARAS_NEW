@@ -35,12 +35,16 @@
       </div>
 
       <div v-else-if="totalCount >= maxFiles" class="uploader-state">
-        <span class="uploader-icon">✅</span>
+        <span class="uploader-icon uploader-icon--ok">
+          <CheckCircle2 :size="24" :stroke-width="1.75" />
+        </span>
         <p class="uploader-state-text">Maksimal {{ maxFiles }} foto sudah terpenuhi</p>
       </div>
 
       <div v-else class="uploader-state">
-        <span class="uploader-icon">📸</span>
+        <span class="uploader-icon">
+          <Camera :size="24" :stroke-width="1.75" />
+        </span>
         <p class="uploader-state-title">
           {{ isDragging ? 'Lepaskan untuk upload' : title }}
         </p>
@@ -63,9 +67,9 @@
               :disabled="isBusy || totalCount >= maxFiles"
               @change="handleFileUpload"
             />
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0;"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <Upload :size="14" :stroke-width="1.75" />
             <span>Pilih dari Galeri</span>
-            <span style="opacity:0.6;font-size:0.75rem;flex-shrink:0;">({{ totalCount }}/{{ maxFiles }})</span>
+            <span class="tabular-nums" style="opacity:0.65;font-size:0.75rem;flex-shrink:0;">({{ totalCount }}/{{ maxFiles }})</span>
           </label>
 
           <!-- Desktop HTTPS/localhost: buka popup Live Webcam -->
@@ -76,7 +80,7 @@
             @click.stop="showCameraModal = true"
             :disabled="isBusy || totalCount >= maxFiles"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0;"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <Camera :size="14" :stroke-width="1.75" />
             <span>Ambil Foto</span>
           </button>
 
@@ -96,7 +100,7 @@
               :disabled="isBusy || totalCount >= maxFiles"
               @change="handleFileUpload"
             />
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0;"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <Camera :size="14" :stroke-width="1.75" />
             <span>Ambil Foto</span>
           </label>
         </div>
@@ -105,7 +109,8 @@
         <p v-if="!useLiveCameraModal && canUseWebCamera" class="uploader-cam-fallback" @click.stop>
           Kamera bawaan tidak terbuka?
           <button type="button" class="uploader-inline-link" @click.stop="showCameraModal = true" :disabled="isBusy">
-            📷 Buka Kamera Browser
+            <Camera :size="13" :stroke-width="1.75" />
+            <span>Buka Kamera Browser</span>
           </button>
         </p>
       </div>
@@ -113,8 +118,8 @@
 
     <!-- Error Message -->
     <div v-if="errorMessage" class="uploader-error">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      {{ errorMessage }}
+      <AlertCircle :size="14" :stroke-width="1.75" />
+      <span>{{ errorMessage }}</span>
     </div>
 
     <!-- Preview Grid (mode pengajuan lokal) -->
@@ -132,9 +137,9 @@
             @click="removeFile(index)"
             title="Hapus foto"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:12px;height:12px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <X :size="12" :stroke-width="2" />
           </button>
-          <div class="preview-badge">
+          <div class="preview-badge tabular-nums">
             {{ formatSize(file.file.size) }}
           </div>
         </div>
@@ -148,7 +153,7 @@
         @click="triggerFileInput"
         title="Tambah foto"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:22px;height:22px;color:var(--text-muted);"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <Plus :size="20" :stroke-width="1.75" style="color:var(--text-muted);" />
       </div>
     </div>
 
@@ -164,6 +169,7 @@
 
 <script setup>
 import { ref, computed, onUnmounted } from 'vue';
+import { CheckCircle2, Camera, Upload, AlertCircle, X, Plus } from 'lucide-vue-next';
 import LiveCameraModal from '@/components/LiveCameraModal.vue';
 import {
   compressImageFile,
@@ -397,6 +403,9 @@ onUnmounted(() => {
 }
 
 .uploader-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   border: none;
   background: none;
   padding: 0;
@@ -412,13 +421,18 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .uploader-icon {
-  font-size: 2.25rem;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
   margin-bottom: 0.25rem;
+}
+.uploader-icon--ok {
+  color: var(--color-success);
 }
 
 .uploader-state-title {

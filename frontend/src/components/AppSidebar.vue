@@ -17,9 +17,7 @@
       title="Perluas Sidebar"
       aria-label="Perluas Sidebar"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <polyline points="9 18 15 12 9 6"/>
-      </svg>
+      <ChevronRight :size="15" :stroke-width="1.75" />
     </button>
 
     <!-- Logo Area -->
@@ -41,12 +39,12 @@
 
       <transition name="fade-text">
         <button v-if="!effectiveCollapsed && !isMobileViewport" class="sidebar-collapse-btn-header" @click.stop="toggleCollapse" title="Ciutkan Sidebar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+          <ChevronLeft :size="16" :stroke-width="1.75" />
         </button>
       </transition>
 
       <button v-if="isMobileViewport" class="sidebar-mobile-close-btn" @click.stop="$emit('close')" title="Tutup Menu" aria-label="Tutup Menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <X :size="16" :stroke-width="1.75" />
       </button>
     </div>
 
@@ -64,7 +62,9 @@
             :title="effectiveCollapsed ? item.label : ''"
             @click="handleManualBookClick"
           >
-            <span class="sidebar-link-icon" v-html="item.icon"></span>
+            <span class="sidebar-link-icon">
+              <component :is="item.icon" :size="16" :stroke-width="1.75" />
+            </span>
             <transition name="fade-text">
               <span v-if="!effectiveCollapsed" class="sidebar-link-label">{{ item.label }}</span>
             </transition>
@@ -77,13 +77,15 @@
             :class="{ active: isActive(item.to) }"
             :title="effectiveCollapsed ? item.label : ''"
           >
-            <span class="sidebar-link-icon" v-html="item.icon"></span>
+            <span class="sidebar-link-icon">
+              <component :is="item.icon" :size="16" :stroke-width="1.75" />
+            </span>
             <transition name="fade-text">
               <span v-if="!effectiveCollapsed" class="sidebar-link-label">{{ item.label }}</span>
             </transition>
             <!-- Badge -->
             <transition name="fade-text">
-              <span v-if="!effectiveCollapsed && item.badge" class="sidebar-badge">{{ item.badge }}</span>
+              <span v-if="!effectiveCollapsed && item.badge" class="sidebar-badge tabular-nums">{{ item.badge }}</span>
             </transition>
             <span v-if="effectiveCollapsed && item.badge" class="sidebar-badge-dot"></span>
           </router-link>
@@ -102,13 +104,15 @@
             @click="toggleMasterGroup"
             :title="effectiveCollapsed ? 'Master Data' : ''"
           >
-            <span class="sidebar-link-icon" v-html="icons.master"></span>
+            <span class="sidebar-link-icon">
+              <Database :size="16" :stroke-width="1.75" />
+            </span>
             <transition name="fade-text">
               <span v-if="!effectiveCollapsed" class="sidebar-link-label">Master Data</span>
             </transition>
             <transition name="fade-text">
               <span v-if="!effectiveCollapsed" class="sidebar-group-chevron" :class="{ rotated: masterOpen }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:13px;height:13px;"><polyline points="6 9 12 15 18 9"/></svg>
+                <ChevronDown :size="14" :stroke-width="1.75" />
               </span>
             </transition>
           </button>
@@ -118,27 +122,27 @@
             <div v-if="!effectiveCollapsed && masterOpen" class="sidebar-sub-group">
               <router-link to="/master-data/units" class="sidebar-sub-link" :class="{ active: isActive('/master-data/units') }">
                 <span class="sub-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                  <Building2 :size="15" :stroke-width="1.75" />
                 </span>
-                Unit Operasional
+                <span>Unit Operasional</span>
               </router-link>
               <router-link to="/master-data/rooms" class="sidebar-sub-link" :class="{ active: isActive('/master-data/rooms') }">
                 <span class="sub-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+                  <DoorOpen :size="15" :stroke-width="1.75" />
                 </span>
-                Ruangan &amp; Area
+                <span>Ruangan &amp; Area</span>
               </router-link>
               <router-link to="/master-data/vendors" class="sidebar-sub-link" :class="{ active: isActive('/master-data/vendors') }">
                 <span class="sub-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><rect x="9" y="12" width="6" height="10"/><path d="M1 9l2 2 2-2"/><path d="M21 9l-2 2-2-2"/></svg>
+                  <Factory :size="15" :stroke-width="1.75" />
                 </span>
-                Mitra Vendor
+                <span>Mitra Vendor</span>
               </router-link>
               <router-link to="/master-data/slo" class="sidebar-sub-link" :class="{ active: isActive('/master-data/slo') }">
                 <span class="sub-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <Clock :size="15" :stroke-width="1.75" />
                 </span>
-                Target SLO Tiket
+                <span>Target SLO Tiket</span>
               </router-link>
             </div>
           </transition>
@@ -146,16 +150,24 @@
           <!-- Collapsed: show direct links with icons only (desktop only) -->
           <template v-if="effectiveCollapsed">
             <router-link to="/master-data/units" class="sidebar-link" :class="{ active: isActive('/master-data/units') }" title="Unit Operasional">
-              <span class="sidebar-link-icon">🏫</span>
+              <span class="sidebar-link-icon">
+                <Building2 :size="16" :stroke-width="1.75" />
+              </span>
             </router-link>
             <router-link to="/master-data/rooms" class="sidebar-link" :class="{ active: isActive('/master-data/rooms') }" title="Ruangan & Area">
-              <span class="sidebar-link-icon">🚪</span>
+              <span class="sidebar-link-icon">
+                <DoorOpen :size="16" :stroke-width="1.75" />
+              </span>
             </router-link>
             <router-link to="/master-data/vendors" class="sidebar-link" :class="{ active: isActive('/master-data/vendors') }" title="Mitra Vendor">
-              <span class="sidebar-link-icon">🏭</span>
+              <span class="sidebar-link-icon">
+                <Factory :size="16" :stroke-width="1.75" />
+              </span>
             </router-link>
             <router-link to="/master-data/slo" class="sidebar-link" :class="{ active: isActive('/master-data/slo') }" title="Target SLO Tiket">
-              <span class="sidebar-link-icon">⏱️</span>
+              <span class="sidebar-link-icon">
+                <Clock :size="16" :stroke-width="1.75" />
+              </span>
             </router-link>
           </template>
         </div>
@@ -168,7 +180,9 @@
           :class="{ active: isActive('/admin/users') }"
           :title="effectiveCollapsed ? 'Manajemen Pengguna' : ''"
         >
-          <span class="sidebar-link-icon" v-html="icons.users"></span>
+          <span class="sidebar-link-icon">
+            <Users :size="16" :stroke-width="1.75" />
+          </span>
           <transition name="fade-text">
             <span v-if="!effectiveCollapsed" class="sidebar-link-label">Manajemen Pengguna</span>
           </transition>
@@ -179,8 +193,8 @@
     <!-- Dark Mode Toggle -->
     <div class="sidebar-darkmode">
       <button class="sidebar-darkmode-btn" @click="$emit('toggle-dark')" :title="isDark ? 'Mode Terang' : 'Mode Gelap'">
-        <svg v-if="isDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        <Sun v-if="isDark" :size="15" :stroke-width="1.75" />
+        <Moon v-else :size="15" :stroke-width="1.75" />
         <transition name="fade-text">
           <span v-if="!effectiveCollapsed">{{ isDark ? 'Mode Terang' : 'Mode Gelap' }}</span>
         </transition>
@@ -199,7 +213,7 @@
           <p v-if="authStore.user?.unit" class="sidebar-profile-unit">{{ authStore.user.unit?.name }}</p>
         </div>
         <button class="sidebar-logout-btn" @click="handleLogout" title="Keluar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <LogOut :size="15" :stroke-width="1.75" />
         </button>
       </template>
 
@@ -214,9 +228,9 @@
         <button
           class="sidebar-logout-btn sidebar-logout-btn--collapsed"
           @click="handleLogout"
-          title="Keluar (Logout)"
+          title="Keluar"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <LogOut :size="15" :stroke-width="1.75" />
         </button>
       </template>
     </div>
@@ -226,6 +240,31 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import {
+  LayoutDashboard,
+  FilePlus2,
+  ClipboardList,
+  ClipboardCheck,
+  CheckCircle2,
+  FileText,
+  CalendarCheck,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Database,
+  Users,
+  Building2,
+  DoorOpen,
+  Factory,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  X,
+  Sun,
+  Moon,
+  LogOut,
+} from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
@@ -278,13 +317,10 @@ const toggleCollapse = () => {
 const isActive = (path) => {
   if (route.path === path) return true;
 
-  // Khusus /dashboard: aktif jika di root ('/') atau '/dashboard'
   if (path === '/dashboard') {
     return route.path === '/' || route.path === '/dashboard';
   }
 
-  // Khusus /tickets: HANYA aktif jika persis '/tickets' atau detail tiket '/tickets/:id'
-  // Jangan aktif jika rute spesifik lainnya seperti '/tickets/create' atau '/tickets/asp-review'
   if (path === '/tickets') {
     if (route.path === '/tickets/create' || route.path === '/tickets/asp-review') {
       return false;
@@ -292,7 +328,6 @@ const isActive = (path) => {
     return route.path.startsWith('/tickets');
   }
 
-  // Untuk menu bersarang lainnya (contoh /master-data/..., /purchase-orders/...)
   return route.path.startsWith(path + '/');
 };
 
@@ -303,7 +338,7 @@ const userInitials = computed(() => {
     asp_wilayah: 'AS', kd_sarpras: 'KD', admin_sarpras: 'AD',
     koordinator_ski: 'SK', koordinator_utama: 'KU',
   };
-  return abbr[role] || role.slice(0,2).toUpperCase() || '?';
+  return abbr[role] || role.slice(0, 2).toUpperCase() || '?';
 });
 
 const formatRole = (role) => {
@@ -320,41 +355,23 @@ const formatRole = (role) => {
   return map[role] || role;
 };
 
-// SVG icons inline
-const icons = {
-  dashboard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
-  ticket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><path d="M15 12h.01"/></svg>`,
-  ticketList: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
-  ticketPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a2 2 0 012-2h16a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V9z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`,
-  review: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>`,
-  bell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>`,
-  manual: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>`,
-  approval: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-  po: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  preventive: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M11 14l2 2 4-4"/></svg>`,
-  report: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
-  master: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>`,
-  users: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>`,
-};
-
 const menuItems = computed(() => {
   const role = authStore.user?.role;
   const items = [
-    { to: '/dashboard', label: 'Dashboard', icon: icons.dashboard },
+    { to: '/dashboard', label: 'Beranda', icon: LayoutDashboard },
   ];
 
   if (['superadmin', 'kepsek', 'dept_ygpkb', 'asp_wilayah', 'kd_sarpras'].includes(role)) {
-    items.push({ to: '/tickets/create', label: 'Buat Tiket', icon: icons.ticketPlus });
+    items.push({ to: '/tickets/create', label: 'Buat Tiket', icon: FilePlus2 });
   }
 
-  // Daftar Semua Tiket — semua role
-  items.push({ to: '/tickets', label: 'Daftar Tiket', icon: icons.ticketList });
+  items.push({ to: '/tickets', label: 'Daftar Tiket', icon: ClipboardList });
 
   if (role === 'asp_wilayah') {
     items.push({
       to: '/tickets/asp-review',
-      label: 'Antrean Review ASP',
-      icon: icons.review,
+      label: 'Antrean Tinjauan ASP',
+      icon: ClipboardCheck,
       badge: props.pendingCount > 0 ? props.pendingCount : null,
     });
   }
@@ -362,54 +379,50 @@ const menuItems = computed(() => {
   if (role === 'kd_sarpras') {
     items.push({
       to: '/approval-desk',
-      label: 'Approval KD',
-      icon: icons.approval,
+      label: 'Persetujuan KD',
+      icon: CheckCircle2,
       badge: props.pendingCount > 0 ? props.pendingCount : null,
     });
   }
 
   if (['admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'koordinator_utama', 'koordinator_ski'].includes(role)) {
-    items.push({ to: '/purchase-orders', label: 'Manajemen PO & BAST', icon: icons.po });
+    items.push({ to: '/purchase-orders', label: 'Manajemen PO & BAST', icon: FileText });
   }
 
-  // Modul Pemeliharaan Preventif (Tanpa dept_ygpkb — pemeliharaan gedung ditangani Divisi Sarpras)
   if (['superadmin', 'admin_sarpras', 'kd_sarpras', 'asp_wilayah', 'kepsek', 'koordinator_ski', 'koordinator_utama'].includes(role)) {
-    items.push({ to: '/preventive', label: 'Jadwal Preventif', icon: icons.preventive });
+    items.push({ to: '/preventive', label: 'Jadwal Preventif', icon: CalendarCheck });
   }
 
-  // Modul Laporan Baku (Semua Role Berwenang)
   if (role === 'kepsek') {
-    items.push({ to: '/reports', label: 'Laporan Unit', icon: icons.report });
+    items.push({ to: '/reports', label: 'Laporan Unit', icon: BarChart3 });
   } else if (role === 'asp_wilayah') {
-    items.push({ to: '/reports', label: 'Laporan Wilayah', icon: icons.report });
+    items.push({ to: '/reports', label: 'Laporan Wilayah', icon: BarChart3 });
   } else if (role === 'kd_sarpras') {
-    items.push({ to: '/reports', label: 'Laporan Sarpras', icon: icons.report });
+    items.push({ to: '/reports', label: 'Laporan Sarpras', icon: BarChart3 });
   } else if (['koordinator_ski', 'koordinator_utama'].includes(role)) {
-    items.push({ to: '/reports', label: 'Laporan Eksekutif', icon: icons.report });
+    items.push({ to: '/reports', label: 'Laporan Eksekutif', icon: BarChart3 });
   } else if (['superadmin', 'admin_sarpras'].includes(role)) {
-    items.push({ to: '/reports', label: 'Laporan Sarpras', icon: icons.report });
+    items.push({ to: '/reports', label: 'Laporan Sarpras', icon: BarChart3 });
   }
 
-  // Inbox Notifikasi Pergerakan — semua role (Opsi A)
   items.push({
     to: '/notifications',
     label: 'Inbox Notifikasi',
-    icon: icons.bell,
+    icon: Bell,
     badge: props.notifNewCount > 0 ? props.notifNewCount : null,
   });
 
-  // Manual Book SIPARAS — disisipkan tepat di bawah Inbox Notifikasi (semua role)
   items.push({
     to: '/manual-book',
     label: 'Manual Book',
-    icon: icons.manual,
+    icon: BookOpen,
     requiresConfirm: true,
   });
 
   return items;
 });
 
-const hasMasterAccess  = computed(() => ['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role));
+const hasMasterAccess = computed(() => ['superadmin', 'admin_sarpras', 'kd_sarpras'].includes(authStore.user?.role));
 const hasUserMgmtAccess = computed(() => ['superadmin', 'kd_sarpras', 'admin_sarpras'].includes(authStore.user?.role));
 const isMasterActive = computed(() => route.path.startsWith('/master-data'));
 
@@ -418,10 +431,9 @@ const toggleMasterGroup = () => {
   if (!effectiveCollapsed.value) masterOpen.value = !masterOpen.value;
   else router.push('/master-data/units');
 };
-// Auto-open when on master data pages
+
 watch(() => route.path, (p) => {
   if (p.startsWith('/master-data')) masterOpen.value = true;
-  // Auto-close mobile drawer on navigation
   emit('close');
 }, { immediate: true });
 
@@ -442,7 +454,7 @@ const handleManualBookClick = async () => {
 const handleLogout = async () => {
   try {
     await authStore.logout();
-    toast.success('Anda telah keluar dari sistem.', 'Logout Berhasil');
+    toast.success('Anda telah keluar dari sistem.', 'Keluar Berhasil');
     router.push('/login');
   } catch {
     router.push('/login');
@@ -455,12 +467,11 @@ const handleLogout = async () => {
 .sidebar-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(15, 23, 42, 0.55);
   z-index: 99;
-  backdrop-filter: blur(2px);
 }
-.overlay-fade-enter-active { transition: opacity 0.25s ease; }
-.overlay-fade-leave-active { transition: opacity 0.2s ease; }
+.overlay-fade-enter-active { transition: opacity 0.2s ease; }
+.overlay-fade-leave-active { transition: opacity 0.15s ease; }
 .overlay-fade-enter-from, .overlay-fade-leave-to { opacity: 0; }
 
 /* ── SIDEBAR BASE ── */
@@ -469,64 +480,57 @@ const handleLogout = async () => {
   top: 0;
   left: 0;
   height: 100vh;
-  width: var(--sidebar-width, 180px);
+  width: var(--sidebar-width, 236px);
   background: var(--bg-sidebar, #0f2347);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   z-index: 100;
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-sidebar, 4px 0 20px rgba(0,0,0,0.15));
-  overflow: visible; /* allow collapse btn to stick out */
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: var(--shadow-sidebar, 2px 0 10px rgba(15, 23, 42, 0.12));
+  overflow: visible;
 }
-/* clip inner fixed sections only, preserve scrollable nav */
 .sidebar > *:not(.sidebar-collapse-btn):not(.sidebar-nav) { overflow: hidden; flex-shrink: 0; }
 .sidebar--collapsed {
-  width: var(--sidebar-collapsed, 68px);
+  width: var(--sidebar-collapsed, 64px);
 }
 
 /* ── MOBILE DRAWER MODE ── */
 @media (max-width: 768px) {
   .sidebar {
-    /* On mobile, sidebar is hidden off-screen by default */
-    width: 280px !important;
+    width: 268px !important;
     transform: translateX(-100%);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 200;
   }
   .sidebar--mobile-open {
     transform: translateX(0);
-    box-shadow: 4px 0 40px rgba(0, 0, 0, 0.4);
+    box-shadow: 4px 0 28px rgba(0, 0, 0, 0.4);
   }
 }
 
 /* ── COLLAPSE / EXPAND FLOATING EDGE BUTTON ── */
 .sidebar-collapse-btn {
   position: absolute;
-  top: 19px;
+  top: 14px;
   right: -13px;
   width: 26px;
   height: 26px;
-  border-radius: 50%;
+  border-radius: 5px;
   background: var(--bg-sidebar, #0f2347);
-  border: 2px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   z-index: 120;
 }
 .sidebar-collapse-btn:hover {
   background: var(--color-primary, #1a3a6b);
   border-color: #ffffff;
-  transform: scale(1.18);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-}
-.sidebar-collapse-btn svg {
-  width: 14px;
-  height: 14px;
 }
 @media (max-width: 768px) {
   .sidebar-collapse-btn,
@@ -541,19 +545,19 @@ const handleLogout = async () => {
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  padding: 0 0.625rem;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-  height: var(--topbar-height, 64px);
-  min-height: 64px;
-  transition: background 0.2s;
+  padding: 0 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  height: var(--topbar-height, 54px);
+  min-height: 54px;
+  transition: background 0.15s;
 }
 .sidebar-logo.cursor-pointer { cursor: pointer; }
-.sidebar-logo.cursor-pointer:hover { background: rgba(255,255,255,0.03); }
+.sidebar-logo.cursor-pointer:hover { background: rgba(255, 255, 255, 0.04); }
 
 .sidebar-logo-inner {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
   min-width: 0;
 }
 
@@ -569,12 +573,12 @@ const handleLogout = async () => {
 }
 
 .sidebar-logo-img {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   flex-shrink: 0;
   filter: brightness(0) invert(1);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .sidebar--collapsed .sidebar-logo-img {
@@ -583,60 +587,58 @@ const handleLogout = async () => {
 .sidebar-logo-text { overflow: hidden; white-space: nowrap; }
 .sidebar-appname {
   display: block;
-  font-size: 0.9rem;
-  font-weight: 800;
+  font-size: 0.875rem;
+  font-weight: 700;
   color: #fff;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   line-height: 1.2;
 }
 .sidebar-tagline {
   display: block;
   font-size: 0.65rem;
-  color: var(--text-sidebar-muted, rgba(255,255,255,0.5));
-  letter-spacing: 0.04em;
+  color: var(--text-sidebar-muted, rgba(255, 255, 255, 0.52));
+  letter-spacing: 0.03em;
   margin-top: 1px;
 }
 
 /* ── COLLAPSE TOGGLE BUTTON IN HEADER ── */
 .sidebar-collapse-btn-header {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.1);
-  color: rgba(255,255,255,0.7);
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: background-color 0.15s, color 0.15s;
   flex-shrink: 0;
 }
 .sidebar-collapse-btn-header:hover {
-  background: rgba(255,255,255,0.15);
+  background: rgba(255, 255, 255, 0.15);
   color: #fff;
 }
-.sidebar-collapse-btn-header svg { width: 16px; height: 16px; }
 
 .sidebar-mobile-close-btn {
   display: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(255,255,255,0.14);
-  color: rgba(255,255,255,0.85);
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
   cursor: pointer;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background 0.18s, color 0.18s;
+  transition: background 0.15s, color 0.15s;
 }
 .sidebar-mobile-close-btn:hover {
-  background: rgba(255,255,255,0.18);
+  background: rgba(255, 255, 255, 0.18);
   color: #fff;
 }
-.sidebar-mobile-close-btn svg { width: 16px; height: 16px; }
 @media (max-width: 768px) {
   .sidebar-mobile-close-btn {
     display: inline-flex;
@@ -649,38 +651,39 @@ const handleLogout = async () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 0 0.625rem 0.5rem;
+  gap: 0.125rem;
+  padding: 0.25rem 0.5rem 0.5rem;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
-.sidebar-nav::-webkit-scrollbar { width: 5px; }
-.sidebar-nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
+.sidebar-nav::-webkit-scrollbar { width: 4px; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
 .sidebar-nav::-webkit-scrollbar-track { background: transparent; }
-.sidebar-nav-section { margin-bottom: 0.5rem; }
+.sidebar-nav-section { margin-bottom: 0.35rem; }
 .sidebar-section-label {
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--text-sidebar-muted, rgba(255,255,255,0.4));
-  padding: 0.75rem 0.5rem 0.375rem;
+  letter-spacing: 0.08em;
+  color: var(--text-sidebar-muted, rgba(255, 255, 255, 0.45));
+  padding: 0.6rem 0.5rem 0.25rem;
 }
 
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem 0.75rem;
-  border-radius: 10px;
+  gap: 0.5rem;
+  padding: 0.48rem 0.65rem;
+  border-radius: 5px;
   text-decoration: none;
-  color: var(--text-sidebar, rgba(255,255,255,0.8));
-  transition: all 0.2s;
+  color: var(--text-sidebar, rgba(255, 255, 255, 0.82));
+  transition: background-color 0.15s, color 0.15s;
   position: relative;
   white-space: nowrap;
   overflow: hidden;
+  margin-bottom: 1px;
 }
 .sidebar-link--confirm {
   width: 100%;
@@ -695,67 +698,74 @@ const handleLogout = async () => {
   padding-left: 0;
   padding-right: 0;
 }
-.sidebar-link:hover { background: var(--bg-sidebar-item, rgba(255,255,255,0.06)); color: #fff; }
-.sidebar-link.active { background: var(--bg-sidebar-active, rgba(255,255,255,0.15)); color: #fff; font-weight: 600; }
+.sidebar-link:hover { background: var(--bg-sidebar-item, rgba(255, 255, 255, 0.07)); color: #fff; }
+.sidebar-link.active { background: var(--bg-sidebar-active, rgba(255, 255, 255, 0.14)); color: #fff; font-weight: 600; }
 .sidebar-link.active::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 20%;
-  height: 60%;
+  top: 18%;
+  height: 64%;
   width: 3px;
   background: var(--color-accent, #c8a84b);
-  border-radius: 0 3px 3px 0;
+  border-radius: 0 2px 2px 0;
 }
 
-.sidebar-link-icon { width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-.sidebar-link-icon :deep(svg) { width: 100%; height: 100%; }
+.sidebar-link-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .sidebar-link-label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.84rem;
+  font-size: 0.8125rem;
 }
 
 .sidebar-badge {
   background: var(--color-error, #dc2626);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  min-width: 22px;
+  padding: 0.1rem 0.38rem;
+  border-radius: 4px;
+  min-width: 20px;
   line-height: 1.25;
   text-align: center;
   flex-shrink: 0;
   margin-left: auto;
 }
 .sidebar-badge-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   background: var(--color-error, #dc2626);
   border-radius: 50%;
   position: absolute;
-  top: 8px;
+  top: 6px;
   right: 8px;
 }
 
 /* ── DARK MODE TOGGLE ── */
-.sidebar-darkmode { padding: 0.5rem 0.625rem; }
+.sidebar-darkmode { padding: 0.4rem 0.5rem; }
 .sidebar-darkmode-btn {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   width: 100%;
-  padding: 0.5rem 0.75rem;
-  border-radius: 10px;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(255,255,255,0.08);
-  color: rgba(255,255,255,0.65);
-  font-size: 0.8125rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.8rem;
+  font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s, color 0.15s;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -764,17 +774,16 @@ const handleLogout = async () => {
   padding-left: 0;
   padding-right: 0;
 }
-.sidebar-darkmode-btn:hover { background: rgba(255,255,255,0.10); color: #fff; }
-.sidebar-darkmode-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+.sidebar-darkmode-btn:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
 
 /* ── PROFILE ── */
 .sidebar-profile {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 0.875rem;
-  border-top: 1px solid rgba(255,255,255,0.08);
-  min-height: 72px;
+  gap: 0.625rem;
+  padding: 0.7rem 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  min-height: 62px;
   overflow: hidden;
 }
 
@@ -782,21 +791,22 @@ const handleLogout = async () => {
   flex-direction: column !important;
   justify-content: center !important;
   align-items: center !important;
-  gap: 0.5rem !important;
-  padding: 0.75rem 0 !important;
-  min-height: 84px !important;
+  gap: 0.45rem !important;
+  padding: 0.65rem 0 !important;
+  min-height: 78px !important;
 }
 
 .sidebar-logout-btn--collapsed {
   margin: 0 auto !important;
 }
 .sidebar-profile-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--color-accent, #c8a84b), var(--color-primary-light, #2a5298));
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  background: var(--color-primary, #1a3a6b);
+  border: 1px solid rgba(200, 168, 75, 0.45);
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -804,30 +814,29 @@ const handleLogout = async () => {
   flex-shrink: 0;
 }
 .sidebar-profile-info { flex: 1; min-width: 0; overflow: hidden; }
-.sidebar-profile-name { font-size: 0.8125rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sidebar-profile-role { font-size: 0.7rem; color: var(--color-accent, #c8a84b); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sidebar-profile-unit { font-size: 0.65rem; color: rgba(255,255,255,0.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.sidebar-profile-name { font-size: 0.78rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-profile-role { font-size: 0.68rem; color: var(--color-accent, #c8a84b); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-profile-unit { font-size: 0.64rem; color: rgba(255, 255, 255, 0.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
 .sidebar-logout-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(220,38,38,0.15);
-  border: 1px solid rgba(220,38,38,0.25);
-  color: #f87171;
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: #fca5a5;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s, color 0.15s;
   flex-shrink: 0;
 }
-.sidebar-logout-btn:hover { background: rgba(220,38,38,0.3); color: #fff; }
-.sidebar-logout-btn svg { width: 16px; height: 16px; }
+.sidebar-logout-btn:hover { background: rgba(220, 38, 38, 0.32); color: #fff; }
 
 /* ── TEXT FADE TRANSITION ── */
 .fade-text-enter-active,
-.fade-text-leave-active { transition: opacity 0.2s ease; }
+.fade-text-leave-active { transition: opacity 0.15s ease; }
 .fade-text-enter-from,
 .fade-text-leave-to { opacity: 0; }
 
@@ -838,13 +847,14 @@ const handleLogout = async () => {
   border: none;
   background: none;
   text-align: left;
+  font-family: inherit;
 }
 .sidebar-group-chevron {
   margin-left: auto;
   display: flex;
   align-items: center;
-  color: var(--text-muted);
-  transition: transform 0.25s ease;
+  color: var(--text-sidebar-muted);
+  transition: transform 0.2s ease;
   flex-shrink: 0;
 }
 .sidebar-group-chevron.rotated { transform: rotate(-180deg); }
@@ -852,42 +862,41 @@ const handleLogout = async () => {
 /* Sub-items */
 .sidebar-sub-group {
   overflow: hidden;
-  margin-left: 0.75rem;
-  border-left: 2px solid rgba(255,255,255,0.12);
+  margin-left: 0.7rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
   margin-bottom: 0.25rem;
   padding-left: 0;
 }
 .sidebar-sub-link {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem 0.75rem 0.5rem 0.875rem;
-  font-size: 0.83rem;
+  gap: 0.5rem;
+  padding: 0.42rem 0.65rem 0.42rem 0.8rem;
+  font-size: 0.78rem;
   font-weight: 500;
-  color: var(--text-sidebar, rgba(255,255,255,0.8));
+  color: var(--text-sidebar, rgba(255, 255, 255, 0.8));
   text-decoration: none;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 5px 5px 0;
   transition: background 0.15s, color 0.15s;
   white-space: nowrap;
 }
 .sidebar-sub-link:hover {
-  background: rgba(255,255,255,0.06);
+  background: rgba(255, 255, 255, 0.06);
   color: #fff;
 }
 .sidebar-sub-link.active {
-  background: rgba(255,255,255,0.12);
+  background: rgba(255, 255, 255, 0.12);
   color: #fff;
   font-weight: 600;
 }
 .sub-icon {
-  width: 16px; height: 16px; flex-shrink: 0;
+  width: 15px; height: 15px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   opacity: 0.85;
 }
-.sub-icon svg { width: 16px; height: 16px; }
 
 /* Sub-expand transition */
-.sub-expand-enter-active { animation: sub-in 0.22s ease; }
-.sub-expand-leave-active { animation: sub-in 0.18s ease reverse; }
-@keyframes sub-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.sub-expand-enter-active { animation: sub-in 0.18s ease; }
+.sub-expand-leave-active { animation: sub-in 0.14s ease reverse; }
+@keyframes sub-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 </style>

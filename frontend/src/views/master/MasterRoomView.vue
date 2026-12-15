@@ -6,14 +6,15 @@
         <h1 class="page-title">Master Ruangan &amp; Area Lokasi</h1>
         <p class="page-subtitle">Pilih unit untuk mengecek dan mengelola daftar ruangan maupun area luar/selasar per unit.</p>
       </div>
-      <button v-if="canManage" class="btn btn-primary room-add-btn" @click="openBatchModal">
-        <span style="font-size:1.1rem;margin-right:0.25rem;">+</span> Tambah Ruangan (Batch)
+      <button v-if="canManage" class="btn btn-primary btn-sm room-add-btn" @click="openBatchModal">
+        <Plus :size="15" :stroke-width="1.75" />
+        <span>Tambah Ruangan (Batch)</span>
       </button>
     </div>
 
     <!-- Split Layout: Kiri Daftar Unit | Kanan Ruangan Unit Terpilih -->
     <div v-if="masterStore.isLoading && masterStore.units.length === 0" class="card" style="padding:2rem;">
-      <div class="skeleton" style="height:360px;border-radius:10px;"></div>
+      <div class="skeleton" style="height:360px;border-radius:6px;"></div>
     </div>
 
     <div v-else class="unit-master-layout">
@@ -31,8 +32,10 @@
               {{ selectedUnit ? `${selectedUnit.name} (${selectedUnit.unit_code})` : 'Pilih Unit Kerja...' }}
             </strong>
           </span>
-          <span class="mus-action">
-            {{ mobileUnitDrawerOpen ? 'Tutup ▲' : `Ganti Unit (${filteredUnits.length}) ▾` }}
+          <span class="mus-action tabular-nums">
+            <span>{{ mobileUnitDrawerOpen ? 'Tutup' : `Ganti Unit (${filteredUnits.length})` }}</span>
+            <ChevronUp v-if="mobileUnitDrawerOpen" :size="13" :stroke-width="1.75" />
+            <ChevronDown v-else :size="13" :stroke-width="1.75" />
           </span>
         </button>
       </div>
@@ -41,10 +44,14 @@
       <aside class="card unit-list-panel" :class="{ 'is-mobile-open': mobileUnitDrawerOpen }">
         <div class="unit-panel-head">
           <div class="unit-panel-title-row">
-            <h2>Daftar Unit ({{ filteredUnits.length }})</h2>
+            <h2 class="tabular-nums">Daftar Unit ({{ filteredUnits.length }})</h2>
             <div style="display:flex;align-items:center;gap:0.25rem;">
-              <button type="button" class="btn btn-ghost btn-sm" @click="refreshAll" title="Segarkan">↺</button>
-              <button type="button" class="btn btn-ghost btn-sm mobile-unit-close-btn" @click="mobileUnitDrawerOpen = false" title="Tutup daftar unit">✕</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="refreshAll" title="Segarkan">
+                <RotateCcw :size="14" :stroke-width="1.75" />
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm mobile-unit-close-btn" @click="mobileUnitDrawerOpen = false" title="Tutup daftar unit">
+                <X :size="14" :stroke-width="1.75" />
+              </button>
             </div>
           </div>
           <input
@@ -76,12 +83,14 @@
           >
             <div class="unit-pick-top">
               <span class="unit-pick-name">{{ u.name }}</span>
-              <span class="unit-pick-code">{{ u.unit_code }}</span>
+              <span class="unit-pick-code tabular-nums">{{ u.unit_code }}</span>
             </div>
-            <div class="unit-pick-counts">
+            <div class="unit-pick-counts tabular-nums">
               <span class="pick-pill pick-pill--total">{{ unitStats(u.id).total }} Lokasi</span>
               <span class="pick-sub">
-                🏢 {{ unitStats(u.id).indoor }} · 🌿 {{ unitStats(u.id).outdoor }}
+                <span class="sub-stat-inline"><Building2 :size="11" :stroke-width="1.75" /> {{ unitStats(u.id).indoor }}</span>
+                <span>·</span>
+                <span class="sub-stat-inline"><Trees :size="11" :stroke-width="1.75" /> {{ unitStats(u.id).outdoor }}</span>
               </span>
             </div>
           </button>
@@ -103,16 +112,19 @@
           <div class="selected-unit-banner">
             <div>
               <div class="selected-unit-title-row">
-                <h2>🏫 {{ selectedUnit.name }}</h2>
-                <span class="unit-code-badge">{{ selectedUnit.unit_code }}</span>
+                <h2>
+                  <School :size="17" :stroke-width="1.75" class="unit-banner-icon" />
+                  <span>{{ selectedUnit.name }}</span>
+                </h2>
+                <span class="unit-code-badge tabular-nums">{{ selectedUnit.unit_code }}</span>
                 <span class="unit-cat-pill">{{ formatUnitCat(selectedUnit.category) }}</span>
               </div>
-              <div class="selected-unit-stats">
+              <div class="selected-unit-stats tabular-nums">
                 <span>Total Terdaftar: <strong>{{ selectedUnitStats.total }}</strong></span>
                 <span>·</span>
-                <span>🏢 Ruangan: <strong>{{ selectedUnitStats.indoor }}</strong></span>
+                <span class="sub-stat-inline"><Building2 :size="12" :stroke-width="1.75" /> Ruangan: <strong>{{ selectedUnitStats.indoor }}</strong></span>
                 <span>·</span>
-                <span>🌿 Area Luar / Selasar: <strong>{{ selectedUnitStats.outdoor }}</strong></span>
+                <span class="sub-stat-inline"><Trees :size="12" :stroke-width="1.75" /> Area Luar / Selasar: <strong>{{ selectedUnitStats.outdoor }}</strong></span>
                 <span v-if="selectedUnitStats.inactive > 0" style="color:var(--text-muted);">
                   · Nonaktif: {{ selectedUnitStats.inactive }}
                 </span>
@@ -120,7 +132,8 @@
             </div>
 
             <button v-if="canManage" class="btn btn-primary btn-sm" @click="openBatchModal">
-              + Tambah ke {{ selectedUnit.unit_code }}
+              <Plus :size="14" :stroke-width="1.75" />
+              <span>Tambah ke {{ selectedUnit.unit_code }}</span>
             </button>
           </div>
 
@@ -128,14 +141,12 @@
           <div class="room-filter-bar">
             <div class="room-filter-top">
               <div class="filter-search-wrap">
-                <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
+                <Search :size="15" :stroke-width="1.75" class="filter-search-icon" />
                 <input
                   v-model="roomSearch"
                   type="text"
                   class="form-input"
-                  style="padding-left:2.4rem;"
+                  style="padding-left:2.35rem;"
                   placeholder="Cari nama ruangan, area, atau lantai di unit ini…"
                 />
               </div>
@@ -145,11 +156,9 @@
                 :class="{ 'is-open': showMobileRoomFilters, 'has-active': activeRoomFilterCount > 0 }"
                 @click="showMobileRoomFilters = !showMobileRoomFilters"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:14px;height:14px;">
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-                </svg>
+                <Filter :size="14" :stroke-width="1.75" />
                 <span>Filter</span>
-                <span v-if="activeRoomFilterCount > 0" class="room-filter-badge">{{ activeRoomFilterCount }}</span>
+                <span v-if="activeRoomFilterCount > 0" class="room-filter-badge tabular-nums">{{ activeRoomFilterCount }}</span>
               </button>
             </div>
 
@@ -188,7 +197,7 @@
           </div>
 
           <div v-else-if="unitFilteredRooms.length === 0" class="empty-state">
-            <div style="font-size:2.5rem;margin-bottom:0.5rem;">🚪</div>
+            <div class="empty-icon-wrap"><DoorOpen :size="28" :stroke-width="1.5" /></div>
             <p style="font-weight:700;color:var(--text-secondary);">Belum ada data ruangan di {{ selectedUnit.name }}</p>
             <p style="color:var(--text-muted);font-size:0.84rem;margin-top:0.25rem;">
               Klik <strong>+ Tambah ke {{ selectedUnit.unit_code }}</strong> untuk mendaftarkan ruangan dan area selasar unit ini sekaligus.
@@ -204,25 +213,33 @@
                     <th class="sortable" style="width:170px;" @click="toggleSort('area_category')" title="Urutkan Kategori Area">
                       Kategori Area
                       <span class="sort-icon" :class="{ active: sortBy === 'area_category' }">
-                        {{ getSortIcon('area_category') }}
+                        <ArrowUp v-if="sortBy === 'area_category' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                        <ArrowDown v-else-if="sortBy === 'area_category' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                        <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                       </span>
                     </th>
                     <th class="sortable" @click="toggleSort('name')" title="Urutkan Nama Ruangan / Area">
                       Nama Ruangan / Area
                       <span class="sort-icon" :class="{ active: sortBy === 'name' }">
-                        {{ getSortIcon('name') }}
+                        <ArrowUp v-if="sortBy === 'name' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                        <ArrowDown v-else-if="sortBy === 'name' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                        <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                       </span>
                     </th>
                     <th class="sortable" style="width:140px;" @click="toggleSort('floor_level')" title="Urutkan Lantai / Zona">
                       Lantai / Zona
                       <span class="sort-icon" :class="{ active: sortBy === 'floor_level' }">
-                        {{ getSortIcon('floor_level') }}
+                        <ArrowUp v-if="sortBy === 'floor_level' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                        <ArrowDown v-else-if="sortBy === 'floor_level' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                        <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                       </span>
                     </th>
                     <th class="sortable" style="width:110px;" @click="toggleSort('is_active')" title="Urutkan Status">
                       Status
                       <span class="sort-icon" :class="{ active: sortBy === 'is_active' }">
-                        {{ getSortIcon('is_active') }}
+                        <ArrowUp v-if="sortBy === 'is_active' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                        <ArrowDown v-else-if="sortBy === 'is_active' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                        <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                       </span>
                     </th>
                     <th v-if="canManage" style="width:130px;">Aksi</th>
@@ -230,13 +247,15 @@
                 </thead>
                 <tbody>
                   <tr v-for="(room, idx) in paginatedRooms" :key="room.id">
-                    <td class="row-num">{{ pageStart + idx }}</td>
+                    <td class="row-num tabular-nums">{{ pageStart + idx }}</td>
                   <td>
                     <span
                       class="cat-badge"
                       :class="room.area_category === 'area_luar' ? 'cat-outdoor' : 'cat-indoor'"
                     >
-                      {{ room.area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan' }}
+                      <Trees v-if="room.area_category === 'area_luar'" :size="12" :stroke-width="1.75" />
+                      <Building2 v-else :size="12" :stroke-width="1.75" />
+                      <span>{{ room.area_category === 'area_luar' ? 'Area Luar / Selasar' : 'Ruangan' }}</span>
                     </span>
                   </td>
                   <td>
@@ -252,24 +271,18 @@
                   <td v-if="canManage">
                     <div style="display:flex;gap:0.35rem;">
                       <button class="action-btn action-btn-edit" @click="openEdit(room)" title="Edit ruangan">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-                          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                        </svg>
+                        <Pencil :size="14" :stroke-width="1.75" />
                       </button>
                       <button
                         class="action-btn action-btn-toggle"
                         @click="handleToggleActive(room)"
                         :title="room.is_active ? 'Nonaktifkan sementara' : 'Aktifkan kembali'"
                       >
-                        {{ room.is_active ? '⏸' : '▶' }}
+                        <Pause v-if="room.is_active" :size="14" :stroke-width="1.75" />
+                        <Play v-else :size="14" :stroke-width="1.75" />
                       </button>
                       <button class="action-btn action-btn-danger" @click="handleDelete(room)" title="Hapus ruangan">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <polyline points="3 6 5 6 21 6"/>
-                          <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
-                          <path d="M10 11v6M14 11v6"/>
-                        </svg>
+                        <Trash2 :size="14" :stroke-width="1.75" />
                       </button>
                     </div>
                   </td>
@@ -286,26 +299,39 @@
                     class="cat-badge"
                     :class="room.area_category === 'area_luar' ? 'cat-outdoor' : 'cat-indoor'"
                   >
-                    {{ room.area_category === 'area_luar' ? '🌿 Area Luar / Selasar' : '🏢 Ruangan' }}
+                    <Trees v-if="room.area_category === 'area_luar'" :size="12" :stroke-width="1.75" />
+                    <Building2 v-else :size="12" :stroke-width="1.75" />
+                    <span>{{ room.area_category === 'area_luar' ? 'Area Luar / Selasar' : 'Ruangan' }}</span>
                   </span>
                   <span :class="['badge', room.is_active ? 'badge-success' : 'badge-neutral']">
                     {{ room.is_active ? 'Aktif' : 'Nonaktif' }}
                   </span>
                 </div>
                 <div class="rmc-title-row">
-                  <span class="rmc-idx">#{{ pageStart + idx }}</span>
+                  <span class="rmc-idx tabular-nums">#{{ pageStart + idx }}</span>
                   <h3 class="rmc-name">{{ room.name }}</h3>
                 </div>
                 <div v-if="room.floor_level || room.notes" class="rmc-meta">
-                  <span v-if="room.floor_level" class="rmc-floor">📍 {{ room.floor_level }}</span>
+                  <span v-if="room.floor_level" class="rmc-floor">
+                    <MapPin :size="12" :stroke-width="1.75" />
+                    <span>{{ room.floor_level }}</span>
+                  </span>
                   <span v-if="room.notes" class="rmc-notes">{{ room.notes }}</span>
                 </div>
                 <div v-if="canManage" class="rmc-actions">
-                  <button type="button" class="btn btn-outline btn-sm rmc-btn" @click="openEdit(room)">✏️ Edit</button>
-                  <button type="button" class="btn btn-outline btn-sm rmc-btn" @click="handleToggleActive(room)">
-                    {{ room.is_active ? '⏸ Nonaktifkan' : '▶ Aktifkan' }}
+                  <button type="button" class="btn btn-outline btn-sm rmc-btn" @click="openEdit(room)">
+                    <Pencil :size="13" :stroke-width="1.75" />
+                    <span>Edit</span>
                   </button>
-                  <button type="button" class="btn btn-outline btn-sm rmc-btn rmc-btn--danger" @click="handleDelete(room)">🗑️ Hapus</button>
+                  <button type="button" class="btn btn-outline btn-sm rmc-btn" @click="handleToggleActive(room)">
+                    <Pause v-if="room.is_active" :size="13" :stroke-width="1.75" />
+                    <Play v-else :size="13" :stroke-width="1.75" />
+                    <span>{{ room.is_active ? 'Nonaktifkan' : 'Aktifkan' }}</span>
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm rmc-btn rmc-btn--danger" @click="handleDelete(room)">
+                    <Trash2 :size="13" :stroke-width="1.75" />
+                    <span>Hapus</span>
+                  </button>
                 </div>
               </article>
             </div>
@@ -340,7 +366,9 @@
         <div class="modal-card-wide">
           <div class="modal-header">
             <h2>Edit Data Ruangan / Area</h2>
-            <button class="modal-close-btn" @click="closeEditModal">✕</button>
+            <button type="button" class="modal-close-btn" @click="closeEditModal" aria-label="Tutup">
+              <X :size="15" :stroke-width="1.75" />
+            </button>
           </div>
 
           <form @submit.prevent="submitEdit" style="display:flex;flex-direction:column;gap:1rem;">
@@ -396,6 +424,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import {
+  Plus, RotateCcw, X, Building2, Trees, School, Search, Filter, DoorOpen,
+  ArrowUp, ArrowDown, ArrowUpDown, Pencil, Pause, Play, Trash2, MapPin,
+  ChevronUp, ChevronDown,
+} from 'lucide-vue-next';
 import { useMasterStore } from '@/stores/master';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
@@ -412,8 +445,8 @@ const unitCategoryFilterOptions = [
   { value: 'kantor_pusat', label: 'Kantor Pusat' },
 ];
 const areaCategorySelectOptions = [
-  { value: 'ruangan', label: '🏢 Ruangan', keywords: 'ruangan indoor' },
-  { value: 'area_luar', label: '🌿 Area Luar / Selasar', keywords: 'area luar outdoor selasar' },
+  { value: 'ruangan', label: 'Ruangan', keywords: 'ruangan indoor' },
+  { value: 'area_luar', label: 'Area Luar / Selasar', keywords: 'area luar outdoor selasar' },
 ];
 const roomCategoryFilterOptions = [
   { value: '', label: 'Semua Kategori' },
@@ -421,8 +454,8 @@ const roomCategoryFilterOptions = [
 ];
 const roomStatusFilterOptions = [
   { value: '', label: 'Semua Status' },
-  { value: 'active', label: '✅ Aktif', keywords: 'aktif' },
-  { value: 'inactive', label: '⏸ Nonaktif', keywords: 'nonaktif' },
+  { value: 'active', label: 'Aktif', keywords: 'aktif' },
+  { value: 'inactive', label: 'Nonaktif', keywords: 'nonaktif' },
 ];
 const roomEditUnitOptions = computed(() =>
   masterStore.units.map((u) => ({
@@ -523,6 +556,7 @@ const unitFilteredRooms = computed(() => {
 
 const {
   sortBy,
+  sortDir,
   currentPage,
   perPage,
   totalItems,
@@ -531,7 +565,6 @@ const {
   pageEnd,
   paginatedItems: paginatedRooms,
   toggleSort,
-  getSortIcon,
 } = useTableControls(unitFilteredRooms, {
   defaultSortBy: 'name',
   defaultSortDir: 'asc',
@@ -720,10 +753,13 @@ onMounted(async () => {
     white-space: nowrap;
   }
   .mus-action {
-    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.74rem;
     font-weight: 700;
-    padding: 0.3rem 0.6rem;
-    border-radius: 8px;
+    padding: 0.28rem 0.55rem;
+    border-radius: 4px;
     background: var(--bg-page);
     border: 1px solid var(--border-color);
     color: var(--text-secondary);
@@ -772,9 +808,9 @@ onMounted(async () => {
 .unit-search-input,
 .unit-cat-filter {
   width: 100%;
-  padding: 0.45rem 0.7rem;
+  padding: 0.42rem 0.65rem;
   border: 1px solid var(--border-input);
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--bg-input);
   color: var(--text-primary);
   font-size: 0.8rem;
@@ -783,21 +819,21 @@ onMounted(async () => {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 0.5rem;
-  gap: 0.35rem;
+  padding: 0.45rem;
+  gap: 0.3rem;
 }
 .unit-pick-item {
   width: 100%;
   text-align: left;
-  padding: 0.7rem 0.85rem;
-  border-radius: 10px;
+  padding: 0.62rem 0.75rem;
+  border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
   transition: all 0.14s ease;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 .unit-pick-item:hover {
   background: var(--bg-page);
@@ -836,8 +872,8 @@ onMounted(async () => {
 }
 .pick-pill {
   font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 999px;
+  padding: 1px 6px;
+  border-radius: 4px;
 }
 .pick-pill--total {
   background: var(--bg-card);
@@ -849,7 +885,21 @@ onMounted(async () => {
   color: #fff;
   border-color: var(--color-primary);
 }
-.pick-sub { color: var(--text-muted); }
+.pick-sub {
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.sub-stat-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.unit-banner-icon {
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
 .unit-empty-mini { text-align: center; padding: 1.5rem 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
 
 /* RIGHT PANEL */
@@ -876,25 +926,28 @@ onMounted(async () => {
   gap: 0.5rem;
 }
 .selected-unit-title-row h2 {
-  font-size: 1.05rem;
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1rem;
+  font-weight: 700;
   margin: 0;
   color: var(--text-primary);
 }
 .unit-code-badge {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   color: var(--color-primary);
 }
 .unit-cat-pill {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px 7px;
+  border-radius: 4px;
   background: var(--color-info-bg);
   color: var(--color-info);
 }
@@ -926,12 +979,11 @@ onMounted(async () => {
 .filter-search-wrap { position: relative; flex: 1; min-width: 210px; }
 .filter-search-icon {
   position: absolute;
-  left: 0.8rem;
+  left: 0.72rem;
   top: 50%;
   transform: translateY(-50%);
-  width: 15px;
-  height: 15px;
   color: var(--text-muted);
+  pointer-events: none;
 }
 .filter-select {
   padding: 0.5rem 0.75rem;
@@ -945,48 +997,45 @@ onMounted(async () => {
 
 .row-num { color: var(--text-muted); font-size: 0.82rem; font-weight: 600; }
 .cat-badge {
-  display: inline-block;
-  font-size: 0.73rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
   white-space: nowrap;
 }
 .cat-indoor  { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
 .cat-outdoor { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-.room-name-val { font-weight: 700; font-size: 0.86rem; color: var(--text-primary); }
+:global(.dark) .cat-indoor  { background: rgba(37, 99, 235, 0.14); color: #93c5fd; border-color: rgba(37, 99, 235, 0.3); }
+:global(.dark) .cat-outdoor { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+.room-name-val { font-weight: 700; font-size: 0.84rem; color: var(--text-primary); }
 .room-notes-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
 
 .action-btn {
   width: 30px;
   height: 30px;
-  border-radius: 7px;
+  border-radius: 4px;
   border: 1px solid var(--border-color);
   background: var(--bg-page);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 0.78rem;
 }
-.action-btn svg { width: 14px; height: 14px; }
 .action-btn-edit:hover   { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
 .action-btn-toggle:hover { background: var(--color-warning-bg); color: var(--color-warning); border-color: var(--color-warning-border); }
 .action-btn-danger:hover { background: var(--color-error-bg); color: var(--color-error); border-color: var(--color-error-border); }
 
-.table-footer {
-  padding: 0.8rem 1.25rem;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  border-top: 1px solid var(--border-color);
-}
 .empty-state { text-align: center; padding: 3rem 1.5rem; }
+.empty-icon-wrap { color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; }
 
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(2px);
   z-index: 220;
   display: flex;
   align-items: center;
@@ -996,22 +1045,27 @@ onMounted(async () => {
 .modal-card-wide {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  padding: 1.5rem;
+  border-radius: var(--radius-lg, 6px);
+  padding: 1.4rem;
   width: 100%;
   max-width: 580px;
   box-shadow: var(--shadow-lg);
 }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-.modal-header h2 { font-size: 1.05rem; font-weight: 800; margin: 0; }
+.modal-header h2 { font-size: 1.02rem; font-weight: 700; margin: 0; }
 .modal-close-btn {
   background: var(--bg-page);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  width: 30px;
-  height: 30px;
+  border-radius: 4px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
   cursor: pointer;
 }
+.modal-close-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .col-span-2 { grid-column: span 2; }
 .modal-footer-actions { display: flex; justify-content: flex-end; gap: 0.65rem; padding-top: 0.5rem; }
@@ -1066,7 +1120,7 @@ onMounted(async () => {
     min-width: 17px;
     height: 17px;
     padding: 0 0.25rem;
-    border-radius: 999px;
+    border-radius: 4px;
     background: var(--color-primary);
     color: #fff;
     font-size: 0.66rem;
@@ -1115,7 +1169,8 @@ onMounted(async () => {
     gap: 0.35rem;
   }
   .rmc-idx {
-    font-family: monospace;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 0.72rem;
     font-weight: 700;
     color: var(--text-muted);
@@ -1137,6 +1192,9 @@ onMounted(async () => {
     color: var(--text-muted);
   }
   .rmc-floor {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     font-weight: 600;
     color: var(--text-secondary);
   }

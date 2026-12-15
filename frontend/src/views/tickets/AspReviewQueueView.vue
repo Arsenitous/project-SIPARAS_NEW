@@ -7,27 +7,69 @@
         <h1 class="page-title">Antrean Review ASP</h1>
         <p class="page-subtitle">Verifikasi teknis pengajuan tiket dari Kepala Unit di wilayah Anda.</p>
       </div>
-      <button class="btn btn-outline" @click="loadTickets" :disabled="isLoading">
-        <span v-if="!isLoading" style="font-size:1rem; margin-right:0.25rem;">↺</span>
+      <button class="btn btn-outline btn-sm" @click="loadTickets" :disabled="isLoading">
         <span v-if="isLoading" class="spinner-sm"></span>
-        {{ isLoading ? 'Memuat...' : 'Segarkan' }}
+        <RefreshCw v-else :size="14" :stroke-width="1.75" />
+        <span>{{ isLoading ? 'Memuat...' : 'Segarkan' }}</span>
       </button>
     </div>
 
     <!-- ── Stats Bar ── -->
     <div class="asp-stats">
-      <div class="asp-stat-card">
-        <span class="asp-stat-num">{{ tickets.length }}</span>
-        <span class="asp-stat-label">Menunggu Review</span>
-      </div>
-      <div class="asp-stat-card asp-stat-urgent">
-        <span class="asp-stat-num">{{ urgentCount }}</span>
-        <span class="asp-stat-label">Tinggi / Darurat</span>
-      </div>
-      <div class="asp-stat-card asp-stat-ok">
-        <span class="asp-stat-num">{{ normalCount }}</span>
-        <span class="asp-stat-label">Normal / Rendah</span>
-      </div>
+      <button
+        type="button"
+        class="asp-stat-card asp-stat-navy"
+        :class="{ 'is-active': filterUrgency === '' }"
+        @click="filterUrgency = ''; currentPage = 1"
+        title="Tampilkan seluruh antrean review"
+      >
+        <div class="asp-stat-top">
+          <div class="asp-stat-title-wrap">
+            <span class="asp-stat-dot dot-navy"></span>
+            <span class="asp-stat-label">Menunggu Review</span>
+          </div>
+          <span class="icon-tint-box icon-tint--navy asp-stat-icon">
+            <Inbox :size="15" :stroke-width="1.75" />
+          </span>
+        </div>
+        <span class="asp-stat-num tabular-nums">{{ tickets.length }}</span>
+      </button>
+      <button
+        type="button"
+        class="asp-stat-card asp-stat-urgent"
+        :class="{ 'is-active': filterUrgency === 'tinggi_darurat' }"
+        @click="filterUrgency = filterUrgency === 'tinggi_darurat' ? '' : 'tinggi_darurat'; currentPage = 1"
+        title="Filter tiket prioritas tinggi / darurat"
+      >
+        <div class="asp-stat-top">
+          <div class="asp-stat-title-wrap">
+            <span class="asp-stat-dot dot-red"></span>
+            <span class="asp-stat-label">Tinggi / Darurat</span>
+          </div>
+          <span class="icon-tint-box icon-tint--danger asp-stat-icon">
+            <AlertTriangle :size="15" :stroke-width="1.75" />
+          </span>
+        </div>
+        <span class="asp-stat-num tabular-nums">{{ urgentCount }}</span>
+      </button>
+      <button
+        type="button"
+        class="asp-stat-card asp-stat-ok"
+        :class="{ 'is-active': filterUrgency === 'rendah' || filterUrgency === 'sedang' }"
+        @click="filterUrgency = filterUrgency === 'rendah' ? '' : 'rendah'; currentPage = 1"
+        title="Filter tiket prioritas rendah"
+      >
+        <div class="asp-stat-top">
+          <div class="asp-stat-title-wrap">
+            <span class="asp-stat-dot dot-green"></span>
+            <span class="asp-stat-label">Normal / Rendah</span>
+          </div>
+          <span class="icon-tint-box icon-tint--success asp-stat-icon">
+            <CheckCircle2 :size="15" :stroke-width="1.75" />
+          </span>
+        </div>
+        <span class="asp-stat-num tabular-nums">{{ normalCount }}</span>
+      </button>
     </div>
 
     <!-- ── Main Card ── -->
@@ -36,9 +78,11 @@
       <!-- Card Header -->
       <div class="asp-card-header">
         <div class="asp-card-title">
-          <span class="asp-card-icon">📋</span>
+          <span class="icon-tint-box icon-tint--navy" style="width:26px;height:26px;">
+            <ClipboardList :size="14" :stroke-width="1.75" />
+          </span>
           <span>Daftar Menunggu Validasi</span>
-          <span v-if="tickets.length" class="badge badge-warning">{{ tickets.length }}</span>
+          <span v-if="tickets.length" class="badge badge-warning tabular-nums">{{ tickets.length }}</span>
         </div>
         <!-- Filter & Search toolbar -->
         <div class="asp-filter-bar">
@@ -67,7 +111,7 @@
             no-data-text="Urgensi tidak ditemukan"
           />
           <div class="asp-search-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="asp-search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <Search :size="15" :stroke-width="1.75" class="asp-search-icon" />
             <input v-model="search" type="text" placeholder="Cari judul / unit / ID..." class="asp-search-input" />
           </div>
         </div>
@@ -81,12 +125,17 @@
 
       <!-- Empty State -->
       <div v-else-if="filteredTickets.length === 0" class="asp-empty">
-        <div class="asp-empty-icon">✅</div>
+        <div class="icon-tint-box icon-tint--success asp-empty-icon">
+          <CheckCircle2 :size="26" :stroke-width="1.75" />
+        </div>
         <h3 class="asp-empty-title">Antrean Bersih!</h3>
         <p class="asp-empty-text">
           {{ search ? 'Tidak ada tiket yang cocok dengan pencarian.' : 'Tidak ada tiket yang menunggu review di wilayah Anda saat ini.' }}
         </p>
-        <button class="btn btn-outline" @click="loadTickets">Cek Ulang</button>
+        <button class="btn btn-outline btn-sm" @click="loadTickets">
+          <RefreshCw :size="14" :stroke-width="1.75" />
+          <span>Cek Ulang</span>
+        </button>
       </div>
 
       <!-- Ticket Table -->
@@ -97,43 +146,60 @@
               <th class="sortable" @click="toggleSort('id')" title="Urutkan ID">
                 ID Tiket
                 <span class="sort-icon" :class="{ active: sortBy === 'id' }">
-                  {{ sortBy === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'id' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'id' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('procedure_type')" title="Urutkan Prosedur">
                 Prosedur
                 <span class="sort-icon" :class="{ active: sortBy === 'procedure_type' }">
-                  {{ sortBy === 'procedure_type' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'procedure_type' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'procedure_type' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('unit')" title="Urutkan Unit A-Z">
                 Unit / Lokasi
                 <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
-                  {{ sortBy === 'unit' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'unit' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'unit' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('title')" title="Urutkan Judul A-Z / Z-A">
                 Judul Kendala
                 <span class="sort-icon" :class="{ active: sortBy === 'title' }">
-                  {{ sortBy === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'title' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'title' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('urgency_level')" title="Urutkan Urgensi">
                 Urgensi
                 <span class="sort-icon" :class="{ active: sortBy === 'urgency_level' }">
-                  {{ sortBy === 'urgency_level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'urgency_level' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'urgency_level' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" @click="toggleSort('created_at')" title="Urutkan Tanggal">
                 Tanggal
                 <span class="sort-icon" :class="{ active: sortBy === 'created_at' }">
-                  {{ sortBy === 'created_at' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'created_at' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'created_at' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th class="sortable" style="text-align:center;" @click="toggleSort('slo_deadline')" title="Urutkan Deadline SLO">
-                ⏱️ SLO
+                <span style="display:inline-flex;align-items:center;gap:4px;">
+                  <Clock :size="13" :stroke-width="1.75" />
+                  <span>SLO</span>
+                </span>
                 <span class="sort-icon" :class="{ active: sortBy === 'slo_deadline' }">
-                  {{ sortBy === 'slo_deadline' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                  <ArrowUp v-if="sortBy === 'slo_deadline' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                  <ArrowDown v-else-if="sortBy === 'slo_deadline' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                  <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                 </span>
               </th>
               <th style="text-align:center;">Aksi</th>
@@ -147,7 +213,7 @@
               @click="$router.push(`/tickets/${ticket.id}`)"
             >
               <td>
-                <span class="asp-ticket-id">#{{ String(ticket.id).padStart(4, '0') }}</span>
+                <span class="asp-ticket-id tabular-nums">#{{ String(ticket.id).padStart(4, '0') }}</span>
               </td>
               <td>
                 <span :class="['badge', procedureBadge(ticket.procedure_type)]">
@@ -164,9 +230,9 @@
                   {{ urgencyLabel(ticket.urgency_level) }}
                 </span>
               </td>
-              <td class="asp-date">{{ formatDate(ticket.created_at) }}</td>
+              <td class="asp-date tabular-nums">{{ formatDate(ticket.created_at) }}</td>
               <td style="text-align:center;">
-                <span :class="['slo-chip', getSloMeta(ticket).chipClass]">
+                <span :class="['slo-chip', 'tabular-nums', getSloMeta(ticket).chipClass]">
                   {{ getSloMeta(ticket).label }}
                 </span>
               </td>
@@ -203,9 +269,15 @@
               />
             </div>
             <div v-if="totalPages > 1" class="page-nav">
-              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">‹ Sebelumnya</button>
-              <span class="page-indicator">{{ currentPage }} / {{ totalPages }}</span>
-              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === totalPages" @click="currentPage++">Berikutnya ›</button>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === 1" @click="currentPage--">
+                <ChevronLeft :size="13" :stroke-width="1.75" />
+                <span>Sebelumnya</span>
+              </button>
+              <span class="page-indicator tabular-nums">{{ currentPage }} / {{ totalPages }}</span>
+              <button class="btn btn-outline btn-xs page-nav-btn" :disabled="currentPage === totalPages" @click="currentPage++">
+                <span>Berikutnya</span>
+                <ChevronRight :size="13" :stroke-width="1.75" />
+              </button>
             </div>
           </div>
         </div>
@@ -218,6 +290,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import {
+  RefreshCw, Inbox, AlertTriangle, CheckCircle2, ClipboardList,
+  Search, Clock, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight,
+} from 'lucide-vue-next';
 import { useTicketStore } from '@/stores/ticket';
 import { computeSloMeta } from '@/utils/sloFormat';
 import SearchableSelect from '@/components/SearchableSelect.vue';
@@ -232,9 +308,9 @@ const procedureFilterOptions = [
 ];
 const urgencyFilterOptions = [
   { value: '', label: 'Semua Urgensi' },
-  { value: 'rendah', label: '🟢 Rendah', keywords: 'rendah hijau' },
-  { value: 'sedang', label: '🟡 Sedang', keywords: 'sedang kuning' },
-  { value: 'tinggi_darurat', label: '🔴 Darurat', keywords: 'tinggi darurat merah' },
+  { value: 'rendah', label: 'Rendah', keywords: 'rendah' },
+  { value: 'sedang', label: 'Sedang', keywords: 'sedang' },
+  { value: 'tinggi_darurat', label: 'Darurat', keywords: 'tinggi darurat' },
 ];
 const perPageSelectOptions = [10, 25, 50, 100].map((v) => ({ value: v, label: String(v) }));
 
@@ -363,36 +439,72 @@ onMounted(() => loadTickets());
 /* ── Stats ── */
 .asp-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
 .asp-stat-card {
+  --asp-accent: var(--color-primary);
+  --asp-ring: rgba(26, 58, 107, 0.14);
+  --asp-bg-tint: rgba(26, 58, 107, 0.03);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 1.125rem 1.25rem;
+  padding: 0.9rem 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  border-left: 4px solid var(--color-primary);
+  gap: 0.45rem;
   box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+:global(.dark) .asp-stat-navy {
+  --asp-accent: var(--color-info);
+  --asp-ring: rgba(96, 165, 250, 0.22);
+  --asp-bg-tint: rgba(59, 130, 246, 0.09);
 }
 
-.asp-stat-card.asp-stat-urgent { border-left-color: var(--color-error, #e53e3e); }
-.asp-stat-card.asp-stat-ok    { border-left-color: var(--color-success, #38a169); }
+.asp-stat-card.asp-stat-urgent { --asp-accent: var(--color-error); --asp-ring: rgba(220, 38, 38, 0.14); --asp-bg-tint: rgba(220, 38, 38, 0.035); }
+.asp-stat-card.asp-stat-ok     { --asp-accent: var(--color-success); --asp-ring: rgba(21, 128, 61, 0.14); --asp-bg-tint: rgba(21, 128, 61, 0.035); }
+
+.asp-stat-card:hover,
+.asp-stat-card:focus-visible,
+.asp-stat-card.is-active {
+  outline: none;
+  border-color: var(--asp-accent);
+  box-shadow: 0 0 0 2px var(--asp-ring), var(--shadow-sm);
+}
+.asp-stat-card.is-active { background: var(--asp-bg-tint); }
+.asp-stat-card:active { transform: scale(0.99); }
+
+.asp-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.asp-stat-title-wrap { display: flex; align-items: center; gap: 0.4rem; }
+.asp-stat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot-navy  { background: var(--color-primary); }
+:global(.dark) .dot-navy { background: var(--color-info); }
+.dot-red   { background: var(--color-error); }
+.dot-green { background: var(--color-success); }
 
 .asp-stat-num {
-  font-size: 2rem;
-  font-weight: 800;
+  font-size: 1.65rem;
+  font-weight: 700;
   color: var(--text-primary);
-  line-height: 1;
+  line-height: 1.1;
 }
 
 .asp-stat-label {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
-  font-weight: 500;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 /* ── Card Header ── */
@@ -403,7 +515,7 @@ onMounted(() => loadTickets());
   gap: 1rem;
   padding: 1.125rem 1.5rem;
   border-bottom: 1px solid var(--border-color);
-  background: var(--bg-page);
+  background: var(--bg-surface-subtle, var(--bg-page));
   flex-wrap: wrap;
 }
 
@@ -469,9 +581,10 @@ onMounted(() => loadTickets());
 }
 
 .asp-empty-icon {
-  font-size: 3.5rem;
-  line-height: 1;
-  margin-bottom: 0.5rem;
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  margin-bottom: 0.25rem;
 }
 
 .asp-empty-spinner {
@@ -511,13 +624,17 @@ onMounted(() => loadTickets());
   transition: background 0.12s;
 }
 
-.asp-row:hover td { background: var(--bg-page) !important; }
+.asp-row:hover td { background: var(--bg-surface-subtle, var(--bg-page)) !important; }
 
 .asp-ticket-id {
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.85rem;
   color: var(--color-primary);
+}
+:global(.dark) .asp-ticket-id {
+  color: var(--color-info);
 }
 
 .asp-unit {
@@ -596,14 +713,16 @@ onMounted(() => loadTickets());
 
 /* ── SLO Chip ── */
 .slo-chip {
-  display: inline-block; padding: 2px 9px; border-radius: 20px;
-  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+  border: 1px solid transparent;
 }
-.slo-ok       { background: #dcfce7; color: #15803d; }
-.slo-breached { background: #fee2e2; color: #991b1b; }
-.slo-revision { background: #ede9fe; color: #6d28d9; }
-.slo-met      { background: #dbeafe; color: #1e40af; }
-.slo-none     { background: #f1f5f9; color: #94a3b8; }
+.slo-ok       { background: var(--color-success-bg); color: var(--color-success); border-color: var(--color-success-border); }
+.slo-breached { background: var(--color-error-bg);   color: var(--color-error);   border-color: var(--color-error-border); }
+.slo-revision { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+.slo-met      { background: var(--color-info-bg);    color: var(--color-info);    border-color: var(--color-info-border); }
+.slo-none     { background: var(--bg-surface-subtle); color: var(--text-muted); border-color: var(--border-color); }
+:global(.dark) .slo-revision { background: rgba(167, 139, 250, 0.14); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.28); }
 
 @media (max-width: 640px) {
   .asp-stats {

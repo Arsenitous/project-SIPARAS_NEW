@@ -6,28 +6,31 @@
           <h2 class="po-modal-title">Buat Draf Purchase Order (PO)</h2>
           <p class="po-modal-sub">Susun rincian belanja vendor berdasarkan pengajuan yang telah disetujui.</p>
         </div>
-        <button type="button" class="po-modal-close" @click="emitClose">✕</button>
+        <button type="button" class="po-modal-close" @click="emitClose" aria-label="Tutup">
+          <X :size="15" :stroke-width="1.75" />
+        </button>
       </div>
 
       <form ref="poFormRef" @submit.prevent="handleSubmit(false)" class="po-modal-body">
         <!-- 1. Sumber Tiket / Unit -->
         <div class="po-section">
-          <div class="po-section-title">1. Rujukan Tiket & Unit Kerja</div>
+          <div class="po-section-title">1. Rujukan Tiket &amp; Unit Kerja</div>
 
           <div v-if="ticket" class="po-ticket-locked">
             <div>
-              <strong>Tiket #{{ String(ticket.id).padStart(4, '0') }}</strong> — {{ ticket.title }}
+              <strong class="tabular-nums">Tiket #{{ String(ticket.id).padStart(4, '0') }}</strong> — {{ ticket.title }}
               <div class="po-ticket-meta">
-                🏢 {{ ticket.unit?.name || '—' }} · Prosedur: {{ formatType(ticket.procedure_type) }}
+                <Building2 :size="13" :stroke-width="1.75" />
+                <span>{{ ticket.unit?.name || '—' }} · Prosedur: {{ formatType(ticket.procedure_type) }}</span>
               </div>
             </div>
-            <span class="badge badge-success">{{ ticket.status }}</span>
+            <span class="badge badge-success">{{ formatTicketStatus(ticket.status) }}</span>
           </div>
 
           <!-- Jika modal dibuka umum (dari Manajemen PO) -->
           <div v-else>
-            <!-- Pilihan Sumber PO (2 Tombol + Penjelasan Singkat) -->
-            <div style="margin-bottom: 0.85rem;">
+            <!-- Pilihan Sumber PO -->
+            <div style="margin-bottom: 0.75rem;">
               <label class="form-label">Sumber PO</label>
               <div class="vendor-mode-tabs">
                 <button
@@ -35,7 +38,8 @@
                   :class="['vendor-mode-btn', { active: sourceMode === 'ticket' }]"
                   @click="setSourceMode('ticket')"
                 >
-                  🎫 Berdasarkan Tiket Approved / Diproses
+                  <Ticket :size="14" :stroke-width="1.75" />
+                  <span>Berdasarkan Tiket Disetujui / Diproses</span>
                 </button>
                 <button
                   v-if="canDirectPo"
@@ -43,12 +47,15 @@
                   :class="['vendor-mode-btn', { active: sourceMode === 'direct' }]"
                   @click="setSourceMode('direct')"
                 >
-                  ⚡ PO Langsung (Di Luar Tiket)
+                  <Zap :size="14" :stroke-width="1.75" />
+                  <span>PO Langsung (Di Luar Tiket)</span>
                 </button>
               </div>
 
               <div class="vendor-mode-desc" style="margin-bottom: 0;" :class="`source-desc--${sourceMode}`">
-                <span class="vendor-mode-desc-icon">{{ sourceModeInfo.icon }}</span>
+                <span class="vendor-mode-desc-icon">
+                  <component :is="sourceModeInfo.icon" :size="15" :stroke-width="1.75" />
+                </span>
                 <div>
                   <strong>{{ sourceModeInfo.title }}:</strong> {{ sourceModeInfo.desc }}
                 </div>
@@ -57,26 +64,29 @@
 
             <!-- MODE 1: BERDASARKAN TIKET -->
             <div v-if="sourceMode === 'ticket'">
-              <!-- Sub-state 1A: Tiket SUDAH Dipilih -> Tampilkan Card Ringkasan Tiket -->
+              <!-- Sub-state 1A: Tiket SUDAH Dipilih -->
               <div v-if="selectedTicketObj" class="po-selected-ticket-card">
                 <div class="po-selected-ticket-left">
-                  <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
+                  <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.3rem; flex-wrap: wrap;">
                     <span class="badge" :class="procedureBadge(selectedTicketObj.procedure_type)">
                       {{ formatType(selectedTicketObj.procedure_type) }}
                     </span>
-                    <strong style="font-size: 0.95rem; color: var(--color-primary);">
+                    <strong class="tabular-nums" style="font-size: 0.9rem; color: var(--color-primary);">
                       Tiket #{{ String(selectedTicketObj.id).padStart(4, '0') }}
                     </strong>
-                    <span class="badge badge-success" style="font-size: 0.72rem;">
-                      ✓ {{ selectedTicketObj.status }}
+                    <span class="badge badge-success">
+                      {{ formatTicketStatus(selectedTicketObj.status) }}
                     </span>
                   </div>
                   <div class="po-selected-ticket-title">
                     {{ selectedTicketObj.title }}
                   </div>
                   <div class="po-selected-ticket-meta">
-                    <span>🏢 Unit: <strong>{{ selectedTicketObj.unit?.name || '—' }}</strong></span>
-                    <span v-if="selectedTicketObj.estimated_cost"> · Estimasi Biaya: <strong>{{ formatRp(selectedTicketObj.estimated_cost) }}</strong></span>
+                    <span class="po-inline-meta">
+                      <Building2 :size="13" :stroke-width="1.75" />
+                      <span>Unit: <strong>{{ selectedTicketObj.unit?.name || '—' }}</strong></span>
+                    </span>
+                    <span v-if="selectedTicketObj.estimated_cost" class="tabular-nums"> · Estimasi Biaya: <strong>{{ formatRp(selectedTicketObj.estimated_cost) }}</strong></span>
                   </div>
                 </div>
                 <button
@@ -86,47 +96,46 @@
                   @click="clearSelectedTicket"
                   title="Ganti atau cari tiket lain"
                 >
-                  🔄 Ganti Tiket
+                  <RefreshCw :size="13" :stroke-width="1.75" />
+                  <span>Ganti Tiket</span>
                 </button>
               </div>
 
-              <!-- Sub-state 1B: BELUM Memilih Tiket -> Tampilkan Filter, Live Search & Dropdown -->
+              <!-- Sub-state 1B: BELUM Memilih Tiket -->
               <div v-else class="po-ticket-picker-box">
-                <!-- Baris Filter Prosedur & Filter Unit Kerja -->
-                <div class="po-grid-2" style="margin-bottom: 0.65rem;">
+                <div class="po-grid-2" style="margin-bottom: 0.6rem;">
                   <div>
-                    <label class="form-label" style="font-size: 0.78rem;">Filter Prosedur Tiket</label>
+                    <label class="form-label">Filter Prosedur Tiket</label>
                     <SearchableSelect
                       v-model="ticketProcedureFilter"
                       :options="procedureFilterOptions"
                       size="sm"
                       empty-reset-value="all"
-                      placeholder="Ketik atau pilih prosedur..."
+                      placeholder="Pilih prosedur..."
                       no-data-text="Prosedur tidak ditemukan"
                     />
                   </div>
                   <div>
-                    <label class="form-label" style="font-size: 0.78rem;">Filter Unit Kerja</label>
+                    <label class="form-label">Filter Unit Kerja</label>
                     <SearchableSelect
                       v-model="ticketUnitFilter"
                       :options="unitFilterOptions"
                       size="sm"
                       empty-reset-value="all"
-                      placeholder="Ketik atau pilih unit..."
+                      placeholder="Pilih unit..."
                       no-data-text="Unit kerja tidak ditemukan"
                     />
                   </div>
                 </div>
 
-                <!-- Input Pencarian Cepat (Live Search) -->
-                <div style="margin-bottom: 0.65rem;">
+                <div style="margin-bottom: 0.6rem;">
                   <div class="po-search-input-wrap">
-                    <span class="po-search-icon">🔍</span>
+                    <Search :size="14" :stroke-width="1.75" class="po-search-icon" />
                     <input
                       v-model="ticketSearchQuery"
                       type="text"
                       class="form-input po-search-ticket-input"
-                      placeholder="Cari nomor ID tiket (#87), judul barang / masalah, atau unit..."
+                      placeholder="Cari nomor ID tiket (#87), judul, atau unit..."
                     />
                     <button
                       v-if="ticketSearchQuery"
@@ -134,19 +143,19 @@
                       class="po-search-clear-btn"
                       @click="ticketSearchQuery = ''"
                       title="Hapus kata kunci pencarian"
+                      aria-label="Hapus pencarian"
                     >
-                      ✕
+                      <X :size="13" :stroke-width="1.75" />
                     </button>
                   </div>
                 </div>
 
-                <!-- Dropdown Pemilih Tiket yang Otomatis Terfilter -->
                 <div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
                     <label class="form-label" style="margin-bottom: 0;">
                       Pilih Tiket Rujukan <span class="req">*</span>
                     </label>
-                    <span style="font-size: 0.74rem; color: var(--text-muted);">
+                    <span class="tabular-nums" style="font-size: 0.74rem; color: var(--text-muted);">
                       Ditemukan <strong>{{ filteredEligibleTickets.length }}</strong> dari {{ eligibleTickets.length }} tiket
                     </span>
                   </div>
@@ -155,18 +164,20 @@
                     v-model="selectedTicketId"
                     :options="ticketSelectOptions"
                     :disabled="isLoadingRefs || eligibleTickets.length === 0"
-                    :placeholder="isLoadingRefs ? 'Memuat daftar tiket...' : (eligibleTickets.length === 0 ? 'Tidak ada tiket berstatus Approved' : '— Ketik ID (#87), unit, atau judul tiket —')"
+                    :placeholder="isLoadingRefs ? 'Memuat daftar tiket...' : (eligibleTickets.length === 0 ? 'Tidak ada tiket berstatus Disetujui' : '— Ketik ID (#87), unit, atau judul tiket —')"
                     no-data-text="Tiket rujukan tidak ditemukan"
                     required
                     @change="onSelectTicket"
                   />
 
-                  <div v-if="filteredEligibleTickets.length === 0 && (ticketSearchQuery || ticketProcedureFilter !== 'all' || ticketUnitFilter !== 'all')" style="margin-top: 0.4rem; display: flex; align-items: center; justify-content: space-between;">
-                    <span style="font-size: 0.76rem; color: var(--color-warning);">
-                      ⚠️ Tidak ada tiket yang sesuai kriteria filter saat ini.
+                  <div v-if="filteredEligibleTickets.length === 0 && (ticketSearchQuery || ticketProcedureFilter !== 'all' || ticketUnitFilter !== 'all')" style="margin-top: 0.4rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                    <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.76rem; color: var(--color-warning);">
+                      <AlertTriangle :size="13" :stroke-width="1.75" />
+                      <span>Tidak ada tiket yang sesuai kriteria filter.</span>
                     </span>
-                    <button type="button" class="btn btn-ghost btn-xs" style="font-size: 0.75rem;" @click="resetTicketFilters">
-                      ↺ Reset Filter
+                    <button type="button" class="btn btn-ghost btn-xs" @click="resetTicketFilters">
+                      <RotateCcw :size="13" :stroke-width="1.75" />
+                      <span>Atur Ulang</span>
                     </button>
                   </div>
                 </div>
@@ -197,27 +208,32 @@
               :class="['vendor-mode-btn', { active: vendorMode === 'master' }]"
               @click="setVendorMode('master')"
             >
-              🏢 Vendor Master
+              <Building2 :size="14" :stroke-width="1.75" />
+              <span>Vendor Master</span>
             </button>
             <button
               type="button"
               :class="['vendor-mode-btn', { active: vendorMode === 'proposal' }]"
               @click="setVendorMode('proposal')"
             >
-              🆕 Usulan Vendor Baru
+              <PlusCircle :size="14" :stroke-width="1.75" />
+              <span>Usulan Vendor Baru</span>
             </button>
             <button
               type="button"
               :class="['vendor-mode-btn', { active: vendorMode === 'incidental' }]"
               @click="setVendorMode('incidental')"
             >
-              🛒 Toko Insidental
+              <ShoppingBag :size="14" :stroke-width="1.75" />
+              <span>Toko Insidental</span>
             </button>
           </div>
 
           <!-- Deskripsi Singkat Opsi Vendor -->
           <div class="vendor-mode-desc" :class="`vendor-desc--${vendorMode}`">
-            <span class="vendor-mode-desc-icon">{{ vendorModeInfo.icon }}</span>
+            <span class="vendor-mode-desc-icon">
+              <component :is="vendorModeInfo.icon" :size="15" :stroke-width="1.75" />
+            </span>
             <div>
               <strong>{{ vendorModeInfo.title }}:</strong> {{ vendorModeInfo.desc }}
             </div>
@@ -267,9 +283,12 @@
 
         <!-- 3. Rincian Item PO -->
         <div class="po-section">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.625rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.55rem;">
             <div class="po-section-title" style="margin-bottom:0;">3. Rincian Barang / Jasa</div>
-            <button type="button" class="btn btn-outline btn-sm" @click="addItem">+ Tambah Baris</button>
+            <button type="button" class="btn btn-outline btn-xs" @click="addItem">
+              <Plus :size="13" :stroke-width="1.75" />
+              <span>Tambah Baris</span>
+            </button>
           </div>
 
           <div class="po-items-table-wrap">
@@ -307,19 +326,19 @@
                   <td>
                     <input v-model.number="item.unit_price" type="number" min="0" step="500" class="table-input" required />
                   </td>
-                  <td style="text-align:right;font-weight:700;font-size:0.82rem;white-space:nowrap;">
+                  <td style="text-align:right;font-weight:700;font-size:0.82rem;white-space:nowrap;" class="tabular-nums">
                     {{ formatRp((item.order_quantity || 0) * (item.unit_price || 0)) }}
                   </td>
                   <td>
                     <button
                       type="button"
-                      class="btn btn-ghost btn-sm"
-                      style="padding:0.2rem 0.45rem;color:var(--color-error);"
+                      class="action-btn action-btn-danger"
                       :disabled="form.items.length <= 1"
                       @click="removeItem(idx)"
                       title="Hapus baris"
+                      aria-label="Hapus baris"
                     >
-                      ✕
+                      <X :size="14" :stroke-width="1.75" />
                     </button>
                   </td>
                 </tr>
@@ -401,49 +420,54 @@
                 Catatan ini khusus identik untuk PO ini saja (tidak disimpan ke master vendor). Pas dicetak ke PO otomatis diurut nomor 1, 2, 3...
               </p>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" @click="addNoteRow">+ Tambah Baris Catatan</button>
+            <button type="button" class="btn btn-outline btn-xs" @click="addNoteRow">
+              <Plus :size="13" :stroke-width="1.75" />
+              <span>Tambah Catatan</span>
+            </button>
           </div>
 
-          <div class="po-notes-list" style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.5rem;">
-            <div v-for="(note, nIdx) in form.notes" :key="nIdx" style="display:flex;align-items:center;gap:0.5rem;">
-              <span style="font-weight:700;font-size:0.85rem;color:var(--color-primary);width:24px;text-align:right;">
+          <div class="po-notes-list" style="display:flex;flex-direction:column;gap:0.45rem;margin-top:0.45rem;">
+            <div v-for="(note, nIdx) in form.notes" :key="nIdx" style="display:flex;align-items:center;gap:0.45rem;">
+              <span class="tabular-nums" style="font-weight:700;font-size:0.82rem;color:var(--color-primary);width:22px;text-align:right;">
                 {{ nIdx + 1 }}.
               </span>
               <input
                 v-model="form.notes[nIdx]"
                 type="text"
                 class="form-input"
-                style="flex:1;padding:0.4rem 0.65rem;font-size:0.83rem;"
-                :placeholder="nIdx === 0 ? 'Cth: Waktu penyelesaian pekerjaan maksimal 7 hari kerja sejak PO diterbitkan' : (nIdx === 1 ? 'Cth: Pembayaran 100% setelah penandatanganan Berita Acara Serah Terima (BAST)' : 'Tuliskan catatan / syarat PO tambahan...')"
+                style="flex:1;padding:0.38rem 0.6rem;font-size:0.82rem;"
+                :placeholder="nIdx === 0 ? 'Cth: Waktu penyelesaian maksimal 7 hari kerja sejak PO diterbitkan' : (nIdx === 1 ? 'Cth: Pembayaran 100% setelah penandatanganan BAST' : 'Tuliskan catatan / syarat PO tambahan...')"
               />
               <button
                 type="button"
-                class="btn btn-ghost btn-sm"
-                style="padding:0.25rem 0.5rem;color:var(--color-error);"
+                class="action-btn action-btn-danger"
                 @click="removeNoteRow(nIdx)"
                 title="Hapus baris catatan"
+                aria-label="Hapus baris catatan"
               >
-                ✕
+                <X :size="14" :stroke-width="1.75" />
               </button>
             </div>
           </div>
         </div>
 
         <div class="po-modal-footer">
-          <button type="button" class="btn btn-outline" @click="emitClose" :disabled="isSubmitting">Batal</button>
-          <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
+          <button type="button" class="btn btn-outline btn-sm" @click="emitClose" :disabled="isSubmitting">Batal</button>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="isSubmitting">
             <span v-if="isSubmitting && !issueImmediately" class="spinner-sm"></span>
-            💾 Simpan Draf PO
+            <Save v-else :size="14" :stroke-width="1.75" />
+            <span>Simpan Draf PO</span>
           </button>
           <button
             v-if="canIssuePo"
             type="button"
-            class="btn btn-success"
+            class="btn btn-success btn-sm"
             :disabled="isSubmitting"
             @click="handleSubmit(true)"
           >
             <span v-if="isSubmitting && issueImmediately" class="spinner-sm"></span>
-            ✅ Simpan & Terbitkan No. PO
+            <CheckCircle2 v-else :size="14" :stroke-width="1.75" />
+            <span>Simpan &amp; Terbitkan No. PO</span>
           </button>
         </div>
       </form>
@@ -453,6 +477,21 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import {
+  X,
+  Building2,
+  Ticket,
+  Zap,
+  RefreshCw,
+  Search,
+  AlertTriangle,
+  RotateCcw,
+  PlusCircle,
+  ShoppingBag,
+  Plus,
+  Save,
+  CheckCircle2,
+} from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import { terbilangRupiah } from '@/utils/terbilang';
@@ -497,11 +536,11 @@ const ppnOptions = [
 
 const procedureFilterOptions = computed(() => [
   { value: 'all', label: `Semua Prosedur (${eligibleTickets.value.length})` },
-  { value: 'pengadaan', label: `📦 Pengadaan (${countTicketsByProcedure('pengadaan')})`, keywords: 'pengadaan barang' },
-  { value: 'perbaikan', label: `🔧 Perbaikan (${countTicketsByProcedure('perbaikan')})`, keywords: 'perbaikan servis' },
-  { value: 'pemeliharaan', label: `🧹 Pemeliharaan (${countTicketsByProcedure('pemeliharaan')})`, keywords: 'pemeliharaan preventif' },
-  { value: 'mutasi', label: `🚚 Mutasi (${countTicketsByProcedure('mutasi')})`, keywords: 'mutasi pindah' },
-  { value: 'pemutihan', label: `🗑️ Pemutihan (${countTicketsByProcedure('pemutihan')})`, keywords: 'pemutihan disposal' },
+  { value: 'pengadaan', label: `Pengadaan (${countTicketsByProcedure('pengadaan')})`, keywords: 'pengadaan barang' },
+  { value: 'perbaikan', label: `Perbaikan (${countTicketsByProcedure('perbaikan')})`, keywords: 'perbaikan servis' },
+  { value: 'pemeliharaan', label: `Pemeliharaan (${countTicketsByProcedure('pemeliharaan')})`, keywords: 'pemeliharaan preventif' },
+  { value: 'mutasi', label: `Mutasi (${countTicketsByProcedure('mutasi')})`, keywords: 'mutasi pindah' },
+  { value: 'pemutihan', label: `Pemutihan (${countTicketsByProcedure('pemutihan')})`, keywords: 'pemutihan disposal' },
 ]);
 
 const unitFilterOptions = computed(() => [
@@ -565,14 +604,14 @@ const canIssuePo = computed(() =>
 const sourceModeInfo = computed(() => {
   const map = {
     ticket: {
-      icon: '🎫',
-      title: 'Berdasarkan Tiket Approved / Diproses',
-      desc: 'Membuat PO dengan merujuk tiket pengajuan unit yang telah disetujui KD Sarpras atau sedang diproses. Rincian barang & unit terisi otomatis dari tiket.',
+      icon: Ticket,
+      title: 'Berdasarkan Tiket Disetujui / Diproses',
+      desc: 'Membuat PO merujuk tiket yang disetujui KD Sarpras atau sedang diproses. Rincian barang dan unit terisi otomatis.',
     },
     direct: {
-      icon: '⚡',
+      icon: Zap,
       title: 'PO Langsung (Di Luar Tiket)',
-      desc: 'Digunakan untuk pengadaan atau pekerjaan mendadak/operasional langsung tanpa rujukan tiket pengajuan. Pada dokumen PDF PO akan tercetak sebagai Pengadaan Langsung (Di Luar Tiket).',
+      desc: 'Untuk pengadaan operasional langsung tanpa rujukan tiket pengajuan.',
     },
   };
   return map[sourceMode.value] || map.ticket;
@@ -581,19 +620,19 @@ const sourceModeInfo = computed(() => {
 const vendorModeInfo = computed(() => {
   const map = {
     master: {
-      icon: '🏢',
+      icon: Building2,
       title: 'Vendor Master',
-      desc: 'Rekanan resmi yang sudah terdaftar & diverifikasi dalam database Master Vendor YGPKB. Data kontak & alamat terisi otomatis.',
+      desc: 'Rekanan resmi yang terdaftar pada database Master Vendor YGPKB.',
     },
     proposal: {
-      icon: '🆕',
+      icon: PlusCircle,
       title: 'Usulan Vendor Baru',
-      desc: 'Rekanan baru yang belum ada di Master Vendor dan diusulkan untuk didaftarkan menjadi mitra tetap YGPKB untuk pengadaan selanjutnya.',
+      desc: 'Rekanan baru yang belum ada di Master Vendor dan diusulkan sebagai mitra.',
     },
     incidental: {
-      icon: '🛒',
+      icon: ShoppingBag,
       title: 'Toko Insidental',
-      desc: 'Pembelian langsung / nota kontan pada toko atau penyedia sekali pakai (tidak perlu didaftarkan ke Master Vendor tetap).',
+      desc: 'Pembelian langsung / nota kontan pada penyedia sekali pakai.',
     },
   };
   return map[vendorMode.value] || map.master;
@@ -942,6 +981,7 @@ function emitClose() {
 }
 
 const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+const formatTicketStatus = (s) => ({ approved: 'Disetujui', in_progress: 'Diproses', completed: 'Selesai', signed_archived: 'Arsip TTD' }[s] || s);
 const formatType = (t) => ({ perbaikan:'Perbaikan', pengadaan:'Pengadaan', mutasi:'Mutasi', pemutihan:'Pemutihan', pemeliharaan:'Pemeliharaan' }[t] || t);
 const procedureBadge = (t) => ({
   perbaikan: 'badge-info',
@@ -966,7 +1006,7 @@ const procedureBadge = (t) => ({
 }
 .po-modal-lg {
   background: var(--bg-card);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: 6px;
   width: 100%;
   max-width: 820px;
   max-height: 92vh;
@@ -980,41 +1020,47 @@ const procedureBadge = (t) => ({
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 1.125rem 1.5rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
+  background: var(--bg-surface-subtle);
 }
-.po-modal-title { font-size: 1.1rem; font-weight: 800; color: var(--text-primary); margin: 0; }
-.po-modal-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+.po-modal-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0; }
+.po-modal-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
 .po-modal-close {
-  width: 30px; height: 30px;
-  border: none;
-  background: var(--bg-page);
-  border-radius: 50%;
+  width: 28px; height: 28px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  border-radius: 4px;
   cursor: pointer;
   color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
+.po-modal-close:hover { background: var(--bg-page); color: var(--text-primary); }
 .po-modal-body {
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.25rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.9rem;
 }
 .po-section {
-  background: var(--bg-page);
+  background: var(--bg-surface-subtle);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 1rem;
+  border-radius: 5px;
+  padding: 0.85rem 0.95rem;
 }
 .po-section-title {
-  font-size: 0.85rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 700;
   color: var(--color-primary);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.6rem;
 }
+.dark .po-section-title { color: var(--color-info); }
 .po-ticket-locked {
   display: flex;
   align-items: center;
@@ -1022,11 +1068,19 @@ const procedureBadge = (t) => ({
   gap: 0.75rem;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
+  border-radius: 4px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.84rem;
 }
-.po-ticket-meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem; }
+.po-ticket-meta,
+.po-inline-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
 .po-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1050,15 +1104,19 @@ const procedureBadge = (t) => ({
   margin-bottom: 0.75rem;
 }
 .vendor-mode-btn {
-  padding: 0.45rem 0.875rem;
-  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  border-radius: var(--radius-md);
-  border: 1.5px solid var(--border-color);
+  font-family: inherit;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
 }
 .vendor-mode-btn.active {
   border-color: var(--color-primary);
@@ -1142,19 +1200,25 @@ const procedureBadge = (t) => ({
 .vendor-mode-desc {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: 0.45rem;
   margin-top: -0.25rem;
-  margin-bottom: 0.85rem;
-  padding: 0.58rem 0.85rem;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  line-height: 1.4;
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
-  transition: border-color 0.15s, background 0.15s;
 }
-.vendor-mode-desc-icon { flex-shrink: 0; font-size: 0.88rem; }
+.vendor-mode-desc-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--color-primary);
+}
+.dark .vendor-mode-desc-icon { color: var(--color-info); }
 .vendor-desc--master {
   border-left: 3px solid var(--color-primary, #1a3a6b);
   background: rgba(26, 58, 107, 0.05);
@@ -1213,26 +1277,25 @@ const procedureBadge = (t) => ({
 }
 .po-search-icon {
   position: absolute;
-  left: 0.75rem;
-  font-size: 0.85rem;
+  left: 0.7rem;
   color: var(--text-muted);
   pointer-events: none;
 }
 .po-search-ticket-input {
-  padding-left: 2.25rem !important;
+  padding-left: 2.1rem !important;
   padding-right: 2rem !important;
   font-size: 0.82rem !important;
 }
 .po-search-clear-btn {
   position: absolute;
-  right: 0.6rem;
+  right: 0.5rem;
   background: none;
   border: none;
   cursor: pointer;
   color: var(--text-muted);
-  font-size: 0.85rem;
-  padding: 0.2rem;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem;
 }
 .po-search-clear-btn:hover {
   color: var(--color-error, #dc2626);

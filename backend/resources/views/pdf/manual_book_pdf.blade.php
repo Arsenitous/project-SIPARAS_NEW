@@ -4,13 +4,13 @@
 <meta charset="UTF-8"/>
 <title>Manual Book SIPARAS — YGPKB</title>
 <style>
-  @page { size: A4 portrait; margin: 14mm 14mm 16mm 14mm; }
+  @page { size: A4 portrait; margin: 14mm 14mm 15mm 14mm; }
   body {
     font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
-    font-size: 9px;
-    color: #1e293b;
+    font-size: 8.8px;
+    color: #0f172a;
     background: #ffffff;
-    line-height: 1.45;
+    line-height: 1.48;
     margin: 0;
     padding: 0;
   }
@@ -19,7 +19,7 @@
   .no-break { page-break-inside: avoid; }
   .page-break { page-break-before: always; }
 
-  /* ── HEADER / KOP SURAT RESMI ── */
+  /* ── HEADER / KOP SURAT RESMI YGPKB ── */
   .header-table {
     width: 100%;
     border-bottom: 2.5px solid #1a3a6b;
@@ -27,102 +27,111 @@
   }
   .header-table td { vertical-align: middle; padding-bottom: 8px; }
   .logo-cell { width: 56px; text-align: left; }
-  .logo-img { width: 48px; height: auto; display: block; }
+  .logo-img { width: 46px; height: auto; display: block; }
   .logo-fallback {
-    width: 46px; height: 46px; background: #1a3a6b; border-radius: 6px;
-    color: #fff; font-weight: bold; font-size: 9px; text-align: center;
-    line-height: 46px;
+    width: 44px; height: 44px; background: #1a3a6b; border-radius: 4px;
+    color: #ffffff; font-weight: bold; font-size: 9px; text-align: center;
+    line-height: 44px;
   }
   .org-cell { padding-left: 10px; padding-right: 10px; text-align: left; }
   .doc-org { font-size: 11px; font-weight: bold; color: #1a3a6b; }
-  .doc-subtitle { font-size: 8.5px; color: #475569; margin-top: 2px; }
-  .doc-address { font-size: 7.5px; color: #64748b; margin-top: 1px; }
+  .doc-subtitle { font-size: 8.4px; color: #475569; margin-top: 2px; }
+  .doc-address { font-size: 7.4px; color: #64748b; margin-top: 1px; }
   .doctype-cell { width: 155px; text-align: right; }
   .doc-doctype-title { font-size: 12px; font-weight: bold; color: #1a3a6b; text-transform: uppercase; letter-spacing: 0.4px; }
-  .doc-doctype-sub { font-size: 8px; font-weight: bold; color: #b48a2c; margin-top: 2px; }
+  .doc-doctype-sub { font-size: 7.8px; font-weight: bold; color: #64748b; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.3px; }
 
-  /* ── META BAR ── */
+  /* ── META BAR (Sesuai Hero Tag Web) ── */
   .meta-bar-wrap {
     background: #f8fafc;
     border: 1px solid #cbd5e1;
-    border-radius: 5px;
-    padding: 7px 10px;
-    margin-bottom: 12px;
-    font-size: 8.2px;
+    border-radius: 4px;
+    padding: 6px 9px;
+    margin-bottom: 11px;
+    font-size: 8px;
     color: #334155;
   }
   .meta-bar-table { width: 100%; border-collapse: collapse; }
-  .meta-bar-table td { vertical-align: middle; line-height: 1.2; padding: 0; }
-  .pill {
+  .meta-bar-table td { vertical-align: middle; line-height: 1.25; padding: 0; }
+
+  /* ── CRISP RECTANGULAR ERP TAGS (Tanpa Pill Bulat / Pastel Berlebih) ── */
+  .tag {
     display: inline-block;
-    padding: 3px 8px;
-    border-radius: 10px;
-    font-size: 7.5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 7.4px;
     font-weight: bold;
-    line-height: 1.1;
+    line-height: 1.15;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
     vertical-align: middle;
   }
-  .pill-blue   { background: #dbeafe; color: #1e40af; }
-  .pill-green  { background: #dcfce7; color: #166534; }
-  .pill-amber  { background: #fef3c7; color: #92400e; }
-  .pill-slate  { background: #e2e8f0; color: #334155; }
-  .pill-teal   { background: #ccfbf1; color: #0f766e; }
+  .tag-navy   { background: #eff6ff; color: #1a3a6b; border-color: #bfdbfe; }
+  .tag-solid-navy { background: #1a3a6b; color: #ffffff; border-color: #1a3a6b; }
+  .tag-green  { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+  .tag-amber  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+  .tag-danger { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+  .tag-slate  { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
 
-  /* ── SECTION HEADING ── */
+  .dot-green { color: #16a34a; font-size: 8px; margin-right: 2px; }
+  .dot-slate { color: #64748b; font-size: 8px; margin-right: 2px; }
+
+  /* ── SECTION HEADING (Sesuai .block-heading Web) ── */
   .sec-head {
-    margin: 11px 0 6px 0;
+    margin: 11px 0 7px 0;
     padding-bottom: 4px;
-    border-bottom: 1.5px solid #1a3a6b;
+    border-bottom: 1px solid #cbd5e1;
   }
   .sec-num {
     display: inline-block;
     vertical-align: middle;
     background: #1a3a6b;
     color: #ffffff;
-    font-size: 8px;
+    font-size: 7.8px;
     font-weight: bold;
     padding: 2px 6px;
     border-radius: 4px;
-    margin-right: 5px;
+    margin-right: 6px;
     line-height: 1.1;
   }
-  .sec-num--green { background: #059669; }
+  .sec-num--green { background: #15803d; }
   .sec-title {
     display: inline-block;
     vertical-align: middle;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: bold;
-    color: #1a3a6b;
-    text-transform: uppercase;
+    color: #0f172a;
+    letter-spacing: 0.2px;
     line-height: 1.2;
   }
   .sec-sub {
-    font-size: 8px;
+    font-size: 7.9px;
     color: #64748b;
     margin-top: 3px;
   }
 
-  /* ── GOALS GRID TABLE ── */
+  /* ── GOALS GRID TABLE (Sesuai .goal-card Web) ── */
   .goals-table { width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px 8px -8px; }
   .goal-box {
     width: 50%;
     vertical-align: top;
     border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    border-radius: 5px;
     padding: 8px 10px;
-    background: #f8fafc;
+    background: #ffffff;
   }
-  .goal-box--blue  { border-top: 3px solid #2563eb; }
-  .goal-box--green { border-top: 3px solid #059669; }
-  .goal-head { font-size: 9px; font-weight: bold; color: #0f172a; margin-bottom: 4px; }
-  .goal-body { font-size: 8.3px; color: #334155; margin-bottom: 5px; }
+  .goal-box--blue  { border-left: 3px solid #1a3a6b; }
+  .goal-box--green { border-left: 3px solid #15803d; }
+  .goal-head { font-size: 8.8px; font-weight: bold; color: #0f172a; margin-bottom: 4px; }
+  .goal-body { font-size: 8px; color: #475569; margin-bottom: 5px; }
   .clean-list { padding-left: 13px; }
-  .clean-list li { font-size: 8px; color: #475569; margin-bottom: 2px; }
+  .clean-list li { font-size: 7.8px; color: #475569; margin-bottom: 2px; }
 
-  /* ── DIAGRAM CONTAINER ── */
+  /* ── DIAGRAM CONTAINER (Sesuai .diagram-card Web) ── */
   .diagram-wrap {
     border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    border-radius: 5px;
     padding: 6px;
     background: #ffffff;
     margin-bottom: 8px;
@@ -130,77 +139,88 @@
   }
   .diagram-img { width: 100%; height: auto; display: block; }
 
-  /* ── DATA TABLES ── */
-  .data-table { width: 100%; margin-bottom: 8px; }
+  /* ── DATA TABLES (Sesuai .clean-table Web — Slate Header Ringan) ── */
+  .data-table { width: 100%; margin-bottom: 8px; border: 1px solid #cbd5e1; }
   .data-table th {
-    background: #1a3a6b;
-    color: #ffffff;
-    font-size: 7.8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 7.3px;
     font-weight: bold;
     text-transform: uppercase;
-    padding: 5px 6px;
+    letter-spacing: 0.3px;
+    padding: 5px 7px;
     text-align: left;
-    border: 1px solid #1a3a6b;
+    border: 1px solid #cbd5e1;
   }
   .data-table td {
-    border: 1px solid #cbd5e1;
-    padding: 5px 6px;
-    font-size: 8.2px;
+    border: 1px solid #e2e8f0;
+    padding: 4.5px 7px;
+    font-size: 8px;
     vertical-align: top;
     color: #1e293b;
   }
-  .data-table tbody tr:nth-child(even) { background: #f8fafc; }
   .proc-merge {
-    background: #eff6ff !important;
+    background: #f8fafc !important;
     font-weight: bold;
-    color: #1e40af;
+    color: #1e293b;
     vertical-align: middle !important;
     text-align: center;
+    border-right: 1px solid #cbd5e1 !important;
   }
   .row-inactive td { color: #94a3b8; }
 
-  /* ── POV CARDS ── */
+  /* ── POV CARDS (Sesuai .pov-accordion Web) ── */
   .pov-card {
     border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    border-radius: 5px;
     padding: 7px 9px;
     margin-bottom: 7px;
     background: #ffffff;
   }
   .pov-card--active {
-    border: 1.8px solid #0d9488;
-    background: #f0fdfa;
+    border: 1px solid #1a3a6b;
+    border-left: 3.5px solid #1a3a6b;
+    background: #ffffff;
   }
-  .pov-title { font-size: 9px; font-weight: bold; color: #0f172a; margin-bottom: 3px; }
-  .pov-purpose { font-size: 8px; color: #475569; margin-bottom: 5px; }
+  .pov-title { font-size: 8.8px; font-weight: bold; color: #0f172a; margin-bottom: 2px; }
+  .pov-purpose { font-size: 7.8px; color: #475569; margin-bottom: 5px; }
+  .pov-steps-table { border-collapse: separate; border-spacing: 4px 0; margin: 0 -4px; }
   .pov-steps-table td {
     width: 25%;
     border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    padding: 4px 5px;
+    border-top: 2px solid #1a3a6b;
+    border-radius: 3px;
+    background: #ffffff;
+    padding: 4px 6px;
     vertical-align: top;
-    font-size: 7.7px;
+    font-size: 7.5px;
+    color: #475569;
   }
-  .pov-step-head { font-weight: bold; color: #1a3a6b; margin-bottom: 1px; }
+  .pov-steps-table td.step-dashed {
+    border-style: dashed;
+    border-color: #94a3b8;
+    border-top: 2px solid #64748b;
+  }
+  .pov-step-head { font-weight: bold; color: #0f172a; margin-bottom: 2px; font-size: 7.7px; }
 
-  /* ── SYNC INFO BOX ── */
+  /* ── SYNC INFO BAR (Sesuai .slo-sync-bar Web) ── */
   .sync-note {
-    background: #ecfdf5;
-    border: 1px solid #a7f3d0;
-    border-radius: 5px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
     padding: 5px 8px;
     margin-bottom: 6px;
-    font-size: 8px;
-    color: #065f46;
+    font-size: 7.8px;
+    color: #334155;
   }
 
   .highlight-amber { background: #fffbeb !important; }
 
   .doc-footer {
     margin-top: 10px;
-    padding-top: 5px;
-    border-top: 1px dashed #cbd5e1;
-    font-size: 7.5px;
+    padding-top: 6px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 7.4px;
     color: #64748b;
     text-align: center;
   }
@@ -225,7 +245,7 @@
       </td>
       <td class="doctype-cell">
         <div class="doc-doctype-title">Manual Book</div>
-        <div class="doc-doctype-sub">Panduan Alur Kerja Resmi</div>
+        <div class="doc-doctype-sub">Edisi Panduan Resmi</div>
       </td>
     </tr>
   </table>
@@ -235,7 +255,7 @@
     <table class="meta-bar-table">
       <tr>
         <td style="width: 1%; white-space: nowrap; padding-right: 8px;">
-          <span class="pill pill-teal">Akun: {{ $activeRoleLabel }}</span>
+          <span class="tag tag-navy">Akun: {{ $activeRoleLabel }}</span>
         </td>
         <td style="text-align: left;">
           Diunduh oleh: <strong>{{ $printedBy }}</strong>
@@ -291,7 +311,7 @@
     </div>
   </div>
 
-  <!-- 04A. EMPAT JALUR PERSETUJUAN TIKET -->
+  <!-- 03. EMPAT JALUR PERSETUJUAN TIKET -->
   <div class="no-break">
     <div class="sec-head">
       <span class="sec-num">03</span>
@@ -300,35 +320,35 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width: 16%;">Jalur</th>
+          <th style="width: 17%;">Jalur</th>
           <th style="width: 20%;">Pengaju</th>
-          <th style="width: 34%;">Alur Persetujuan</th>
+          <th style="width: 33%;">Alur Persetujuan</th>
           <th style="width: 30%;">Keterangan Utama</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><strong>Jalur 1: Sekolah &amp; ITBSS</strong></td>
+          <td><span class="tag tag-navy">Jalur 1</span> <strong>Sekolah &amp; ITBSS</strong></td>
           <td>Kepala Sekolah / PIC ITBSS</td>
-          <td>Ajukan Tiket ➔ Review ASP Wilayah ➔ Approval KD Sarpras</td>
+          <td>Ajukan Tiket -&gt; Review ASP Wilayah -&gt; Approval KD Sarpras</td>
           <td>Dicek kondisi fisiknya dulu oleh ASP Wilayah sebelum ke KD Sarpras.</td>
         </tr>
         <tr>
-          <td><strong>Jalur 2: Kantor Pusat</strong></td>
+          <td><span class="tag tag-navy">Jalur 2</span> <strong>Kantor Pusat</strong></td>
           <td>Departemen YGPKB</td>
-          <td>Ajukan Tiket ➔ Langsung Approval KD Sarpras</td>
+          <td>Ajukan Tiket -&gt; Langsung Approval KD Sarpras</td>
           <td>Tanpa ASP Wilayah; tiap akun hanya melihat tiket pengajuannya sendiri.</td>
         </tr>
         <tr>
-          <td><strong>Jalur 3: Temuan ASP</strong></td>
+          <td><span class="tag tag-navy">Jalur 3</span> <strong>Temuan ASP</strong></td>
           <td>ASP Wilayah</td>
-          <td>ASP Ajukan Temuan ➔ Langsung Approval KD Sarpras</td>
+          <td>ASP Ajukan Temuan -&gt; Langsung Approval KD Sarpras</td>
           <td>Temuan patroli lapangan tidak perlu direviu ulang oleh ASP sendiri.</td>
         </tr>
         <tr>
-          <td><strong>Jalur 4: Direct KD</strong></td>
+          <td><span class="tag tag-navy">Jalur 4</span> <strong>Direct KD</strong></td>
           <td>KD Sarpras</td>
-          <td>KD Buat Tiket ➔ Langsung Disetujui &amp; Siap Dikerjakan</td>
+          <td>KD Buat Tiket -&gt; Langsung Disetujui &amp; Siap Dikerjakan</td>
           <td>Inisiatif pimpinan yang langsung masuk eksekusi Bagian 2.</td>
         </tr>
       </tbody>
@@ -340,7 +360,7 @@
 
   <div class="sec-head" style="margin-top: 0;">
     <span class="sec-num">04</span>
-    <span class="sec-title">Flowchart Detail 6 POV — Khusus Tiketing Bagian 1</span>
+    <span class="sec-title">Flowchart Detail Per Peran — Khusus Tiketing Bagian 1</span>
     <div class="sec-sub">Hanya proses Tiketing yang berbeda antar-peran. Setelah disetujui KD, seluruh peran mengikuti Alur Bersama Bagian 2.</div>
   </div>
 
@@ -348,73 +368,79 @@
     $povCards = [
       [
         'key' => 'kepsek',
+        'badge' => 'Jalur Sekolah -> ASP -> KD',
         'title' => 'POV 1 — Kepala Sekolah / PIC ITBSS (Jalur Sekolah via ASP)',
         'purpose' => 'Mengajukan kebutuhan sarpras unitnya agar diperiksa ASP Wilayah terlebih dahulu sebelum disetujui KD Sarpras.',
         'steps' => [
-          ['1. Ajukan Kebutuhan', 'Menu Buat Tiket atau Jadwal Preventif'],
-          ['2. Cek ASP Wilayah', 'Pemeriksaan fisik & kelayakan lapangan'],
-          ['3. Revisi (Bila Perlu)', 'Perbaiki catatan/foto lalu kirim ulang'],
-          ['4. Disetujui KD', 'Masuk proses Bagian 2 (PO/BA)'],
+          ['1. Ajukan Kebutuhan', 'Menu Buat Tiket atau Jadwal Preventif', false],
+          ['2. Cek ASP Wilayah', 'Pemeriksaan fisik & kelayakan lapangan', false],
+          ['3. Revisi (Bila Perlu)', 'Perbaiki catatan/foto lalu kirim ulang', true],
+          ['4. Disetujui KD', 'Masuk proses Bagian 2 (PO/BA)', false],
         ],
         'note' => 'Dapat memantau semua tiket unit sekolahnya, jadwal preventif, & Laporan Unit. Tiket hanya bisa dihapus sebelum direviu ASP.',
       ],
       [
         'key' => 'dept_ygpkb',
+        'badge' => 'Jalur Kantor Pusat -> Langsung KD',
         'title' => 'POV 2 — Departemen YGPKB / Kantor Pusat (Langsung KD)',
         'purpose' => 'Mengajukan kebutuhan ruang kerja departemennya langsung ke KD Sarpras tanpa melewati ASP Wilayah.',
         'steps' => [
-          ['1. Buat Tiket Unit', 'Perbaikan, Pengadaan, Mutasi, / Pemutihan'],
-          ['2. Langsung Meja KD', 'Melewati ASP Wilayah (Bypass ASP)'],
-          ['3. Revisi (Bila Perlu)', 'Lengkapi catatan lalu kirim ulang ke KD'],
-          ['4. Disetujui KD', 'Diteruskan ke Sarpras (PO / BA)'],
+          ['1. Buat Tiket Unit', 'Perbaikan, Pengadaan, Mutasi, / Pemutihan', false],
+          ['2. Langsung Meja KD', 'Melewati ASP Wilayah (Bypass ASP)', false],
+          ['3. Revisi (Bila Perlu)', 'Lengkapi catatan lalu kirim ulang ke KD', true],
+          ['4. Disetujui KD', 'Diteruskan ke Sarpras (PO / BA)', false],
         ],
         'note' => 'Privasi antar-departemen: setiap akun hanya melihat & menerima notifikasi tiket milik akunnya sendiri. Tidak ada akses Jadwal Preventif & Laporan.',
       ],
       [
         'key' => 'asp_wilayah',
+        'badge' => 'Peninjau Wilayah + Pengajuan Temuan',
         'title' => 'POV 3 — ASP Wilayah / Pengawas Lapangan',
         'purpose' => 'Memverifikasi usulan sekolah di wilayah kerjanya serta menerbitkan tiket temuan lapangan / servis langsung ke KD.',
         'steps' => [
-          ['1. Buka Antrean ASP', 'Atau buat tiket Temuan / Preventif baru'],
-          ['2. Putus Kelayakan', 'Setujui ke KD, Minta Revisi, atau Tolak'],
-          ['3. Masuk Meja KD', 'Menunggu persetujuan akhir KD Sarpras'],
-          ['4. Disetujui KD', 'Siap dibantu draf PO & BAST wilayahnya'],
+          ['1. Buka Antrean ASP', 'Atau buat tiket Temuan / Preventif baru', false],
+          ['2. Putus Kelayakan', 'Setujui ke KD, Minta Revisi, atau Tolak', false],
+          ['3. Masuk Meja KD', 'Menunggu persetujuan akhir KD Sarpras', false],
+          ['4. Disetujui KD', 'Siap dibantu draf PO & BAST wilayahnya', false],
         ],
         'note' => 'Seluruh daftar tiket, preventif, PO, BAST, dan Laporan Wilayah dibatasi otomatis hanya untuk sekolah di wilayah kerjanya.',
       ],
       [
         'key' => 'kd_sarpras',
+        'badge' => 'Penyetuju Akhir & Jalur Direct KD',
         'title' => 'POV 4 — Kepala Divisi Sarpras (Penyetuju Utama & Direct KD)',
         'purpose' => 'Memutuskan persetujuan akhir semua usulan lintas unit atau membuat tiket inisiatif langsung (Direct KD).',
         'steps' => [
-          ['1. Buka Approval KD', 'Terima antrean Sekolah, Dept, & ASP'],
-          ['2. Keputusan Final', 'Setujui, Minta Revisi, atau Tolak tiket'],
-          ['3. Jalur Direct KD', 'Opsional: buat tiket langsung disetujui'],
-          ['4. Eksekusi Bagian 2', 'Terbitkan Nomor PO, BAST & pantau Laporan'],
+          ['1. Buka Approval KD', 'Terima antrean Sekolah, Dept, & ASP', false],
+          ['2. Keputusan Final', 'Setujui, Minta Revisi, atau Tolak tiket', false],
+          ['3. Jalur Direct KD', 'Opsional: buat tiket langsung disetujui', false],
+          ['4. Eksekusi Bagian 2', 'Terbitkan Nomor PO, BAST & pantau Laporan', false],
         ],
         'note' => 'Keputusan Penolakan maupun Permintaan Revisi wajib menyertakan catatan alasan.',
       ],
       [
         'key' => 'admin_sarpras',
+        'badge' => 'Pelaksana Operasional, Preventif & Master',
         'title' => 'POV 5 — Admin Sarpras (Operasional & Preventif)',
         'purpose' => 'Mengawal tiket yang sudah disetujui ke PO/BAST serta mengatur jadwal servis rutin & Master Data.',
         'steps' => [
-          ['1. Pantau Tiket Jadi', 'Cek Daftar Tiket siap tindak lanjut'],
-          ['2. Jadwal Preventif', 'Terbitkan tiket servis saat jatuh tempo'],
-          ['3. Proses Persetujuan', 'Tiket preventif dicek ASP / KD dulu'],
-          ['4. Eksekusi Bagian 2', 'Buat Draf PO, Nomor PO, BA, & Upload Scan'],
+          ['1. Pantau Tiket Jadi', 'Cek Daftar Tiket siap tindak lanjut', false],
+          ['2. Jadwal Preventif', 'Terbitkan tiket servis saat jatuh tempo', false],
+          ['3. Proses Persetujuan', 'Tiket preventif dicek ASP / KD dulu', true],
+          ['4. Eksekusi Bagian 2', 'Buat Draf PO, Nomor PO, BA, & Upload Scan', false],
         ],
         'note' => 'Fokus kerja utama Admin Sarpras ada di Bagian 2 (PO, BAST, arsip scan, Master Data, & Laporan).',
       ],
       [
         'key' => 'exec',
+        'badge' => 'Pemantauan Eksekutif & Audit Laporan',
         'title' => 'POV 6 — Pimpinan Eksekutif (Koordinator SKI & Koordinator Utama)',
         'purpose' => 'Memantau kepatuhan waktu SLO, daftar pengajuan, progres pengadaan, hingga mengunduh laporan rekapitulasi resmi.',
         'steps' => [
-          ['1. Dashboard SLO', 'Lihat tiket tepat waktu vs lewat batas'],
-          ['2. Pantau Riwayat', 'SKI: 12 Sekolah; Utama: Semua Unit'],
-          ['3. Cek PO & BAST', 'Akses baca audit pengadaan & foto'],
-          ['4. Laporan Eksekutif', 'Unduh PDF Landscape & Excel resmi'],
+          ['1. Dashboard SLO', 'Lihat tiket tepat waktu vs lewat batas', false],
+          ['2. Pantau Riwayat', 'SKI: 12 Sekolah; Utama: Semua Unit', false],
+          ['3. Cek PO & BAST', 'Akses baca audit pengadaan & foto', false],
+          ['4. Laporan Eksekutif', 'Unduh PDF Landscape & Excel resmi', false],
         ],
         'note' => 'Akses pantau penuh (baca saja) tanpa perlu menjalankan tombol verifikasi operasional.',
       ],
@@ -430,20 +456,21 @@
     <div class="pov-card no-break {{ $isSelf ? 'pov-card--active' : '' }}">
       <div class="pov-title">
         <span style="vertical-align: middle;">{{ $pov['title'] }}</span>
-        @if($isSelf) <span class="pill pill-teal" style="vertical-align: middle; margin-left: 4px;">Peran Anda Saat Ini</span> @endif
+        @if($isSelf) <span class="tag tag-solid-navy" style="margin-left: 4px;">Peran Anda</span> @endif
+        <span class="tag tag-slate" style="margin-left: 4px;">{{ $pov['badge'] }}</span>
       </div>
       <div class="pov-purpose">{{ $pov['purpose'] }}</div>
       <table class="pov-steps-table">
         <tr>
           @foreach($pov['steps'] as $st)
-            <td>
+            <td class="{{ !empty($st[2]) ? 'step-dashed' : '' }}">
               <div class="pov-step-head">{{ $st[0] }}</div>
               <div>{{ $st[1] }}</div>
             </td>
           @endforeach
         </tr>
       </table>
-      <div style="font-size: 7.7px; color: #475569; margin-top: 4px;">Catatan: {{ $pov['note'] }}</div>
+      <div style="font-size: 7.5px; color: #64748b; margin-top: 4px;">Catatan: {{ $pov['note'] }}</div>
     </div>
   @endforeach
 
@@ -454,7 +481,7 @@
     <div class="sec-head" style="margin-top: 0;">
       <span class="sec-num sec-num--green">05</span>
       <span class="sec-title">Alur Bersama Bagian 2 — PO, BAST &amp; Laporan (Semua Tiket)</span>
-      <div class="sec-sub">Setelah tiket disetujui KD (atau melalui PO Langsung), cabang Vendor maupun Tim Internal sama-sama bermuara di BAST &amp; Laporan.</div>
+      <div class="sec-sub">Setelah tiket disetujui KD (atau melalui PO Langsung), cabang Vendor maupun Tim Internal sama-sama bermuara di Berita Acara &amp; Laporan.</div>
     </div>
     <div class="diagram-wrap">
       <img src="{!! $part2FlowSvgUri !!}" class="diagram-img" alt="Flowchart Bersama Bagian 2 PO BAST dan Laporan"/>
@@ -464,15 +491,17 @@
   <div class="no-break">
     <div class="sec-head">
       <span class="sec-num">06</span>
-      <span class="sec-title">Target Waktu SLO (Per Perpindahan Tangan — Sinkron Master Data)</span>
+      <span class="sec-title">Target Waktu SLO (Per Perpindahan Tahapan — Sinkron Master Data)</span>
       <div class="sec-sub">Clock dihitung per perpindahan tangan: di meja ASP Wilayah, berpindah baru di meja KD Sarpras, dan berpindah ke Pemohon bila status Revisi.</div>
     </div>
 
     <div class="sync-note">
       @if($isLiveSynced)
-        <strong>Status Sinkronisasi:</strong> Data target waktu di bawah diambil langsung dari <strong>Master Data SLO</strong> saat PDF diunduh ({{ $printedAt }}@if($sloUpdatedAt) · Update terakhir Master Data: {{ $sloUpdatedAt }}@endif).
+        <span class="tag tag-green" style="margin-right: 5px;"><span class="dot-green">&#9679;</span> Tersinkron Master Data SLO</span>
+        Data target waktu diambil langsung saat PDF diunduh ({{ $printedAt }}@if($sloUpdatedAt) · Update terakhir Master Data: {{ $sloUpdatedAt }}@endif).
       @else
-        <strong>Catatan:</strong> Menampilkan target standar sistem (Master Data SLO belum tersedia).
+        <span class="tag tag-amber" style="margin-right: 5px;">Standar Bawaan</span>
+        Menampilkan target standar sistem (Master Data SLO belum tersedia).
       @endif
     </div>
 
@@ -480,9 +509,9 @@
       <thead>
         <tr>
           <th style="width: 17%;">Prosedur</th>
-          <th style="width: 19%;">Tingkat Urgensi</th>
-          <th style="width: 18%;">Batas ASP Wilayah</th>
-          <th style="width: 18%;">Batas KD Sarpras</th>
+          <th style="width: 17%;">Tingkat Urgensi</th>
+          <th style="width: 19%;">Batas ASP Wilayah</th>
+          <th style="width: 19%;">Batas KD Sarpras</th>
           <th style="width: 18%;">Jatah Revisi Pemohon</th>
           <th style="width: 10%; text-align: center;">Status</th>
         </tr>
@@ -491,26 +520,35 @@
         @if(!empty($sloGrouped))
           @foreach($sloGrouped as $procData)
             @foreach($procData['rows'] as $idx => $sRow)
+              @php
+                $urgClass = match($sRow['urgency_level'] ?? '') {
+                  'tinggi_darurat' => 'tag-danger',
+                  'sedang'         => 'tag-amber',
+                  default          => 'tag-green',
+                };
+              @endphp
               <tr class="{{ !$sRow['is_active'] ? 'row-inactive' : '' }}">
                 @if($idx === 0)
-                  <td rowspan="{{ count($procData['rows']) }}" class="proc-merge">{{ $procData['label'] }}</td>
+                  <td rowspan="{{ count($procData['rows']) }}" class="proc-merge">
+                    <span class="tag tag-slate">{{ $procData['label'] }}</span>
+                  </td>
                 @endif
-                <td><strong>{{ $sRow['urgency_label'] }}</strong></td>
+                <td><span class="tag {{ $urgClass }}">{{ $sRow['urgency_label'] }}</span></td>
                 <td>{{ $sRow['asp'] }}</td>
                 <td>{{ $sRow['kd'] }}</td>
                 <td>{{ $sRow['revision'] }}</td>
                 <td style="text-align: center;">
-                  <span class="pill {{ $sRow['is_active'] ? 'pill-green' : 'pill-slate' }}">
-                    {{ $sRow['is_active'] ? 'Aktif' : 'Nonaktif' }}
+                  <span class="tag {{ $sRow['is_active'] ? 'tag-green' : 'tag-slate' }}">
+                    <span class="{{ $sRow['is_active'] ? 'dot-green' : 'dot-slate' }}">&#9679;</span>{{ $sRow['is_active'] ? 'Aktif' : 'Nonaktif' }}
                   </span>
                 </td>
               </tr>
             @endforeach
           @endforeach
         @else
-          <tr><td>Standar Bawaan</td><td><strong>Darurat / Segera</strong></td><td>1 Hari (24 Jam)</td><td>2 Hari (48 Jam)</td><td>1 Hari (24 Jam)</td><td style="text-align:center;">Aktif</td></tr>
-          <tr><td>Standar Bawaan</td><td><strong>Sedang</strong></td><td>3 Hari (72 Jam)</td><td>4 Hari (96 Jam)</td><td>2 Hari (48 Jam)</td><td style="text-align:center;">Aktif</td></tr>
-          <tr><td>Standar Bawaan</td><td><strong>Rendah</strong></td><td>7 Hari (168 Jam)</td><td>7 Hari (168 Jam)</td><td>3 Hari (72 Jam)</td><td style="text-align:center;">Aktif</td></tr>
+          <tr><td><span class="tag tag-slate">Standar Bawaan</span></td><td><span class="tag tag-danger">Darurat</span></td><td>1 Hari (24 Jam)</td><td>2 Hari (48 Jam)</td><td>1 Hari (24 Jam)</td><td style="text-align:center;"><span class="tag tag-green">Aktif</span></td></tr>
+          <tr><td><span class="tag tag-slate">Standar Bawaan</span></td><td><span class="tag tag-amber">Sedang</span></td><td>3 Hari (72 Jam)</td><td>4 Hari (96 Jam)</td><td>2 Hari (48 Jam)</td><td style="text-align:center;"><span class="tag tag-green">Aktif</span></td></tr>
+          <tr><td><span class="tag tag-slate">Standar Bawaan</span></td><td><span class="tag tag-green">Rendah</span></td><td>7 Hari (168 Jam)</td><td>7 Hari (168 Jam)</td><td>3 Hari (72 Jam)</td><td style="text-align:center;"><span class="tag tag-green">Aktif</span></td></tr>
         @endif
       </tbody>
     </table>
@@ -527,40 +565,40 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width: 17%;">Kategori</th>
-          <th style="width: 16%;">Asal Pengajuan</th>
-          <th style="width: 34%;">Yang Diisi Saat Mengajukan</th>
-          <th style="width: 33%;">Hasil di Detail &amp; Berita Acara</th>
+          <th style="width: 18%;">Kategori</th>
+          <th style="width: 17%;">Asal Pengajuan</th>
+          <th style="width: 33%;">Yang Diisi Saat Mengajukan</th>
+          <th style="width: 32%;">Hasil di Detail &amp; Berita Acara</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td><strong>Perbaikan</strong></td>
-          <td>Menu Buat Tiket</td>
+          <td><span class="tag tag-slate">Menu Buat Tiket</span></td>
           <td>Pilih objek (Fasilitas Ruangan atau Barang Inventaris), uraikan kerusakan, &amp; unggah foto awal.</td>
           <td>Berita Acara Hasil Perbaikan + realisasi biaya &amp; foto sesudah pengerjaan.</td>
         </tr>
         <tr>
           <td><strong>Pengadaan</strong></td>
-          <td>Menu Buat Tiket</td>
+          <td><span class="tag tag-slate">Menu Buat Tiket</span></td>
           <td>Isi daftar rincian barang/jasa, jumlah, satuan, perkiraan harga, catatan, &amp; foto referensi.</td>
           <td>Rincian item masuk ke Draf PO &amp; Berita Acara Serah Terima Barang Tiba.</td>
         </tr>
         <tr>
           <td><strong>Mutasi Aset</strong></td>
-          <td>Menu Buat Tiket</td>
-          <td>Tentukan Unit &amp; Ruangan Asal ➔ Unit &amp; Ruangan Tujuan beserta daftar aset &amp; kode inventaris opsional.</td>
+          <td><span class="tag tag-slate">Menu Buat Tiket</span></td>
+          <td>Tentukan Unit &amp; Ruangan Asal -&gt; Unit &amp; Ruangan Tujuan beserta daftar aset &amp; kode inventaris opsional.</td>
           <td>Estimasi Rp 0; Berita Acara ditandatangani ASP penyerah, Unit penerima, &amp; KD Sarpras.</td>
         </tr>
         <tr>
           <td><strong>Pemutihan</strong></td>
-          <td>Menu Buat Tiket</td>
+          <td><span class="tag tag-slate">Menu Buat Tiket</span></td>
           <td>Pilih tindakan aset (Dimusnahkan / Dijual + nilai sisa / Dihibahkan + penerima) &amp; daftar barang afkir.</td>
           <td>Estimasi biaya Rp 0; Berita Acara Pemutihan mencatat tindakan disposal &amp; foto pelaksanaan.</td>
         </tr>
         <tr class="highlight-amber">
           <td><strong>Pemeliharaan (Khusus)</strong></td>
-          <td>Menu Jadwal Preventif</td>
+          <td><span class="tag tag-amber">Menu Jadwal Preventif</span></td>
           <td>Tidak diisi dari Buat Tiket. Didaftarkan sebagai jadwal berkala (1–12 bulan), lalu diterbitkan saat mendekati/lewat jatuh tempo.</td>
           <td>Saat scan Berita Acara diarsipkan, tanggal servis terakhir jadwal otomatis bergeser untuk siklus berikutnya.</td>
         </tr>

@@ -6,7 +6,9 @@
           <h2 class="rm-modal-title">Tambah Master Ruangan &amp; Area (Batch)</h2>
           <p class="rm-modal-sub">Pilih unit lalu input banyak ruangan maupun area luar/selasar sekaligus.</p>
         </div>
-        <button type="button" class="rm-modal-close" @click="emitClose">✕</button>
+        <button type="button" class="rm-modal-close" @click="emitClose" aria-label="Tutup">
+          <X :size="15" :stroke-width="1.75" />
+        </button>
       </div>
 
       <form @submit.prevent="handleSubmit" class="rm-modal-body">
@@ -25,7 +27,10 @@
               />
             </div>
             <div class="rm-unit-hint">
-              <span class="rm-hint-badge">ℹ️ Tips Input Cepat</span>
+              <span class="rm-hint-badge">
+                <Info :size="13" :stroke-width="1.75" />
+                <span>Tips Input Cepat</span>
+              </span>
               <span>Klik <strong>+ Tambah Baris</strong> untuk menambah beberapa ruangan &amp; area selasar sekaligus dalam 1 simpan.</span>
             </div>
           </div>
@@ -34,11 +39,12 @@
         <!-- 2. Tabel Rincian Ruangan & Area Luar -->
         <div class="rm-section">
           <div class="rm-items-head">
-            <div class="rm-section-title" style="margin-bottom:0;">
+            <div class="rm-section-title tabular-nums" style="margin-bottom:0;">
               2. Daftar Ruangan &amp; Area Luar ({{ rows.length }} baris)
             </div>
             <button type="button" class="btn btn-outline btn-sm" @click="addRow" :disabled="!unitId">
-              + Tambah Baris
+              <Plus :size="14" :stroke-width="1.75" />
+              <span>Tambah Baris</span>
             </button>
           </div>
 
@@ -104,7 +110,7 @@
                       @click="removeRow(idx)"
                       title="Hapus baris"
                     >
-                      ✕
+                      <X :size="14" :stroke-width="1.75" />
                     </button>
                   </td>
                 </tr>
@@ -129,6 +135,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
+import { X, Info, Plus } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { useMasterStore } from '@/stores/master';
 import { useToast } from '@/composables/useToast';
@@ -155,8 +162,8 @@ const unitOptions = computed(() =>
 );
 
 const areaCategoryOptions = [
-  { value: 'ruangan', label: '🏢 Ruangan', keywords: 'ruangan indoor' },
-  { value: 'area_luar', label: '🌿 Area Luar / Selasar', keywords: 'area luar outdoor selasar' },
+  { value: 'ruangan', label: 'Ruangan', keywords: 'ruangan indoor' },
+  { value: 'area_luar', label: 'Area Luar / Selasar', keywords: 'area luar outdoor selasar' },
 ];
 
 const makeRow = (copyFrom = null) => ({
@@ -232,8 +239,8 @@ const handleSubmit = async () => {
 .rm-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(2px);
   z-index: 220;
   display: flex;
   align-items: center;
@@ -243,7 +250,7 @@ const handleSubmit = async () => {
 .rm-modal-lg {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg, 6px);
   width: 100%;
   max-width: 920px;
   max-height: 92vh;
@@ -257,36 +264,38 @@ const handleSubmit = async () => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
 }
-.rm-modal-title { font-size: 1.05rem; font-weight: 800; color: var(--text-primary); margin: 0; }
-.rm-modal-sub { font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.2rem; }
+.rm-modal-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0; }
+.rm-modal-sub { font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem; }
 .rm-modal-close {
   background: var(--bg-page);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  width: 32px;
-  height: 32px;
+  border-radius: 4px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   color: var(--text-secondary);
-  font-size: 0.95rem;
   flex-shrink: 0;
 }
 .rm-modal-close:hover { background: var(--color-error-bg); color: var(--color-error); }
 
 .rm-modal-body {
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.25rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 .rm-section {
   background: var(--bg-page);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 1rem 1.15rem;
+  border-radius: var(--radius-md, 5px);
+  padding: 0.9rem 1rem;
 }
 .rm-section-title {
   font-size: 0.88rem;
@@ -311,7 +320,7 @@ const handleSubmit = async () => {
   border-radius: var(--radius-md);
   padding: 0.6rem 0.75rem;
 }
-.rm-hint-badge { font-weight: 700; color: var(--color-info); }
+.rm-hint-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; color: var(--color-info); }
 
 .rm-items-head {
   display: flex;
@@ -350,9 +359,9 @@ const handleSubmit = async () => {
 
 .table-input {
   width: 100%;
-  padding: 0.44rem 0.6rem;
+  padding: 0.42rem 0.58rem;
   border: 1px solid var(--border-input);
-  border-radius: 7px;
+  border-radius: 4px;
   background: var(--bg-input);
   color: var(--text-primary);
   font-size: 0.8rem;

@@ -12,7 +12,7 @@ export function getBastCategoryMeta(procedureType) {
     pengadaan: {
       title: 'BERITA ACARA SERAH TERIMA PENGADAAN',
       shortTitle: 'BA Serah Terima Pengadaan',
-      icon: '🛒',
+      iconKey: 'shopping-cart',
       workLabel: 'Keterangan Serah Terima Barang Pengadaan',
       workPlaceholder: 'Catat kondisi barang saat tiba, kesesuaian spesifikasi, kelengkapan garansi/manual, atau nomor surat jalan...',
       resultOptions: [
@@ -26,7 +26,7 @@ export function getBastCategoryMeta(procedureType) {
     perbaikan: {
       title: 'BERITA ACARA HASIL PERBAIKAN',
       shortTitle: 'BA Hasil Perbaikan',
-      icon: '🔧',
+      iconKey: 'wrench',
       workLabel: 'Detail Pekerjaan Perbaikan yang Dilakukan',
       workPlaceholder: 'Jelaskan tindakan perbaikan yang dikerjakan, komponen/suku cadang yang diganti, serta hasil uji coba...',
       resultOptions: [
@@ -40,7 +40,7 @@ export function getBastCategoryMeta(procedureType) {
     pemeliharaan: {
       title: 'BERITA ACARA HASIL PEMELIHARAAN',
       shortTitle: 'BA Hasil Pemeliharaan',
-      icon: '⚙️',
+      iconKey: 'settings',
       workLabel: 'Detail Pengerjaan Pemeliharaan / Servis',
       workPlaceholder: 'Uraikan pekerjaan servis/perawatan yang dilakukan (mis. cuci AC, ganti oli, pengecekan tekanan/listrik)...',
       resultOptions: [
@@ -54,7 +54,7 @@ export function getBastCategoryMeta(procedureType) {
     mutasi: {
       title: 'BERITA ACARA SERAH TERIMA MUTASI',
       shortTitle: 'BA Serah Terima Mutasi',
-      icon: '🚚',
+      iconKey: 'truck',
       workLabel: 'Keterangan Serah Terima Mutasi Aset',
       workPlaceholder: 'Catat proses pemindahan dan kondisi fisik aset saat diterima di unit/ruangan tujuan...',
       resultOptions: [
@@ -67,7 +67,7 @@ export function getBastCategoryMeta(procedureType) {
     pemutihan: {
       title: 'BERITA ACARA HASIL PEMUTIHAN',
       shortTitle: 'BA Hasil Pemutihan',
-      icon: '🗑️',
+      iconKey: 'trash',
       workLabel: 'Detail Pelaksanaan Pemutihan Aset',
       workPlaceholder: 'Uraikan pelaksanaan pemutihan/penghapusan aset, pencabutan label inventaris, dan kondisi saat pelaksanaan...',
       resultOptions: [
@@ -82,7 +82,7 @@ export function getBastCategoryMeta(procedureType) {
   return map[procedureType] || {
     title: 'BERITA ACARA SERAH TERIMA',
     shortTitle: 'Berita Acara',
-    icon: '📜',
+    iconKey: 'file-text',
     workLabel: 'Detail Pelaksanaan Berita Acara',
     workPlaceholder: 'Uraikan hasil pelaksanaan pekerjaan atau serah terima...',
     resultOptions: ['Selesai & Baik', 'Selesai dengan Catatan'],
@@ -122,7 +122,7 @@ export function formatBastStatusLabel(status) {
   return {
     draft: 'Draf',
     pending_signature: 'Menunggu TTD',
-    signed_archived: 'Arsip TTD (Terkunci)',
+    signed_archived: 'Arsip TTD',
   }[status] || status || 'Draf';
 }
 

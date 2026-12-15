@@ -8,41 +8,51 @@
           <p class="page-subtitle">{{ reportSubtitle }}</p>
         </div>
         <span class="badge" :class="headerBadge.class">
-          {{ headerBadge.text }}
+          <component :is="headerBadge.icon" :size="13" :stroke-width="1.75" />
+          <span>{{ headerBadge.text }}</span>
         </span>
       </div>
     </div>
 
-    <!-- 2. Top Summary Cards (3 Cards Rekapitulasi) -->
-    <div class="summary-grid">
-      <div class="summary-card summary-card--blue">
-        <span class="summary-icon">📋</span>
-        <div class="summary-content">
-          <p class="summary-label">Total Tiket</p>
-          <p class="summary-value">
-            <span v-if="isLoadingSummary" class="spinner-sm"></span>
-            <span v-else>{{ previewData?.summary?.total ?? 0 }}</span>
-          </p>
+    <!-- 2. Top Summary Cards -->
+    <div class="summary-strip">
+      <div class="summary-cell summary-cell--blue">
+        <div class="summary-cell-top">
+          <span class="summary-dot dot-blue"></span>
+          <span class="summary-label">Total Tiket</span>
+          <span class="icon-tint-box icon-tint--info summary-icon-box">
+            <ClipboardList :size="14" :stroke-width="1.75" />
+          </span>
+        </div>
+        <div class="summary-value tabular-nums">
+          <span v-if="isLoadingSummary" class="spinner-sm"></span>
+          <span v-else>{{ previewData?.summary?.total ?? 0 }}</span>
         </div>
       </div>
-      <div class="summary-card summary-card--green">
-        <span class="summary-icon">✅</span>
-        <div class="summary-content">
-          <p class="summary-label">Selesai / BAST</p>
-          <p class="summary-value">
-            <span v-if="isLoadingSummary" class="spinner-sm"></span>
-            <span v-else>{{ previewData?.summary?.selesai ?? 0 }}</span>
-          </p>
+      <div class="summary-cell summary-cell--green">
+        <div class="summary-cell-top">
+          <span class="summary-dot dot-green"></span>
+          <span class="summary-label">Selesai / BAST</span>
+          <span class="icon-tint-box icon-tint--success summary-icon-box">
+            <CheckCircle2 :size="14" :stroke-width="1.75" />
+          </span>
+        </div>
+        <div class="summary-value tabular-nums">
+          <span v-if="isLoadingSummary" class="spinner-sm"></span>
+          <span v-else>{{ previewData?.summary?.selesai ?? 0 }}</span>
         </div>
       </div>
-      <div class="summary-card summary-card--yellow">
-        <span class="summary-icon">⏳</span>
-        <div class="summary-content">
-          <p class="summary-label">Masih Berjalan</p>
-          <p class="summary-value">
-            <span v-if="isLoadingSummary" class="spinner-sm"></span>
-            <span v-else>{{ previewData?.summary?.aktif ?? 0 }}</span>
-          </p>
+      <div class="summary-cell summary-cell--amber">
+        <div class="summary-cell-top">
+          <span class="summary-dot dot-amber"></span>
+          <span class="summary-label">Masih Berjalan</span>
+          <span class="icon-tint-box icon-tint--warning summary-icon-box">
+            <Clock :size="14" :stroke-width="1.75" />
+          </span>
+        </div>
+        <div class="summary-value tabular-nums">
+          <span v-if="isLoadingSummary" class="spinner-sm"></span>
+          <span v-else>{{ previewData?.summary?.aktif ?? 0 }}</span>
         </div>
       </div>
     </div>
@@ -50,9 +60,9 @@
     <!-- 3. Parameter Laporan Card (Full Width Filter Panel) -->
     <div class="card filter-card">
       <div class="card-header-clean">
-        <div style="display:flex;align-items:center;gap:0.5rem;">
-          <span style="font-size:1.15rem;">📋</span>
-          <h2 style="font-size:0.95rem;font-weight:700;margin:0;">Parameter &amp; Filter Laporan</h2>
+        <div class="card-header-title">
+          <ClipboardList :size="16" :stroke-width="1.75" />
+          <h2>Parameter &amp; Filter Laporan</h2>
         </div>
         <span style="font-size:0.75rem;color:var(--text-muted);">
           Sesuaikan periode &amp; unit, lalu klik <strong>Lihat Pratinjau</strong> atau langsung <strong>Cetak</strong>.
@@ -77,8 +87,9 @@
             placeholder="Ketik atau pilih bulan..."
             no-data-text="Bulan tidak ditemukan"
           />
-          <p v-if="isYearly" class="filter-hint">
-            📅 Menampilkan rekapitulasi 1 tahun penuh (Januari – Desember {{ filterYear }}).
+          <p v-if="isYearly" class="filter-hint filter-hint-inline">
+            <Calendar :size="12" :stroke-width="1.75" />
+            <span>Rekapitulasi Jan – Des {{ filterYear }}</span>
           </p>
         </div>
 
@@ -99,14 +110,10 @@
         <div class="form-group">
           <label class="form-label">Unit Sekolah</label>
           <template v-if="isKepsek">
-            <input
-              type="text"
-              class="form-input"
-              :value="userUnitName"
-              disabled
-              style="background:var(--bg-hover, rgba(0,0,0,0.03));cursor:not-allowed;font-weight:600;"
-            />
-            <p class="filter-hint">🔒 Terkunci khusus untuk unit Anda</p>
+            <div class="locked-unit-field">
+              <span class="locked-unit-name">{{ userUnitName }}</span>
+              <Lock :size="14" :stroke-width="1.75" class="locked-unit-icon" />
+            </div>
           </template>
           <template v-else>
             <SearchableSelect
@@ -116,7 +123,10 @@
               placeholder="Ketik atau pilih unit..."
               no-data-text="Unit sekolah tidak ditemukan"
             />
-            <p v-if="isAsp" class="filter-hint">📍 Terbatas pada unit di {{ territoryLabel }}</p>
+            <p v-if="isAsp" class="filter-hint filter-hint-inline">
+              <MapPin :size="12" :stroke-width="1.75" />
+              <span>Terbatas pada {{ territoryLabel }}</span>
+            </p>
           </template>
         </div>
 
@@ -135,34 +145,34 @@
 
       <!-- Action Buttons Bar -->
       <div class="filter-action-bar">
-        <div style="display:flex;gap:0.625rem;flex-wrap:wrap;align-items:center;">
-          <button class="btn btn-primary" @click="loadPreview" :disabled="isLoading">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-primary btn-sm" @click="loadPreview" :disabled="isLoading">
             <span v-if="isLoading" class="spinner-sm"></span>
-            <span v-else>🔍</span>
-            Lihat Pratinjau
+            <Search v-else :size="14" :stroke-width="1.75" />
+            <span>Lihat Pratinjau</span>
           </button>
           <button
-            class="btn btn-outline"
+            class="btn btn-outline btn-sm"
             @click="exportPdf"
             :disabled="isExporting || !previewData"
             title="Cetak laporan resmi sebagai PDF A4 Landscape bertanda tangan"
           >
             <span v-if="isExporting" class="spinner-sm"></span>
-            <span v-else>🖨</span>
-            Cetak PDF
+            <Printer v-else :size="14" :stroke-width="1.75" />
+            <span>Cetak PDF</span>
           </button>
           <button
-            class="btn btn-outline"
+            class="btn btn-outline btn-sm"
             @click="exportExcel"
             :disabled="isExportingExcel || !previewData"
             title="Unduh rekapitulasi data sebagai spreadsheet Excel (.xlsx)"
           >
             <span v-if="isExportingExcel" class="spinner-sm"></span>
-            <span v-else>📊</span>
-            Unduh Excel
+            <FileSpreadsheet v-else :size="14" :stroke-width="1.75" />
+            <span>Unduh Excel</span>
           </button>
         </div>
-        <div v-if="previewData" style="font-size:0.78rem;color:var(--text-muted);">
+        <div v-if="previewData" style="font-size:0.78rem;color:var(--text-muted);" class="tabular-nums">
           Status Data: <strong>Aktif ({{ rawTickets.length }} tiket)</strong>
         </div>
       </div>
@@ -173,8 +183,11 @@
       <!-- Toolbar: Title & Search -->
       <div class="table-card-header">
         <div class="header-info">
-          <h2 class="table-card-title">📄 Rincian Tiket</h2>
-          <p class="table-card-meta">
+          <h2 class="table-card-title">
+            <FileText :size="15" :stroke-width="1.75" />
+            <span>Rincian Tiket</span>
+          </h2>
+          <p class="table-card-meta tabular-nums">
             Menampilkan <strong>{{ filteredTickets.length }}</strong> dari total {{ rawTickets.length }} tiket —
             Periode: <strong>{{ periodDisplayLabel }}</strong>
             <span v-if="activeUnitLabel"> (Unit: <strong>{{ activeUnitLabel }}</strong>)</span>
@@ -184,9 +197,7 @@
         <div class="header-tools">
           <!-- Search Box -->
           <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
+            <Search :size="14" :stroke-width="1.75" class="search-icon" />
             <input
               v-model="searchQuery"
               type="text"
@@ -199,7 +210,9 @@
               class="search-clear-btn"
               @click="searchQuery = ''; currentPage = 1"
               title="Hapus pencarian"
-            >✕</button>
+            >
+              <X :size="13" :stroke-width="1.75" />
+            </button>
           </div>
 
           <!-- Shortcut Export -->
@@ -210,7 +223,8 @@
               :disabled="isExporting || !previewData"
               title="Cetak PDF"
             >
-              🖨 PDF
+              <Printer :size="13" :stroke-width="1.75" />
+              <span>PDF</span>
             </button>
             <button
               class="btn btn-outline btn-xs"
@@ -218,7 +232,8 @@
               :disabled="isExportingExcel || !previewData"
               title="Unduh Excel"
             >
-              📊 Excel
+              <FileSpreadsheet :size="13" :stroke-width="1.75" />
+              <span>Excel</span>
             </button>
           </div>
         </div>
@@ -232,7 +247,7 @@
 
       <!-- Empty Preview State -->
       <div v-else-if="!previewData" class="table-empty">
-        <div style="font-size:2.5rem;margin-bottom:0.75rem;">📋</div>
+        <div class="empty-icon-wrap"><ClipboardList :size="30" :stroke-width="1.5" /></div>
         <h3>Belum Ada Pratinjau</h3>
         <p>Silakan klik tombol <strong>Lihat Pratinjau</strong> di atas untuk memuat data laporan.</p>
       </div>
@@ -247,43 +262,57 @@
                 <th class="sortable" @click="toggleSort('id')" title="Urutkan ID Tiket">
                   ID Tiket
                   <span class="sort-icon" :class="{ active: sortBy === 'id' }">
-                    {{ sortBy === 'id' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'id' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'id' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" @click="toggleSort('unit')" title="Urutkan Unit">
                   Unit Kerja
                   <span class="sort-icon" :class="{ active: sortBy === 'unit' }">
-                    {{ sortBy === 'unit' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'unit' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'unit' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" @click="toggleSort('procedure_type')" title="Urutkan Prosedur">
                   Prosedur
                   <span class="sort-icon" :class="{ active: sortBy === 'procedure_type' }">
-                    {{ sortBy === 'procedure_type' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'procedure_type' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'procedure_type' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" @click="toggleSort('title')" title="Urutkan Judul">
                   Judul / Pekerjaan
                   <span class="sort-icon" :class="{ active: sortBy === 'title' }">
-                    {{ sortBy === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'title' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'title' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="text-align:right;" @click="toggleSort('actual_cost')" title="Urutkan Biaya Riil">
                   Biaya Riil &amp; Indikator
                   <span class="sort-icon" :class="{ active: sortBy === 'actual_cost' }">
-                    {{ sortBy === 'actual_cost' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'actual_cost' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'actual_cost' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="text-align:center;" @click="toggleSort('status')" title="Urutkan Status">
                   Status
                   <span class="sort-icon" :class="{ active: sortBy === 'status' }">
-                    {{ sortBy === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'status' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'status' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
                 <th class="sortable" style="text-align:center;width:105px;" @click="toggleSort('created_at')" title="Urutkan Tanggal">
                   Tgl Dibuat
                   <span class="sort-icon" :class="{ active: sortBy === 'created_at' }">
-                    {{ sortBy === 'created_at' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+                    <ArrowUp v-if="sortBy === 'created_at' && sortDir === 'asc'" :size="12" :stroke-width="2" />
+                    <ArrowDown v-else-if="sortBy === 'created_at' && sortDir === 'desc'" :size="12" :stroke-width="2" />
+                    <ArrowUpDown v-else :size="12" :stroke-width="1.75" />
                   </span>
                 </th>
               </tr>
@@ -296,11 +325,11 @@
                 @click="$router.push(`/tickets/${t.id}`)"
                 title="Klik untuk membuka detail tiket"
               >
-                <td style="color:var(--text-muted);font-size:0.78rem;text-align:center;">
+                <td class="tabular-nums" style="color:var(--text-muted);font-size:0.78rem;text-align:center;">
                   {{ (currentPage - 1) * perPageOption + idx + 1 }}
                 </td>
                 <td>
-                  <code class="ticket-id-badge">#{{ String(t.id).padStart(4, '0') }}</code>
+                  <code class="ticket-id-badge tabular-nums">#{{ String(t.id).padStart(4, '0') }}</code>
                 </td>
                 <td style="font-size:0.82rem;white-space:nowrap;font-weight:600;">
                   {{ t.unit?.name || '—' }}
@@ -313,20 +342,24 @@
                 <td>
                   <div class="ticket-title-text" :title="t.title">{{ t.title }}</div>
                   <div v-if="t.location_name || t.specific_location" class="ticket-location-sub" :title="t.location_name || t.specific_location">
-                    📍 {{ t.location_name || t.specific_location }}
+                    <MapPin :size="11" :stroke-width="1.75" />
+                    <span>{{ t.location_name || t.specific_location }}</span>
                   </div>
                 </td>
-                <td style="text-align:right;font-size:0.82rem;white-space:nowrap;">
+                <td style="text-align:right;font-size:0.82rem;white-space:nowrap;" class="tabular-nums">
                   <template v-if="getCostInfo(t).stage === 'bast_final'">
-                    <div style="font-weight:700;color:#0f766e;">{{ formatRupiah(getCostInfo(t).amount) }}</div>
-                    <span class="cost-ind cost-ind--final">✓ {{ getCostInfo(t).label }}</span>
+                    <div class="cost-val cost-val--final">{{ formatRupiah(getCostInfo(t).amount) }}</div>
+                    <span class="cost-ind cost-ind--final">
+                      <Check :size="10" :stroke-width="2.2" />
+                      <span>{{ getCostInfo(t).label }}</span>
+                    </span>
                   </template>
                   <template v-else-if="getCostInfo(t).stage === 'bast_draft'">
-                    <div style="font-weight:700;color:#b45309;">{{ formatRupiah(getCostInfo(t).amount) }}</div>
+                    <div class="cost-val cost-val--draft">{{ formatRupiah(getCostInfo(t).amount) }}</div>
                     <span class="cost-ind cost-ind--draft">{{ getCostInfo(t).label }}</span>
                   </template>
                   <template v-else-if="getCostInfo(t).stage === 'po_commit'">
-                    <div style="font-weight:700;color:#1d4ed8;">{{ formatRupiah(getCostInfo(t).amount) }}</div>
+                    <div class="cost-val cost-val--po">{{ formatRupiah(getCostInfo(t).amount) }}</div>
                     <span class="cost-ind cost-ind--po">{{ getCostInfo(t).label }}</span>
                   </template>
                   <template v-else-if="getCostInfo(t).stage === 'non_cost'">
@@ -340,13 +373,13 @@
                     {{ formatStatus(t.status) }}
                   </span>
                 </td>
-                <td style="text-align:center;color:var(--text-muted);font-size:0.78rem;white-space:nowrap;">
+                <td class="tabular-nums" style="text-align:center;color:var(--text-muted);font-size:0.78rem;white-space:nowrap;">
                   {{ formatDate(t.created_at) }}
                 </td>
               </tr>
               <tr v-if="paginatedTickets.length === 0">
                 <td colspan="8" class="empty-table-row">
-                  <div style="font-size:1.8rem;margin-bottom:0.5rem;">🔍</div>
+                  <div class="empty-icon-wrap"><Search :size="24" :stroke-width="1.5" /></div>
                   <p style="font-weight:600;margin-bottom:0.25rem;">Tidak ada tiket yang sesuai kriteria.</p>
                   <p style="font-size:0.8rem;color:var(--text-muted);">
                     {{ searchQuery ? 'Coba ubah kata kunci pencarian Anda.' : 'Tidak ada data tiket pada periode ini.' }}
@@ -359,7 +392,7 @@
 
         <!-- 5. Standard Pagination Footer (10, 25 default, 50, 100) -->
         <div v-if="filteredTickets.length > 0" class="table-pagination">
-          <div class="pagination-info">
+          <div class="pagination-info tabular-nums">
             Menampilkan <strong>{{ pageStart }}</strong> - <strong>{{ pageEnd }}</strong> dari <strong>{{ filteredTickets.length }}</strong> tiket
             <span v-if="filteredTickets.length !== rawTickets.length" style="color:var(--text-muted);font-size:0.75rem;">
               (difilter dari {{ rawTickets.length }} tiket)
@@ -388,15 +421,17 @@
                 :disabled="currentPage === 1"
                 @click="currentPage--"
               >
-                ‹ Sebelumnya
+                <ChevronLeft :size="13" :stroke-width="1.75" />
+                <span>Sebelumnya</span>
               </button>
-              <span class="page-indicator">{{ currentPage }} / {{ totalPages }}</span>
+              <span class="page-indicator tabular-nums">{{ currentPage }} / {{ totalPages }}</span>
               <button
                 class="btn btn-outline btn-xs page-nav-btn"
                 :disabled="currentPage === totalPages"
                 @click="currentPage++"
               >
-                Berikutnya ›
+                <span>Berikutnya</span>
+                <ChevronRight :size="13" :stroke-width="1.75" />
               </button>
             </div>
           </div>
@@ -408,6 +443,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import {
+  ClipboardList, CheckCircle2, Clock, Calendar, Lock, MapPin, Search,
+  Printer, FileSpreadsheet, FileText, X, Check, Building2, Scale, School,
+  Landmark, Globe, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight,
+} from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
 import SearchableSelect from '@/components/SearchableSelect.vue';
@@ -520,12 +560,12 @@ const territoryLabel = computed(() => {
 });
 
 const headerBadge = computed(() => {
-  if (isKepsek.value) return { text: `🏢 ${userUnitName.value}`, class: 'badge-info' };
-  if (isAsp.value) return { text: `📍 ${territoryLabel.value}`, class: 'badge-warning' };
-  if (isKd.value) return { text: '⚖️ Divisi Sarpras', class: 'badge-primary' };
-  if (role.value === 'koordinator_ski') return { text: '🏫 12 Unit Persekolahan SKI', class: 'badge-purple' };
-  if (isKoordinator.value) return { text: '🏛️ Eksekutif YGPKB', class: 'badge-purple' };
-  return { text: '🌐 Rekapitulasi Umum', class: 'badge-neutral' };
+  if (isKepsek.value) return { text: userUnitName.value, icon: Building2, class: 'badge-info' };
+  if (isAsp.value) return { text: territoryLabel.value, icon: MapPin, class: 'badge-warning' };
+  if (isKd.value) return { text: 'Divisi Sarpras', icon: Scale, class: 'badge-primary' };
+  if (role.value === 'koordinator_ski') return { text: '12 Unit Persekolahan SKI', icon: School, class: 'badge-purple' };
+  if (isKoordinator.value) return { text: 'Eksekutif YGPKB', icon: Landmark, class: 'badge-purple' };
+  return { text: 'Rekapitulasi Umum', icon: Globe, class: 'badge-neutral' };
 });
 
 const onToggleYearly = () => {
@@ -874,71 +914,78 @@ const statusBadge = (s) => ({
 .report-page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1rem;
   width: 100%;
 }
 
-/* ── 2. Top Summary Cards (Full Width Grid) ── */
-.summary-grid {
+/* ── 2. Top Summary Cards ── */
+.summary-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
   width: 100%;
 }
 
-.summary-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 1.125rem 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.summary-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-.summary-card--blue   { border-top: 4px solid #3b82f6; }
-.summary-card--green  { border-top: 4px solid #22c55e; }
-.summary-card--yellow { border-top: 4px solid #f59e0b; }
-
-.summary-icon {
-  font-size: 2rem;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.summary-content {
+.summary-cell {
+  --sum-accent: var(--color-info);
+  --sum-ring: rgba(37, 99, 235, 0.14);
+  padding: 0.85rem 1.05rem;
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  gap: 0.45rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg, 6px);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.summary-cell--green { --sum-accent: var(--color-success); --sum-ring: rgba(21, 128, 61, 0.14); }
+.summary-cell--amber { --sum-accent: var(--color-warning); --sum-ring: rgba(217, 119, 6, 0.14); }
+.summary-cell:hover {
+  border-color: var(--sum-accent);
+  box-shadow: 0 0 0 2px var(--sum-ring), var(--shadow-sm);
 }
 
+.summary-cell-top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.summary-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-blue  { background: #2563eb; }
+.dot-green { background: #16a34a; }
+.dot-amber { background: #d97706; }
+
 .summary-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  margin: 0;
+  flex: 1;
+}
+
+.summary-icon-box {
+  width: 26px;
+  height: 26px;
 }
 
 .summary-value {
-  font-size: 1.6rem;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 700;
   color: var(--text-primary);
   line-height: 1.2;
-  margin: 0.2rem 0 0;
 }
 
 /* ── 3. Filter Card (Full Width Horizontal) ── */
 .filter-card {
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.25rem;
   width: 100%;
 }
 
@@ -948,9 +995,20 @@ const statusBadge = (s) => ({
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 1.125rem;
-  padding-bottom: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.65rem;
   border-bottom: 1px solid var(--border-color);
+}
+.card-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-primary);
+}
+.card-header-title h2 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin: 0;
 }
 
 .filter-grid {
@@ -978,6 +1036,36 @@ const statusBadge = (s) => ({
   margin-top: 4px;
   line-height: 1.3;
 }
+.filter-hint-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.locked-unit-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 36px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 5px);
+  background: var(--bg-surface-subtle, rgba(0, 0, 0, 0.03));
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: not-allowed;
+}
+.locked-unit-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.locked-unit-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
 
 .yearly-toggle {
   font-size: 0.75rem;
@@ -991,14 +1079,14 @@ const statusBadge = (s) => ({
 }
 
 .filter-action-bar {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px dashed var(--border-color);
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle, var(--border-color));
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 /* ── 4. Table Card (Full Width) ── */
@@ -1009,23 +1097,26 @@ const statusBadge = (s) => ({
 }
 
 .table-card-header {
-  padding: 1.125rem 1.5rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .header-info {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
 }
 
 .table-card-title {
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.95rem;
   font-weight: 700;
   margin: 0;
   color: var(--text-primary);
@@ -1054,8 +1145,6 @@ const statusBadge = (s) => ({
 .search-icon {
   position: absolute;
   left: 0.65rem;
-  width: 15px;
-  height: 15px;
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -1065,19 +1154,21 @@ const statusBadge = (s) => ({
   font-size: 0.82rem;
   padding-left: 2rem;
   padding-right: 1.8rem;
-  min-width: 250px;
+  min-width: 240px;
   border-radius: var(--radius-md);
 }
 
 .search-clear-btn {
   position: absolute;
-  right: 0.5rem;
+  right: 0.45rem;
   background: none;
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 0.8rem;
-  padding: 2px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
 }
 .search-clear-btn:hover { color: var(--text-primary); }
 
@@ -1094,11 +1185,11 @@ const statusBadge = (s) => ({
   border-collapse: collapse;
 }
 .table-wrapper .data-table thead th {
-  padding: 0.68rem 0.5rem;
+  padding: 0.58rem 0.5rem;
   font-size: 0.7rem;
 }
 .table-wrapper .data-table td {
-  padding: 0.65rem 0.5rem;
+  padding: 0.55rem 0.5rem;
   font-size: 0.8rem;
 }
 .table-wrapper .data-table thead th:first-child,
@@ -1120,14 +1211,14 @@ const statusBadge = (s) => ({
 }
 
 .sort-icon {
-  display: inline-block;
-  font-size: 0.7rem;
-  margin-left: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 0.25rem;
   color: var(--text-muted);
 }
 .sort-icon.active {
   color: var(--color-primary);
-  font-weight: bold;
 }
 
 .report-row {
@@ -1139,14 +1230,19 @@ const statusBadge = (s) => ({
 }
 
 .ticket-id-badge {
-  font-family: monospace;
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--color-primary);
   background: rgba(26,58,107,0.07);
-  padding: 0.15rem 0.4rem;
-  border-radius: 5px;
+  padding: 0.14rem 0.38rem;
+  border-radius: 4px;
   white-space: nowrap;
+}
+:global(.dark) .ticket-id-badge {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
 }
 
 .ticket-title-text {
@@ -1160,6 +1256,9 @@ const statusBadge = (s) => ({
 }
 
 .ticket-location-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.72rem;
   color: var(--text-muted);
   margin-top: 2px;
@@ -1169,11 +1268,21 @@ const statusBadge = (s) => ({
   white-space: nowrap;
 }
 
+.cost-val { font-weight: 700; }
+.cost-val--final { color: #0f766e; }
+.cost-val--draft { color: #b45309; }
+.cost-val--po    { color: #1d4ed8; }
+:global(.dark) .cost-val--final { color: #5eead4; }
+:global(.dark) .cost-val--draft { color: #fcd34d; }
+:global(.dark) .cost-val--po    { color: #93c5fd; }
+
 .cost-ind {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
   margin-top: 2px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 0.65rem;
   font-weight: 700;
   white-space: nowrap;
@@ -1182,6 +1291,18 @@ const statusBadge = (s) => ({
 .cost-ind--draft { background: #fef3c7; color: #92400e; }
 .cost-ind--po    { background: #dbeafe; color: #1e40af; }
 .cost-ind--non   { background: #f1f5f9; color: #64748b; }
+:global(.dark) .cost-ind--final { background: rgba(22, 163, 74, 0.16); color: #86efac; }
+:global(.dark) .cost-ind--draft { background: rgba(217, 119, 6, 0.16); color: #fcd34d; }
+:global(.dark) .cost-ind--po    { background: rgba(37, 99, 235, 0.16); color: #93c5fd; }
+:global(.dark) .cost-ind--non   { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+
+.empty-icon-wrap {
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .table-loading {
   padding: 3.5rem;
@@ -1293,9 +1414,13 @@ const statusBadge = (s) => ({
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 768px) {
+  .summary-strip {
+    grid-template-columns: 1fr;
+  }
   .search-input { min-width: 100%; }
-  .table-card-header { flex-direction: column; align-items: flex-start; }
+  .search-box { width: 100%; }
+  .table-card-header { flex-direction: column; align-items: flex-start; padding: 0.85rem 1rem; }
   .header-tools { width: 100%; justify-content: space-between; }
-  .table-pagination { flex-direction: column; align-items: flex-start; }
+  .table-pagination { flex-direction: column; align-items: flex-start; padding: 0.75rem 1rem; }
 }
 </style>
